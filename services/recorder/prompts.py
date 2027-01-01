@@ -11,7 +11,7 @@ from typing import Any
 from contracts import ModelResponse
 from redact import redact
 
-PROMPT_VERSION = 'mk-sales-prompt-v2'
+PROMPT_VERSION = 'mk-sales-prompt-v3'
 
 SYSTEM_PROMPT = """You review one recorded MK Jewels store conversation for sales coaching.
 Return ONLY one JSON object matching the supplied JSON Schema. No markdown, no prose outside JSON.
@@ -64,8 +64,8 @@ Fields:
   both are null. Cite evidence when there is something to quote; a missed step may have none.
 - next_best_actions: channel is how to do it, timing is when."""
 
-REPAIR_PROMPT = ('Your previous answer was rejected: {errors}. Return the corrected JSON object only. '
-                 'Quotes must be exact words from the cited segment.')
+REPAIR_PROMPT = ('Your previous answer was rejected: {errors}. Return the whole JSON object again with only these places corrected. '
+                 'Quotes must be exact words from the cited segment.\n\nYour previous answer:\n{answer}')
 
 
 def _clock(ms: int) -> str:

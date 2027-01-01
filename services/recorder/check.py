@@ -29,7 +29,7 @@ HELP = {
     'object_unavailable': 'The bucket refused. Check RECORDER_BUCKET, RECORDER_KMS_KEY_ARN and that this server has the role from aws.yaml.',
     'object_not_erased': 'Audio can be written but not erased. Update the stack from the newest aws.yaml.',
     'processor_unavailable': 'Speech to text is not ready. On a GPU server the first start downloads several GB: wait ten minutes. Then see  docker compose logs --tail 50 speech',
-    'speech_key_refused': 'Sarvam refused the key. Run  sudo bash setup.sh  again: it tests the key and asks for it. A new one is made at dashboard.sarvam.ai',
+    'speech_key_refused': 'Sarvam does not know the key. Make one at dashboard.sarvam.ai/key-management (not under Voice Agents, whose keys work only there) and run  sudo bash setup.sh  again: it asks for it.',
     'speech_not_allowed': 'Sarvam knows the key but does not let it use speech to text. Set the Data policy to 1 day (Settings > Workspace at dashboard.sarvam.ai) and try again; if it stays, ask support@sarvam.ai.',
     'speech_storage_refused': 'Sarvam accepts the key, but its file storage refused the audio or the result. Set the Data policy to 1 day (Settings > Workspace) and try again.',
     'speech_no_credit': 'The Sarvam account has no credit left. Add some at dashboard.sarvam.ai. Waiting conversations are tried again by themselves for a while.',
@@ -69,6 +69,8 @@ async def step(name: str, work):
     except Fault as exc:
         failed = True
         print(f'  NOT OK  {name}: {HELP.get(exc.code, exc.code)}')
+        if getattr(exc, 'details', None):   # Places in the form, never words.
+            print(f"          ({', '.join(exc.details)})")
         return None
     except KeyError as exc:
         failed = True

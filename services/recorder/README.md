@@ -257,8 +257,12 @@ A separate process: `python production.py analysis`. It claims
 `recording_analysis_jobs`, sends one redacted prompt (`prompts.py`,
 `PROMPT_VERSION`) to a private analyzer, validates the JSON
 (`contracts/analysis_model_response.schema.json`, evidence quotes, rubric keys,
-SOP clause IDs, HIGH-finding speaker rule), retries with up to two repair
-prompts, and submits. The database computes the score and status. Fewer than 25
+SOP clause IDs, HIGH-finding speaker rule), and submits. A small fault is
+settled from the transcript alone (`salvage.py`): a quote is pointed to its
+segment, a part nothing supports is left out, a long text is cut; nothing is
+added. When a rating or a signal has no quote, the model is asked again, at most
+twice, with its own answer at hand; what is still unsupported then counts as
+"insufficient evidence". The database computes the score and status. Fewer than 25
 words or 2 spoken segments never reaches a model.
 
 | Variable | Meaning |

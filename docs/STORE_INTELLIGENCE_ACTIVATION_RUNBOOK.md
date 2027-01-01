@@ -86,8 +86,8 @@ every page filled. There is no audio behind them.
    1. **Settings > Organisation > General: Model training** off.
    2. **Settings > Workspace > Data policy:** **No retention** for Model APIs. Without a choice Sarvam keeps data for ever.
    3. **Settings > Billing > Add credits.** ₹1,000 is about 28 hours of conversation. Look at the balance every week.
-   4. **API Keys:** make one named `jewelos-recorder` and copy it with the copy button. It begins with `sk_`; the key of
-      Sarvam's Voice Agents (apps.sarvam.ai) is another one. Keep it in your password manager; never send it in a chat.
+   4. **API Keys:** open <https://dashboard.sarvam.ai/key-management>, make one named `jewelos-recorder` and copy it at once: it is
+      shown only then. It begins with `sk_`. A key that begins with `sk_samvaad` is one of Voice Agents (Settings > API Key there) and does not work here. Keep it in your password manager; never send it in a chat.
    5. Write to `support@sarvam.ai`: "We send store conversations to the speech-to-text Batch API. Please confirm in writing that audio and
       text are processed only in India, are not used for training, and are deleted after each job, and send your data processing
       agreement." Their website says so, their public privacy policy is less clear. Wait for the answer before real customers;

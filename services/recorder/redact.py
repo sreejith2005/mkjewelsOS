@@ -27,6 +27,14 @@ def redact(text: str | None) -> str:
     return value
 
 
+# Some models write these instead of a space ("3\u202flakh"). The database does not take them for one, so a quote would not be found.
+_SPACES = re.compile('[\u00a0\u2007\u2009\u202f]|' + r'\\u(?:00[aA]0|2007|2009|202[fF])')
+
+
+def plain_spaces(json_text: str) -> str:
+    return _SPACES.sub(' ', json_text)
+
+
 def norm(text: str | None) -> str:
     """Quote matching normalisation; mirrors recording_norm in SQL (ASCII punctuation only)."""
     return ' '.join((text or '').lower().translate(_PUNCTUATION).split())

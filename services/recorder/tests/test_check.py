@@ -129,4 +129,4 @@ def test_silence_that_sarvam_cannot_transcribe_still_proves_the_key(server, caps
     GPU.code = 'speech_job_failed'
     assert asyncio.run(check.main()) == 0 and 'accepts the key' in capsys.readouterr().out
     GPU.code = 'speech_key_refused'
-    assert asyncio.run(check.main()) == 1 and 'Sarvam refused the key' in capsys.readouterr().out
+    assert asyncio.run(check.main()) == 1 and 'Sarvam does not know the key' in capsys.readouterr().out
