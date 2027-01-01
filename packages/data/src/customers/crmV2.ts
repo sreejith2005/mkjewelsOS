@@ -8,7 +8,7 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import { retryInterruptedRead } from "@jewelos/api-client/readRetry";
 import type { Json } from "@jewelos/api-client";
-import { currentCrmStore, customerListFilterPayload, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListPage } from "@jewelos/core";
+import { currentCrmStore, customerListFilterPayload, EMPTY_CUSTOMER_LIST_FILTERS, type CustomerListPage, type CustomerSourceBasis } from "@jewelos/core";
 import type { FmsImportedField } from "@jewelos/core";
 import { DIAL_PAGE_SIZE, dialPerson, dialQuery, type DialPage } from "@jewelos/core/walkinDial";
 import type { ClientPersona } from "@jewelos/core/clientPersona";
@@ -40,6 +40,19 @@ export type CrmV2PhoneSearch = Readonly<{ phone: string | null; valid: boolean; 
 
 export type CrmV2KindCounts = Readonly<Record<"purchase" | "visit" | "call" | "message" | "other", number>>;
 
+/** One sheet tab (or JewelOS screen) that holds the client, with its rows as last read. */
+export type ClientSheet = Readonly<{
+  source: string; file: string | null; tab: string | null; label: string; first: boolean;
+  rows: number; rows_gone: number; row_numbers: readonly number[]; read_at: string | null;
+  first_at: string | null; last_at: string | null; contacts: number; written: readonly string[];
+}>;
+/** Where the client came from and every sheet that holds them (migration 0682). */
+export type ClientProvenance = Readonly<{
+  source: string; label: string; basis: CustomerSourceBasis; written: string | null; said_by: string | null;
+  /** The source says how they came; an invite, a call or a list does not. */
+  says_how: boolean; others: readonly string[]; sheets: readonly ClientSheet[];
+}>;
+
 export type CrmV2Client360 = Readonly<{
   client: Readonly<{
     id: string; client_code: string; name: string | null;
@@ -59,6 +72,8 @@ export type CrmV2Client360 = Readonly<{
     original_source: string | null; first_capture_at: string | null; latest_channel: string | null;
     latest_source: string | null; conversion_branch: string | null;
   }>;
+  /** Migration 0682; absent before it. */
+  provenance?: ClientProvenance | null;
   recent_visit: Readonly<{ occurred_at: string; branch: string | null; outcome: string | null; interaction_code: string }> | null;
   latest_purchase: Readonly<{ occurred_at: string; branch: string | null; outcome: string | null; interaction_code: string }> | null;
   next_follow_up: Readonly<{ code: string; kind: string; due_at: string; reason: string | null; assigned_to: string | null }> | null;

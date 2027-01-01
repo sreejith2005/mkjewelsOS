@@ -58,13 +58,14 @@ function Decided({ record, canEdit, onChanged }: { record: CustomerClientPage; c
 }
 
 /** Where everything came from: the sheets, every value each source gave, merges and corrections with undo. */
-export function RecordSources({ record, refresh, onChanged, canSeeHistory, canEdit }: { canEdit: boolean; record: CustomerClientPage; refresh: number; onChanged: () => void; canSeeHistory: boolean }) {
+export function RecordSources({ record, refresh, onChanged, canSeeHistory, canEdit, sheets, sheetCount = 0 }: { /** Every sheet with its rows (0682). */ sheets?: ReactNode; sheetCount?: number; canEdit: boolean; record: CustomerClientPage; refresh: number; onChanged: () => void; canSeeHistory: boolean }) {
   const code = String(record.client.client_code);
   const fields = everyValue(record);
   return (
     <div className="space-y-6">
+      {sheets ? <Panel count={sheetCount} title="Sheets">{sheets}</Panel> : null}
       <CustomerSourcesPanel clientCode={code} refresh={refresh} />
-      {record.sheet_rows.length ? <Panel count={record.sheet_rows.length} title="Sheets"><SourceRows rows={record.sheet_rows.map((item) => ({ key: item.source, main: item.label, sub: `${item.rows} row${item.rows === 1 ? "" : "s"}` }))} /></Panel> : null}
+      {!sheets && record.sheet_rows.length ? <Panel count={record.sheet_rows.length} title="Sheets"><SourceRows rows={record.sheet_rows.map((item) => ({ key: item.source, main: item.label, sub: `${item.rows} row${item.rows === 1 ? "" : "s"}` }))} /></Panel> : null}
       <Panel count={fields.length} title="Every value each source gave">
         {fields.length ? (
           <div className="gap-x-10 lg:columns-2">

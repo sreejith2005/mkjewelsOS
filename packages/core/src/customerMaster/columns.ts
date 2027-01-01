@@ -8,7 +8,7 @@ import { CUSTOMER_MAX_COLUMNS, customerCellText, type CustomerTableField } from 
 
 export const CUSTOMER_FIXED_COLUMNS = ["name", "phone"] as const;
 /** What the Clients list shows until a person chooses otherwise. */
-export const DEFAULT_CLIENT_COLUMNS: readonly string[] = ["segment", "lifecycle_stage", "city", "first_source", "last_contacted_at", "next_follow_up_at", "interaction_count"];
+export const DEFAULT_CLIENT_COLUMNS: readonly string[] = ["segment", "lifecycle_stage", "city", "source", "last_contacted_at", "next_follow_up_at", "interaction_count"];
 /** The columns a person can choose besides name and phone. */
 export const CUSTOMER_MAX_CHOSEN_COLUMNS = CUSTOMER_MAX_COLUMNS - CUSTOMER_FIXED_COLUMNS.length;
 
@@ -40,7 +40,7 @@ const SETS: readonly SetRule[] = [
   { id: "address", label: "Full address", keys: ["flat", "wing", "building", "area", "location"], cards: ["Address"] },
   { id: "personal", label: "Personal and occupation", cards: ["Personal"], keys: ["spouse_name", "religion"] },
   { id: "visits", label: "Visits and purchases", cards: ["Visits and purchases", "Store and sales"] },
-  { id: "marketing", label: "Marketing", cards: ["Product interests"], keys: ["segment", "first_source", "acquisition_source", "lead_source", "marketing_message", "communication_preference", "do_not_call", "instagram_follow", "exhibitions_attended", "google_review"] },
+  { id: "marketing", label: "Marketing", cards: ["Product interests"], keys: ["segment", "source", "all_sources", "source_sheets", "acquisition_source", "lead_source", "marketing_message", "communication_preference", "do_not_call", "instagram_follow", "exhibitions_attended", "google_review"] },
 ];
 
 export type CustomerColumnChoice = Readonly<{ id: string; label: string; columns: readonly string[] | null }>;

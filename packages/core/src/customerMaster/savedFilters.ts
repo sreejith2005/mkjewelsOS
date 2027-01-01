@@ -2,7 +2,7 @@
  * Saved filters of the Client database (migration 0653): a question kept under a name and asked again each time it is
  * used. The server owns the rule (customer.matching_sql); this file joins, reads and describes requests.
  */
-import { CUSTOMER_CONTACT_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_SEGMENT_LABELS, CUSTOMER_STAGE_LABELS, type CustomerListFilters } from "./list";
+import { CUSTOMER_CONTACT_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_SEGMENT_LABELS, CUSTOMER_STAGE_LABELS, customerSourceLabel, type CustomerListFilters } from "./list";
 import { customerListFiltersFromRequest } from "./request";
 import { customerDataTermLabel, CUSTOMER_SEARCH_STRENGTH_LABELS } from "./search";
 import { customerSearchOffSummary } from "./searchPlaces";
@@ -85,6 +85,8 @@ export function customerRuleParts(rule: CustomerRequest, fieldLabel: (key: strin
   if (filters.segment) parts.push(filters.clientsOnly ? "Billing clients" : `${CUSTOMER_SEGMENT_LABELS[filters.segment]}s`);
   if (filters.lifecycleStage) parts.push(CUSTOMER_STAGE_LABELS[filters.lifecycleStage]);
   for (const [label, value] of [["City", filters.city], ["Community", filters.community], ["First source", filters.firstSource]] as const) if (value) parts.push(`${label}: ${value}`);
+  for (const [label, keys] of [["Source", filters.sources], ["Any source", filters.anySources]] as const) if (keys?.length) parts.push(`${label}: ${keys.map(customerSourceLabel).join(" or ")}`);
+  if (filters.sheets?.length) parts.push(filters.sheets.length === 1 ? "In one sheet" : `In any of ${filters.sheets.length} sheets`);
   if (filters.contact !== "any") parts.push(CUSTOMER_CONTACT_LABELS[filters.contact]);
   else if (rule.not_contacted_days) parts.push(`No contact in ${String(rule.not_contacted_days)} days`);
   if (filters.followUpDue) parts.push("Follow-up due");

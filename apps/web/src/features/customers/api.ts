@@ -7,7 +7,7 @@ export {
   loadCustomerEditForm, loadCustomerEditValues, saveCustomerEdits, undoCustomerSave, loadCustomerPlaceLevels, revertCustomerEdit, loadCustomerEditHistory,
   loadCustomerMergeCandidates, loadCustomerMergeCompare, mergeCustomers, loadCustomerMerges, undoCustomerMerge,
   loadCustomerRelationships, loadCustomerFamilyLinks, updateCustomerFamilyLink, changeCustomerFamily, setCustomerReferrer, undoCustomerRelationshipEdit,
-  loadCustomerViewPrefs, saveCustomerViewPrefs, saveCustomerColumnSets, loadCustomerFieldCounts, loadCustomerSourcesSummary,
+  loadCustomerViewPrefs, saveCustomerViewPrefs, saveCustomerColumnSets, loadCustomerFieldCounts, loadCustomerSourceChoices, loadCustomerSourcesSummary,
   customerDeleteRequest, previewCustomerDelete, deleteCustomers, restoreCustomers, loadCustomerDeletions,
   startCustomerExport, prepareCustomerExport, loadCustomerExportRows, finishCustomerExport, loadCustomerExportHistory,
   loadCustomerStdOverview, loadCustomerStdQueue, decideCustomerStd, loadCustomerStdRules, endCustomerStdRule, reviewCustomerStdDraft,

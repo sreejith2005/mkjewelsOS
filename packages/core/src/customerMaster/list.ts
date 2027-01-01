@@ -22,6 +22,11 @@ export type CustomerListFilters = Readonly<{
   city: string;
   community: string;
   firstSource: string;
+  /** Migration 0682: standard sources (customer.standard_sources keys), the first one, and any of them. Two lists, so a saved filter and a filter on top of it are never read as one wider question. */
+  sources?: readonly string[];
+  anySources?: readonly string[];
+  /** Migration 0682: the sheets or JewelOS screens that hold the client, by source key. */
+  sheets?: readonly string[];
   contact: CustomerContactWindow;
   followUpDue: boolean;
   sort: CustomerListSort;
@@ -124,6 +129,8 @@ export type CustomerListRow = Readonly<{
   first_seen_at: string | null;
   /** The real first source, as the sheet names it (migration 0434). */
   first_origin?: string | null;
+  /** Migration 0682: the standard first source, how it is known, how many sheets hold the client and the first of them; null until it is worked out. */
+  source?: Readonly<{ key: string; label: string; basis: CustomerSourceBasis; sheets: number; sheet: string | null }> | null;
   /** City, else the place named last in the address, else state or country (migration 0428). */
   place?: string | null;
   /** Category keys from customer.client_tags (migration 0428); see customerTag. */
@@ -149,6 +156,27 @@ export type CustomerListRow = Readonly<{
 
 /** data_problem_total (migration 0544): how many shown customers have a data problem (only when they are included). */
 export type CustomerListPage = Readonly<{ total: number; rows: readonly CustomerListRow[]; data_problem_total?: number; /** Migration 0661: matches of the first box left out because their data is wrong. */ set_aside?: number; /** 1 since migration 0643: conditions, columns and column sorts are read. */ rules?: number }>;
+
+/** How the standard source is known (migration 0682). */
+export type CustomerSourceBasis = "corrected" | "written" | "sheet" | "understood" | "none";
+export const CUSTOMER_SOURCE_BASIS: Readonly<Record<CustomerSourceBasis, string>> = {
+  corrected: "Corrected in JewelOS", written: "Written in the first record", sheet: "From the first sheet they were in",
+  understood: "Understood from another record", none: "No record says it",
+};
+/** The standard sources (customer.standard_sources), in the order of the filter. */
+export const CUSTOMER_SOURCE_LABELS: Readonly<Record<string, string>> = {
+  walk_in: "Store walk-in", exhibition: "Exhibition", referral: "Referral", instagram: "Instagram", whatsapp: "WhatsApp", website: "Website",
+  online: "Google, Facebook and other online", advertisement: "Advertisement", existing: "Existing customer", billing: "Billing and sales records",
+  invite: "Offer or event invite", calling: "Calling", scot: "SCOT list", contact_list: "Contact list", app: "JewelOS form", other: "Other", unknown: "Not known",
+};
+export const customerSourceLabel = (key: string): string => CUSTOMER_SOURCE_LABELS[key] ?? key.replace(/_/g, " ");
+/** The choices of the Source filter: clients whose first source it is, and clients with it anywhere; then every sheet. */
+export type CustomerSourceChoices = Readonly<{
+  sources: readonly Readonly<{ value: string; label: string; first: number; any: number }>[];
+  sheets: readonly Readonly<{ value: string; file: string | null; label: string; count: number }>[];
+  /** Clients the first count has not reached yet. */
+  waiting: number;
+}>;
 
 export type CustomerFilterValue = Readonly<{ value: string; count: number; label?: string }>;
 export type CustomerListFilterOptions = Readonly<{
@@ -198,6 +226,9 @@ export function customerListFilterPayload(filters: CustomerListFilters): Custome
   if (filters.city) payload.cities = [filters.city];
   if (filters.community) payload.communities = [filters.community];
   if (filters.firstSource) payload.first_sources = [filters.firstSource];
+  if (filters.sources?.length) payload.sources = [...filters.sources];
+  if (filters.anySources?.length) payload.any_sources = [...filters.anySources];
+  if (filters.sheets?.length) payload.sheets = [...filters.sheets];
   if (filters.contact === "not_30") payload.not_contacted_days = 30;
   if (filters.contact === "not_90") payload.not_contacted_days = 90;
   if (filters.contact === "not_180") payload.not_contacted_days = 180;
@@ -230,7 +261,7 @@ export function customerDataProblemText(problems: readonly string[] | null | und
 
 /** How many filters are set, not counting the sort order. */
 export function activeCustomerFilterCount(filters: CustomerListFilters): number {
-  return [filters.query.trim(), filters.segment, filters.lifecycleStage, filters.city, filters.community, filters.firstSource,
+  return [filters.query.trim(), filters.segment, filters.lifecycleStage, filters.city, filters.community, filters.firstSource, filters.sources?.length, filters.anySources?.length, filters.sheets?.length,
     filters.contact !== "any", filters.followUpDue, filters.dataProblem, filters.verification, (filters.dataTerms?.length ?? 0) > 0,
     filters.saved?.length, filters.savedNot?.length, filters.inside?.all?.length || filters.inside?.any?.length || filters.inside?.none?.length].filter(Boolean).length + (filters.filter ? customerFilterCount(filters.filter) : 0);
 }
