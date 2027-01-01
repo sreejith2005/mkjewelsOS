@@ -527,7 +527,7 @@ without a second page scroll bar.
 
 - Tabs: a salesperson has Home, Customer chats and Action items; a manager also Device tracking, Analytics and
   Settings. A manager's address opened by a salesperson opens Home. Old `/coaching` links open Analytics > Coaching.
-- Recording: consent first; Pause, Resume, Finish; airplane mode for a minute, then the audio still arrives; Saved
+- Recording: consent first; "Recording" only once the clock runs; Pause, Continue, Finish and save; a second recording right after the first; a message tone does not stop it, a call does and says so; airplane mode for a minute, then the audio still arrives; Saved
   only after the last piece.
 - A finished chat goes from Being prepared to Ready with a title, score and outcome. With analysis off it still gets
   its transcript. Under 25 words there is no score.

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { RecordingOwner } from "@jewelos/core";
 import { controlRecordingSession, listRecordingSessions, RecordingStartError, recordingSnapshot, renewRecordingTicket, reportDeviceBattery, startRecordingSession } from "@jewelos/data";
 import { useBatteryReport } from "./battery";
 import { browserRecorder, webCaptureSupported } from "./browserRecorder";
-import { isJewelOSWebShell, nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
+import { nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
 
 export type RecorderState = "idle" | "recording" | "paused" | "saving" | "processing" | "ready" | "needs_attention";
 export type RecorderControl = Readonly<{
   state: RecorderState; elapsedMs: number; level: number; queuedBytes: number; network: string; captureError: string | null;
-  activeId: string | null; isNative: boolean; inAppWithoutNative: boolean; supported: boolean; canControl: boolean; busy: boolean; error: string | null;
+  activeId: string | null; isNative: boolean; supported: boolean; canControl: boolean; busy: boolean; error: string | null;
+  /** Start was pressed and the microphone is not on yet. */ starting: boolean; /** Everything arrived, but no text could be made of it. */ unreadable: boolean;
   start: () => Promise<string | null>; control: (action: "pause" | "resume" | "stop") => Promise<void>; retry: () => Promise<void>;
 }>;
 
@@ -26,7 +26,7 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
   const recorder = browserRecorder(profileId ?? "signed-out");
   const browser = useSyncExternalStore(recorder.subscribe, recorder.snapshot);
   const native = useNativeCapture(); const isNative = nativeRecorderAvailable();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [completed, setCompleted] = useState<{ id: string; status: string } | null>(null);
   const requestId = useRef<string | null>(null);
@@ -47,16 +47,16 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
     void load(); return () => { cancelled = true; clearTimeout(timer); };
   }, [activeId, capture.state]);
 
-  const [ownNative, setOwnNative] = useState<RecordingOwner | null>(null);
+  const ownNative = native.session?.employee_id === profileId ? native.session : null;
+  const finished = capture.state === "processing" && completed?.id === activeId ? completed?.status : null;
+  const state = (finished === "ready" ? "ready" : capture.state) as RecorderState;
+  // The phone answers Start a moment later. Until the microphone is really on, nobody is told that it records.
   useEffect(() => {
-    if (!isNative || !native.sessionId) { setOwnNative(null); return; }
-    if (native.session?.employee_id === profileId) { setOwnNative(native.session); return; }
-    let active = true;
-    void listRecordingSessions().then((sessions) => { if (active) setOwnNative(sessions.find((item) => item.id === native.sessionId && item.employee_id === profileId) ?? null); }).catch(() => undefined);
-    return () => { active = false; };
-  }, [isNative, native.session, native.sessionId, profileId]);
-
-  const state = (capture.state === "processing" && completed && completed.id === activeId ? completed.status : capture.state) as RecorderState;
+    if (!starting) return;
+    if (capture.state === "recording" || capture.error) { setStarting(false); return; }
+    const timer = setTimeout(() => { setStarting(false); setError("The microphone did not switch on, so nothing is being recorded. Press Start recording again."); }, 30_000);
+    return () => clearTimeout(timer);
+  }, [starting, capture.state, capture.error]);
   const canControl = isNative ? Boolean(ownNative) : browser.session?.employee_id === profileId;
 
   // Device tracking shows the battery of a phone that is recording.
@@ -65,12 +65,13 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
   const run = useCallback(async (action: () => Promise<void>) => {
     if (busy) return; setBusy(true); setError(null);
     try { await action(); }
-    catch (reason) { setError(reason instanceof RecordingStartError ? reason.message : "That did not finish. Your recording and any audio waiting to upload are kept. Check your connection and microphone permission, then try again."); }
+    catch (reason) { setError(reason instanceof RecordingStartError ? reason.message : "That did not work. Check the internet and the microphone permission, then try again. What was recorded is kept."); }
     finally { setBusy(false); }
   }, [busy]);
 
   const start = async (): Promise<string | null> => {
     let started: string | null = null;
+    setStarting(true);
     await run(async () => {
       const device = deviceId();
       const pendingKey = `jewelos-recorder-start:${profileId}:${device}`;
@@ -86,6 +87,7 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
       if (isNative) sendNativeRecorder("recorder.start", undefined, ticket); else await recorder.start(ticket);
       started = ticket.session.id;
     });
+    if (!started) setStarting(false);
     return started;
   };
 
@@ -109,7 +111,7 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
 
   return {
     state, elapsedMs: capture.elapsedMs, level: capture.level, queuedBytes: capture.queuedBytes, network: capture.network, captureError: capture.error,
-    activeId, isNative, inAppWithoutNative: isJewelOSWebShell() && !isNative, supported: isNative || webCaptureSupported(), canControl, busy, error,
+    activeId, isNative, supported: isNative || webCaptureSupported(), canControl, busy, error, starting, unreadable: finished === "needs_attention",
     start, control, retry,
   };
 }

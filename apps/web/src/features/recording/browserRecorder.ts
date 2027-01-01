@@ -77,7 +77,7 @@ export class BrowserRecorder {
       const saved = await this.queue.manifest(); this.elapsedBase = saved.elapsedMs;
       this.transport = new RecordingTransport(saved.session, () => renewRecordingTicket(saved.session));
       this.set({ session: saved.session, state: saved.stopped ? "saving" : "needs_attention", elapsedMs: saved.elapsedMs, queuedBytes: saved.queuedBytes,
-        error: saved.stopped ? null : "The recording was interrupted and the microphone is off. Press Resume or Finish." });
+        error: saved.stopped ? null : "This page was closed or reloaded while it recorded." });
       void this.pump();
     } catch { this.set({ state: "needs_attention", error: "An earlier recording could not be opened. Do not clear this browser's data; ask your administrator." }); }
   }
@@ -99,7 +99,7 @@ export class BrowserRecorder {
       this.set({ ...initial, session: ticket.session });
       await this.beginCapture(generation);
     } catch (error) {
-      this.set({ state: "needs_attention", error: "The microphone could not start. Allow it, then press Resume." });
+      this.set({ state: "needs_attention", error: "The browser did not open the microphone. Allow it for this site." });
       await this.releaseAudio();
       throw error;
     } finally { this.operation = false; }
@@ -138,7 +138,7 @@ export class BrowserRecorder {
     this.set({ state: "recording", error: null });
     this.clock = setInterval(() => {
       this.set({ elapsedMs: this.elapsedBase + performance.now() - this.started });
-      if (this.view.elapsedMs >= RECORDING_MAX_DURATION_MS) void this.pauseFor("Four hours is the longest recording. Press Finish to save it.");
+      if (this.view.elapsedMs >= RECORDING_MAX_DURATION_MS) void this.pauseFor("Four hours is the longest recording.");
     }, 500);
     void this.pump();
   }
@@ -153,11 +153,11 @@ export class BrowserRecorder {
       }
       const saved = await this.queue.manifest(); this.set({ queuedBytes: saved.queuedBytes });
       // Reserve capacity for a final partial buffer; do not evict unacknowledged bytes.
-      if (saved.queuedBytes >= RECORDING_QUEUE_BYTES - 128_000 && this.view.state === "recording") void this.pauseFor("Too much audio is waiting to upload, so recording paused. Reconnect, then press Retry upload.");
+      if (saved.queuedBytes >= RECORDING_QUEUE_BYTES - 128_000 && this.view.state === "recording") void this.pauseFor("Too much audio is waiting to be sent. Connect to the internet first.");
       void this.pump();
     }).catch(() => {
       // Flush the worklet tail into the retained in-memory retry list before stopping capture.
-      void this.pauseFor("Audio could not be saved on this device. Keep this page open, free some storage, then press Retry upload.");
+      void this.pauseFor("This device has no room left for audio. Keep this page open, make room, then press Try sending again.");
     });
   }
   private async releaseAudio() {
@@ -197,7 +197,7 @@ export class BrowserRecorder {
     if (this.operation) return; this.operation = true;
     try { await this.flush(); this.set({ state: "paused", elapsedMs: this.elapsedBase });
       if (this.view.session) await controlRecordingSession(this.view.session.id, "pause");
-    } catch { this.set({ state: "needs_attention", error: "The last seconds are not saved yet. Keep this page open and press Retry upload." }); }
+    } catch { this.set({ state: "needs_attention", error: "The last seconds are not saved yet. Keep this page open and press Try sending again." }); }
     finally { this.operation = false; }
   }
   async resume(): Promise<void> {
@@ -209,14 +209,14 @@ export class BrowserRecorder {
       if (this.unsaved.length) { await this.retry(); if (this.unsaved.length) throw new Error("unsaved"); }
       await controlRecordingSession(this.view.session.id, "resume");
       await this.beginCapture(generation);
-    } catch { await this.releaseAudio(); this.set({ state: "needs_attention", error: "Recording could not go on. Check the connection and the microphone, then press Resume." }); }
+    } catch { await this.releaseAudio(); this.set({ state: "needs_attention", error: "That did not work. Check the internet and the microphone permission, then try again." }); }
     finally { this.operation = false; }
   }
   async stop(): Promise<void> {
     if (this.operation || !this.queue) return; this.operation = true;
     const generation = this.generation;
     try { await this.lock(); this.assertActive(generation); await this.flush(); await this.queue.update({ stopped: true }); this.set({ state: "saving", error: null }); void this.pump(); }
-    catch { this.set({ state: "needs_attention", error: "The last seconds are not saved yet. Keep this page open and press Retry upload." }); }
+    catch { this.set({ state: "needs_attention", error: "The last seconds are not saved yet. Keep this page open and press Try sending again." }); }
     finally { this.operation = false; }
   }
   async retry(): Promise<void> {
@@ -232,7 +232,7 @@ export class BrowserRecorder {
   }
   private async interrupt() {
     if (this.view.state !== "recording") return;
-    await this.pauseFor("The microphone was interrupted. Press Resume to go on with this conversation.");
+    await this.pauseFor("Another app took the microphone, or it was unplugged.");
   }
   private async pauseFor(error: string) { await this.pause(); this.set({ state: "needs_attention", error }); }
   async suspend(): Promise<void> {
@@ -261,7 +261,7 @@ export class BrowserRecorder {
         this.unlock?.(); this.unlock = null; this.set({ state: "processing", queuedBytes: 0, error: null });
       }
     } catch {
-      this.set({ network: navigator.onLine ? "retrying" : "offline", error: "Waiting for a connection. The audio is kept and uploads by itself." });
+      this.set({ network: navigator.onLine ? "retrying" : "offline", error: null });
     } finally {
       this.pumping = false;
       if (this.queue && this.enabled) { if (this.timer) clearTimeout(this.timer); this.timer = setTimeout(() => { void this.pump(); }, this.view.network === "connected" ? 2000 : 5000); }

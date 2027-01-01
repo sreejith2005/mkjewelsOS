@@ -6,7 +6,16 @@ let view: NativeCaptureView = { sessionId: null, session: null, state: "idle", n
 // Why the app did not open the microphone (WebAppScreen.tsx). The status that follows every second knows nothing of it, so it
 // is kept until the next try.
 const NOT_ALLOWED = "JewelOS may not use the microphone or show its recording notice. Allow Microphone and Notifications for JewelOS in the phone's settings, then try again.";
-const ATTENTION = "The recorder needs attention. Reconnect or allow microphone access, then retry this session.";
+// Why the phone switched the microphone off (RecorderService.kt).
+const REASON: Readonly<Record<string, string>> = {
+  interrupted: "A call or another app took the microphone, or JewelOS was closed.",
+  queue_full: "Too much audio is waiting to be sent. Connect to the internet first.",
+  session_limit: "Four hours is the longest recording.",
+  storage_failed: "This phone has no room left for audio.",
+  capture_failed: "The microphone stopped answering. Close other apps that use it.",
+  ingestion_rejected: "JewelOS did not accept the rest of the audio. Press Try sending again; if it stays, tell your administrator.",
+};
+const ATTENTION = "That did not work. Check the internet and the microphone permission, then try again.";
 let refusal: string | null = null;
 const listeners = new Set<() => void>();
 type ShellWindow = Window & { ReactNativeWebView?: { postMessage: (message: string) => void }; __jewelosRecorderBridgeNonce?: unknown; __jewelosRecorderVersion?: unknown };
@@ -19,10 +28,11 @@ export function nativeRecorderAvailable(): boolean {
 export function sendNativeRecorder(kind: "recorder.start" | "recorder.pause" | "recorder.resume" | "recorder.stop" | "recorder.status", sessionId?: string, ticket?: RecordingTicket): void {
   const shell = (window as ShellWindow).ReactNativeWebView;
   if (!shell || !nativeRecorderAvailable()) throw new Error("native_recorder_unavailable");
-  if (kind === "recorder.start" || kind === "recorder.resume") refusal = null;
+  if (kind === "recorder.start" || kind === "recorder.resume") { refusal = null; if (view.error) show({ ...view, error: null }); }
   shell.postMessage(JSON.stringify({ ns: "jewelos-shell/1", bridgeNonce: (window as ShellWindow).__jewelosRecorderBridgeNonce, kind, requestId: crypto.randomUUID(),
     ...(sessionId ? { sessionId } : {}), ...(ticket ? { session: ticket.session, ticket: ticket.ticket, expires_at: ticket.expires_at, upload_url: ticket.upload_url, stream_url: ticket.stream_url } : {}) }));
 }
+function show(next: NativeCaptureView) { view = next; listeners.forEach((listener) => listener()); }
 function event(event: Event) {
   if (!(event instanceof CustomEvent) || !event.detail || typeof event.detail !== "object") return;
   const value = event.detail as Record<string, unknown>;
@@ -35,11 +45,11 @@ function event(event: Event) {
   if (value.session) { try { const owner = parseRecordingOwner(value.session); if (owner.id !== session?.id) session = owner; } catch { session = null; } }
   if (["recording", "saving", "processing"].includes(value.state)) refusal = null;
   else if (value.kind === "recorder.error") refusal = value.error === "permission_denied" ? NOT_ALLOWED : ATTENTION;
-  view = { sessionId: typeof value.sessionId === "string" ? value.sessionId : value.sessionId === null ? null : view.sessionId, session, state: value.state,
+  show({ sessionId: typeof value.sessionId === "string" ? value.sessionId : value.sessionId === null ? null : view.sessionId, session, state: value.state,
     network: typeof value.network === "string" && ["connected", "uploading", "offline", "ticket_required"].includes(value.network) ? value.network : "connected",
     queuedBytes: metric(value.queuedBytes, 70 * 1024 * 1024), elapsedMs: metric(value.elapsedMs, 4 * 60 * 60 * 1000 + 10_000), level: metric(value.level, 1),
-    error: refusal ?? (typeof value.error === "string" && value.error.length > 0 ? ATTENTION : null) };
-  listeners.forEach((listener) => listener());
+    // An earlier interruption stays noted on the phone; it is told only while the recording is stopped by it.
+    error: refusal ?? (value.state === "needs_attention" && typeof value.error === "string" && value.error ? REASON[value.error] ?? ATTENTION : null) });
 }
 function subscribe(listener: () => void) {
   if (!listeners.size) window.addEventListener("jewelos-recorder", event);

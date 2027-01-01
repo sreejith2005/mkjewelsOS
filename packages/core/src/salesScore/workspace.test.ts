@@ -42,10 +42,14 @@ describe("plain wording", () => {
   });
   it("never says Saved while audio is still uploading", () => {
     expect(conversationStatus(card({ stage: "saving", status: "saving" })).label).toBe("Saving");
-    expect(conversationStatus(card({ stage: "saving", status: "saving" })).detail).toMatch(/until it says Saved/);
+    expect(conversationStatus(card({ stage: "saving", status: "saving" })).detail).toBe("The recording is still being sent: 4 min has arrived so far.");
   });
   it("explains an interrupted recording without blame", () => {
-    expect(conversationStatus(card({ stage: "needs_attention", error_reason: "capture_interrupted" })).detail).toMatch(/saved before that is kept/);
+    const open = conversationStatus(card({ stage: "needs_attention", error_reason: "capture_interrupted", capture_ended_at: null, duration_ms: 120_000 }));
+    expect(open.label).toBe("Not finished");
+    expect(open.detail).toBe("This recording is not finished: 2 min has arrived so far. Open JewelOS on the device that recorded it. It sends the rest by itself; then press Finish and save there.");
+    expect(conversationStatus(card({ stage: "needs_attention", error_reason: "capture_interrupted", capture_ended_at: null, duration_ms: 0 })).detail).toMatch(/nothing has arrived so far/);
+    expect(conversationStatus(card({ stage: "needs_attention", error_reason: "processing_retries_exhausted" })).label).toBe("Needs attention");
   });
   it("shows removed conversations as removed and a pending review as pending", () => {
     expect(conversationStatus(card({ retention_expired: true })).label).toBe("Removed");

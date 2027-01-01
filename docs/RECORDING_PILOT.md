@@ -52,6 +52,10 @@ The server ACK follows private object persistence and the canonical receipt.
 Clients remove local bytes only after validating that ACK. Lost ACKs replay the
 same bytes/sequence; conflicting hashes and gaps fail closed.
 
+The recorder, the bar on top of every page and the phone's notification say the same three things: whether the microphone
+is on, how much is saved, and what to do next (`recording/status.ts`, `RecorderService.kt`). "Recording" is shown only after
+the microphone is on.
+
 Pause flushes a partial chunk, stops microphone capture and leaves the same
 conversation open. Resume is deliberate and retains its durable session ID.
 Stop ends capture, flushes the tail and enters **Saving**. A contiguous,
@@ -74,7 +78,9 @@ manifest. Both have a 64 MiB unacknowledged queue bound and four-hour pilot limi
 capture pauses before capacity exhaustion. Unacknowledged audio is not evicted.
 After a crash, open the same account/device, inspect the interruption, and
 deliberately Resume or Stop. Credentials are memory-only, so native recovery may
-need JewelOS open to renew a ticket. One upload permission lasts the longest recording
+need JewelOS open to renew a ticket. A message tone or a video does not stop a native recording; something that takes
+the microphone itself (a call) does, and the phone says so aloud. A command the phone refuses never stops a recording
+that runs. One upload permission lasts the longest recording
 (0650), so a locked phone keeps uploading; the database checks the person again every minute of audio. Do not clear browser/app data or uninstall
 before queued audio is saved. An abrupt process/device failure can interrupt the
 current unflushed hardware buffer; recovery must remain marked interrupted.
