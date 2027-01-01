@@ -51,7 +51,7 @@ export function AssignedTaskList({ actionFor, onAdd, onMore, reloadKey = 0, user
         return <li className="flex items-start gap-2 px-3 py-2.5" key={task.item_id}>
           <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold leading-5 text-task-text">{task.title}</p>
             <p className="mt-0.5 break-words text-[13px] leading-[1.125rem] text-task-text-muted">{[assignedTaskWhen(task), needs].filter(Boolean).join(" · ")}</p>
-            {task.shown ? null : <Chip className="mt-1.5" tone="amber">Not on their Tasks page: other department</Chip>}</div>
+            {task.shown ? null : <Chip className="mt-1.5" tone="amber">Not on their Tasks page: other store or department</Chip>}</div>
           {action ? <button aria-label={`${action.label}: ${task.title}`} className="min-h-11 shrink-0 rounded-lg px-2 text-[13px] font-semibold text-gold-secondary hover:bg-gold/10 md:min-h-8" onClick={action.run} type="button">{action.label}</button> : null}
           {onMore && !task.task_id ? <MoreButton onClick={() => onMore(task)} title={task.title} /> : null}
         </li>;

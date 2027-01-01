@@ -49,7 +49,7 @@ describe("Task Control > Assigned", () => {
     expect(within(recurring).getByText(/Needs a file/)).toBeTruthy();
     const duties = screen.getByRole("region", { name: "As needed: 10" });
     expect(within(duties).getAllByRole("listitem")).toHaveLength(8);
-    expect(within(duties).getByText("Not on their Tasks page: other department")).toBeTruthy();
+    expect(within(duties).getByText("Not on their Tasks page: other store or department")).toBeTruthy();
     fireEvent.click(within(duties).getByRole("button", { name: "Show all 10" }));
     expect(within(duties).getAllByRole("listitem")).toHaveLength(10);
     fireEvent.click(screen.getByRole("button", { name: "Edit: Call the plumber" }));

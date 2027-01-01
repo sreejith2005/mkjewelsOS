@@ -138,7 +138,8 @@ Deno.serve(async (request: Request) => {
 
     const assigneeIds = profiles.filter((profile) => profile.tenant_id === template.tenant_id
       && (!template.branch_id || profile.branch_id === template.branch_id)
-      && (!template.department_id || profile.department_id === template.department_id)
+      // A named person keeps their tasks in any department (0679); a role means the people of that department.
+      && (!template.department_id || template.default_assignee_type === "specific_user" || profile.department_id === template.department_id)
       && (template.default_assignee_type === "specific_user"
         ? profile.id === template.default_assignee_user_id
         : profile.user_role === template.default_assignee_role)).map((profile) => profile.id);
