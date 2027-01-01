@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowDown, ArrowUp } from "@/components/icons";
 import { titleCase } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { CUSTOMER_STAGE_LABELS, daysAgoLabel, type CustomerListFilterOptions, type CustomerListRow, type CustomerTableField, type CustomerTableSort } from "@jewelos/core";
+import { CUSTOMER_SOURCE_BASIS, CUSTOMER_STAGE_LABELS, daysAgoLabel, type CustomerListFilterOptions, type CustomerListRow, type CustomerTableField, type CustomerTableSort } from "@jewelos/core";
 import { customerColumnText } from "@jewelos/core/customerColumns";
 import { formatDate } from "./format";
-import { CUSTOMER_SOURCE_BASIS } from "./sourceWords";
 import { SegmentTags, splitTags } from "./parts";
 
 /** The columns the list draws in its own way, with their short headings; every other field is plain text. */

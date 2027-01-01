@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { CUSTOMER_SOURCE_BASIS } from "@jewelos/core";
 import type { ClientProvenance, ClientSheet } from "@jewelos/data/customers/crmV2";
 import { formatDate } from "@/features/customers/format";
-import { CUSTOMER_SOURCE_BASIS } from "@/features/customers/sourceWords";
 
 const SHOWN = 3;
 

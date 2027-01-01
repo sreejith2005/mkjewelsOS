@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
+import { CUSTOMER_SOURCE_BASIS, type CustomerSourceBasis,
   CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_STAGE_LABELS, CUSTOMER_VERIFY_FIELD_LABELS, CUSTOMER_VERIFY_OUTCOME_LABELS, CUSTOMER_VERIFY_STATUS_LABELS, customerTag, formatPhone,
 } from "@jewelos/core";
 import { visitResultLabel } from "@jewelos/core/activityBrief";
@@ -28,10 +28,8 @@ vi.mock("@/features/customers/api", async (original) => ({
 import { pushCrmReturn, setPendingScroll } from "@/features/customers/crmSession";
 import { resetCrmSessionState } from "@/features/customers/crmSessionReset";
 import { CLIENT_TECHNICAL } from "@/features/customers/profileModel";
-import { CUSTOMER_SOURCE_BASIS } from "@/features/customers/sourceWords";
 import { Client360 } from "./Client360";
 
-type CustomerSourceBasis = keyof typeof CUSTOMER_SOURCE_BASIS;
 const REPO = resolve(import.meta.dirname, "../../../../..");
 /** What the server really returned for a client with everything, made and checked by the pgTAP test of 0648 (synthetic). */
 const full = JSON.parse(readFileSync(resolve(import.meta.dirname, "clientProfile.fixture.json"), "utf8")) as CustomerProfileRead;

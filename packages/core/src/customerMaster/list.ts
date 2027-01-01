@@ -159,6 +159,10 @@ export type CustomerListPage = Readonly<{ total: number; rows: readonly Customer
 
 /** How the standard source is known (migration 0681). */
 export type CustomerSourceBasis = "corrected" | "written" | "sheet" | "understood" | "none";
+export const CUSTOMER_SOURCE_BASIS: Readonly<Record<CustomerSourceBasis, string>> = {
+  corrected: "Corrected in JewelOS", written: "Written in the first record", sheet: "From the first sheet they were in",
+  understood: "Understood from another record", none: "No record says it",
+};
 /** The standard sources (customer.standard_sources), in the order of the filter. */
 export const CUSTOMER_SOURCE_LABELS: Readonly<Record<string, string>> = {
   walk_in: "Store walk-in", exhibition: "Exhibition", referral: "Referral", instagram: "Instagram", whatsapp: "WhatsApp", website: "Website",
