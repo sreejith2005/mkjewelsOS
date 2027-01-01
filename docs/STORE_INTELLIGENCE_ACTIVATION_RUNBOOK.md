@@ -156,7 +156,9 @@ nslookup rec.mkjewels.net
    people open the app), the Supabase function and `sarvam`. Paste the Sarvam key once; it stays invisible, and
    the script asks Sarvam at once whether it knows it. An answer that cannot be right is asked
    again, also a saved one. Then it builds and starts the programs. If it stops, run the same line again: it asks only what is missing.
-4. It prints four lines. Copy them to **Supabase > jewelos-prod > Edge Functions > Secrets**, then press Enter.
+4. It prints four lines. Copy all four to **Supabase > jewelos-prod > Edge Functions > Secrets**, then press Enter. Two of them differ only at the start:
+   `RECORDER_UPLOAD_URL` begins with `https://`, `RECORDER_STREAM_URL` with `wss://`. The check in the next point cannot see these two; **Start recording**
+   says so when one is wrong.
 5. It checks every part:
 
    ```text
@@ -314,6 +316,7 @@ The prompts are `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a ch
 | --- | --- |
 | "Recording is switched off for the business." | Step 7.2 |
 | No **Start conversation** | The person lacks **Record sales conversations** or is not ticked in step 7.2 |
+| "Recording is not connected to its server yet" on **Start conversation** | In Supabase, enter `RECORDER_UPLOAD_URL` (`https://rec.mkjewels.net`) and `RECORDER_STREAM_URL` (`wss://rec.mkjewels.net`) again |
 | It stays on Saving | No internet, or `readyz` does not answer. Keep JewelOS open; **Retry upload** |
 | It stays in "Being prepared" | The check of step 6.5: usually no Sarvam credit or a refused key |
 | Transcript without Roman letters or English | The line "Readable text and English" of the check |

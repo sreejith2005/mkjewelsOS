@@ -6,7 +6,7 @@ import time
 from contextlib import nullcontext
 from typing import Any, Iterator, Protocol
 from uuid import uuid4, uuid5
-from lease import keep_lease
+from lease import idle_pause, keep_lease
 from recorder import Boundary, Objects, Fault, integer, object_key, scope_from_session
 from transcript import SEGMENT_NAMESPACE, build_revision_segments, processor_metadata
 
@@ -156,7 +156,7 @@ class Worker:
         return True
 
     async def run(self) -> None:
-        next_reconcile = 0.0
+        next_reconcile, empty = 0.0, 0
         while True:
             try:
                 if time.monotonic() >= next_reconcile:
@@ -167,5 +167,6 @@ class Worker:
             except Exception:
                 # DB lease recovery handles failures; do not log sensitive dependency exceptions.
                 worked=False
-            if not worked:
-                await asyncio.sleep(2)
+            empty = 0 if worked else empty + 1
+            if empty:
+                await asyncio.sleep(2 if self.live_text else idle_pause(empty))  # Live text cannot wait.

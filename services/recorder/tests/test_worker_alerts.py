@@ -121,3 +121,23 @@ def test_deleted_audio_is_reported_only_after_storage_confirmed():
     boundary = Boundary()
     with pytest.raises(Fault): asyncio.run(Worker(boundary, Objects(True), None).purge_once())
     assert boundary.calls == ['purge_claim']
+
+
+def test_an_idle_worker_asks_less_and_less_often_and_at_once_again_after_work(monkeypatch):
+    import worker as module
+    answers, waits = iter([False] * 6 + [True, False, False]), []
+
+    class Boundary:
+        async def call(self, action, payload): return {'session_id': None}
+
+    async def sleep(seconds):
+        waits.append(seconds)
+        if len(waits) == 8:
+            raise asyncio.CancelledError()
+    monkeypatch.setattr(module.asyncio, 'sleep', sleep)
+
+    async def once(self): return next(answers)
+    monkeypatch.setattr(Worker, 'once', once)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(Worker(Boundary(), None, None, live_text=False).run())
+    assert waits == [2, 4, 8, 15, 15, 15, 2, 4]
