@@ -41,7 +41,7 @@ calibrate them with `bench.py` on real store audio (`ROLE_*` constants in
 
 | `PROCESSOR_ENGINE` | Model | Notes |
 | --- | --- | --- |
-| `sarvam` (the deployment's default) | Sarvam Batch API, `PROCESSOR_SARVAM_MODEL` (`saaras:v4`) | `cloud.py`. Text and speakers from one job; `codemix`: Hindi in Devanagari, English words in English letters; language found by itself; up to 50 key terms. Finished conversations only, no confidence. Recordings over 110 minutes go in parts. Refusals come back as `speech_key_refused`, `speech_no_credit`, `speech_busy`, `speech_request_refused`, `speech_job_failed`, `speech_storage_refused`, `speech_timeout` or `speech_unavailable`. |
+| `sarvam` (the deployment's default) | Sarvam Batch API, `PROCESSOR_SARVAM_MODEL` (`saaras:v4`) | `cloud.py`. Text and speakers from one job; `codemix`: Hindi in Devanagari, English words in English letters; language found by itself; up to 50 key terms. Finished conversations only, no confidence. Recordings over 110 minutes go in parts. Refusals come back as `speech_key_refused`, `speech_not_allowed`, `speech_no_credit`, `speech_busy`, `speech_request_refused`, `speech_job_failed`, `speech_storage_refused`, `speech_timeout` or `speech_unavailable`. |
 | `whisper` | faster-whisper, `PROCESSOR_WHISPER_MODEL` (for example `large-v3`) | Word timestamps and probabilities (confidence); VAD; language limited to `PROCESSOR_LANGUAGES` (default `hi,en`; add `mr`, `gu` only after their benchmark); `PROCESSOR_TRANSLATE=true` adds English per stretch (about 2× compute). |
 | `indic_conformer` | ai4bharat IndicConformer 600M (legacy) | One fixed `PROCESSOR_LANGUAGE`, no confidence (reviewers see no "unclear audio" hint). The image adds `requirements-indic.txt` when it is built with this engine. |
 

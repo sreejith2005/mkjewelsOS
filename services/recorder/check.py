@@ -30,6 +30,7 @@ HELP = {
     'object_not_erased': 'Audio can be written but not erased. Update the stack from the newest aws.yaml.',
     'processor_unavailable': 'Speech to text is not ready. On a GPU server the first start downloads several GB: wait ten minutes. Then see  docker compose logs --tail 50 speech',
     'speech_key_refused': 'Sarvam refused the key. Run  sudo bash setup.sh  again: it tests the key and asks for it. A new one is made at dashboard.sarvam.ai',
+    'speech_not_allowed': 'Sarvam knows the key but does not let it use speech to text. Set the Data policy to 1 day (Settings > Workspace at dashboard.sarvam.ai) and try again; if it stays, ask support@sarvam.ai.',
     'speech_storage_refused': 'Sarvam accepts the key, but its file storage refused the audio or the result. Set the Data policy to 1 day (Settings > Workspace) and try again.',
     'speech_no_credit': 'The Sarvam account has no credit left. Add some at dashboard.sarvam.ai. Waiting conversations are tried again by themselves for a while.',
     'speech_busy': 'Sarvam is limiting requests at the moment. Try again in a few minutes.',

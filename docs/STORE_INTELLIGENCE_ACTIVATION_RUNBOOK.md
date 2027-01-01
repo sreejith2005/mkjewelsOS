@@ -86,7 +86,8 @@ every page filled. There is no audio behind them.
    1. **Settings > Organisation > General: Model training** off.
    2. **Settings > Workspace > Data policy:** **No retention** for Model APIs. Without a choice Sarvam keeps data for ever.
    3. **Settings > Billing > Add credits.** ₹1,000 is about 28 hours of conversation. Look at the balance every week.
-   4. **API Keys:** make one named `jewelos-recorder`. Keep it in your password manager; never send it in a chat.
+   4. **API Keys:** make one named `jewelos-recorder` and copy it with the copy button. It begins with `sk_`; the key of
+      Sarvam's Voice Agents (apps.sarvam.ai) is another one. Keep it in your password manager; never send it in a chat.
    5. Write to `support@sarvam.ai`: "We send store conversations to the speech-to-text Batch API. Please confirm in writing that audio and
       text are processed only in India, are not used for training, and are deleted after each job, and send your data processing
       agreement." Their website says so, their public privacy policy is less clear. Wait for the answer before real customers;
@@ -155,7 +156,7 @@ nslookup rec.mkjewels.net
 3. It asks for the address of this server: `rec.mkjewels.net`. Then only press Enter for the addresses of JewelOS (not `rec...` here: these are where
    people open the app), the Supabase function and `sarvam`. Paste the Sarvam key once; it stays invisible, and
    the script asks Sarvam at once whether it knows it. An answer that cannot be right is asked
-   again, also a saved one. Then it builds and starts the programs. If it stops, run the same line again: it asks only what is missing.
+   again, also a saved one. For a saved Sarvam key that is refused, Enter leaves the key for later and the rest is updated. Then it builds and starts the programs. If it stops, run the same line again: it asks only what is missing.
 4. It prints four lines. Copy all four to **Supabase > jewelos-prod > Edge Functions > Secrets**, then press Enter. Two of them differ only at the start:
    `RECORDER_UPLOAD_URL` begins with `https://`, `RECORDER_STREAM_URL` with `wss://`. The check in the next point cannot see these two; **Start recording**
    says so when one is wrong.

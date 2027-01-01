@@ -43,7 +43,8 @@ class Sarvam:
         if path in self.refuse:
             codes = self.refuse[path]
             if codes:
-                return httpx.Response(codes.pop(0), json={'error': {'message': 'words of the provider'}})
+                status, _, code = str(codes.pop(0)).partition(' ')
+                return httpx.Response(int(status), json={'error': {'message': 'words of the provider', **({'code': code} if code else {})}})
         if path == '':
             self.parameters = json.loads(request.read())['job_parameters']
             return httpx.Response(202, json={'job_id': 'job-1', 'storage_container_type': 'Azure', 'job_parameters': self.parameters, 'job_state': 'Accepted'})
@@ -113,6 +114,8 @@ def test_silence_and_text_without_speakers():
 
 @pytest.mark.parametrize('service,code', [
     (dict(refuse={'': [403]}), 'speech_key_refused'),
+    (dict(refuse={'': ['403 invalid_api_key_error']}), 'speech_key_refused'),
+    (dict(refuse={'': ['403 forbidden_error']}), 'speech_not_allowed'),
     (dict(refuse={'': [402]}), 'speech_no_credit'),
     (dict(refuse={'': [400]}), 'speech_request_refused'),
     (dict(refuse={'': [429, 429, 429]}), 'speech_busy'),

@@ -14,10 +14,11 @@ put() { # name value: replaces the line or adds it
   local rest; rest=$(grep -v "^$1=" .env || true)
   printf '%s\n%s=%s\n' "$rest" "$1" "$2" | sed '/^$/d' > .env.new && mv .env.new .env
 }
-known_to_sarvam() { # key: asks for a job that does not exist, which costs nothing. 403 = unknown key; no connection is no verdict.
-  local status; status=$(printf 'api-subscription-key: %s' "$1" | curl -s -m 15 -o /dev/null -w '%{http_code}' -H @- \
+known_to_sarvam() { # key: asks for a job that does not exist, which costs nothing. No connection is no verdict, and neither is a 403 of
+  # another kind: Sarvam also gives it to a key that it knows but does not let use a service.
+  local reply; reply=$(printf 'api-subscription-key: %s' "$1" | curl -s -m 15 -w ' %{http_code}' -H @- \
     https://api.sarvam.ai/speech-to-text/job/v1/00000000-0000-4000-8000-000000000000/status || true)
-  [ "$status" != 403 ] && [ "$status" != 401 ]
+  case $reply in *invalid_api_key*|*' 401') return 1 ;; esac
 }
 valid() { # name answer: catches an answer that belongs to another question
   case $1 in
@@ -29,7 +30,7 @@ valid() { # name answer: catches an answer that belongs to another question
       [[ $2 =~ ^https://[a-z0-9.-]+/[^[:space:]]+$ ]] ;;
     PROCESSOR_ENGINE) hint="sarvam, indic_conformer or whisper"
       [[ $2 =~ ^(sarvam|indic_conformer|whisper)$ ]] ;;
-    PROCESSOR_SARVAM_KEY) hint="Sarvam does not accept this key (${#2} characters arrived). Paste it once only; it stays invisible"
+    PROCESSOR_SARVAM_KEY) hint="Sarvam does not know this key. ${#2} characters arrived, and they $([[ $2 == sk_* ]] || printf 'do not ')begin with sk_, as Sarvam's keys do. Paste it once only; it stays invisible"
       [ "${#2}" -ge 16 ] && known_to_sarvam "$2" ;;
     PROCESSOR_HF_TOKEN) hint="That is too short for a key. Copy it again"
       [ "${#2}" -ge 16 ] ;;
@@ -38,16 +39,17 @@ valid() { # name answer: catches an answer that belongs to another question
   esac
 }
 ask() { # name question default [secret]
-  local now answer hint; now=$(value "$1")
+  local now answer hint refused=; now=$(value "$1")
   if [ -n "$now" ] && ! valid "$1" "$now"; then
-    if [ "${4:-}" = secret ]; then echo "The saved answer to the next question cannot be right."; else echo "The saved answer to the next question cannot be right: $now"; fi; now=
+    if [ "${4:-}" = secret ]; then refused=1; echo "The saved answer to the next question cannot be right. $hint."; echo "   Enter without an answer leaves it for later: everything else is updated."; else echo "The saved answer to the next question cannot be right: $now"; fi; now=
   elif [ -n "$now" ] && [ "$again" != ask ]; then return; fi
   now=${now:-$3}
   while :; do
     answer=
     if [ "${4:-}" = secret ]; then read -r -s -p "$2 ${now:+[Enter keeps the saved one] }: " answer || [ -n "$answer" ] || { echo; echo "No answer."; exit 1; }; echo
+      if [ -n "$refused" ] && [ -z "$answer" ]; then echo "   Left for later."; return; fi
     else read -r -p "$2 ${now:+[$now] }: " answer || [ -n "$answer" ] || { echo; echo "No answer."; exit 1; }; fi
-    answer=$(printf %s "${answer:-$now}" | tr -d '[:space:][:cntrl:]' | sed -E 's#/(,|$)#\1#g')
+    answer=$(printf %s "${answer:-$now}" | tr -d '[:space:][:cntrl:]' | sed -E 's#\[20[01]~##g; s#/(,|$)#\1#g') # [200~ and [201~: what some windows put around a paste.
     [ "$1" != RECORDER_DOMAIN ] || answer=${answer#https://}
     if valid "$1" "$answer"; then break; fi
     echo "   $hint."

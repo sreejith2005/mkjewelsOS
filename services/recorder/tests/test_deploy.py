@@ -46,18 +46,45 @@ def test_an_answer_to_another_question_is_refused(tmp_path, name, answer, good):
     assert (done.returncode == 0) is good
 
 
-@pytest.mark.parametrize('status,good', [('400', True), ('403', False), ('401', False), ('000', True)])
-def test_the_key_is_tried_before_anything_is_built_and_stays_out_of_the_command_line(tmp_path, status, good):
-    script = (DEPLOY / 'setup.sh').read_text()
-    functions = script[script.index('value() {'):script.index('ask() {')]
-    (tmp_path / '.env').write_text('')
+UNKNOWN = '{"error":{"code":"invalid_api_key_error","message":"Invalid API key"}} 403'
+NOT_ALLOWED = '{"error":{"code":"forbidden_error","message":"Not allowed"}} 403'
+
+
+def setup_functions(tmp_path, reply):
+    """The functions of setup.sh, with a curl that writes down what it was given and answers like Sarvam."""
+    (tmp_path / 'reply').write_text(reply)
     curl = tmp_path / 'curl'
-    curl.write_text(f'#!/bin/bash\necho "$@" > args\ncat > header\nprintf {status}\n')
+    curl.write_text('#!/bin/bash\necho "$@" > args\ncat > header\ncat reply\n')
     curl.chmod(0o755)
+    script = (DEPLOY / 'setup.sh').read_text()
+    return 'set -euo pipefail\nagain=\nPATH="$PWD:$PATH"\n' + script[script.index('value() {'):script.index('[ ! -t 0 ]')]
+
+
+@pytest.mark.parametrize('reply,good', [('{} 400', True), (UNKNOWN, False), (NOT_ALLOWED, True), ('{} 401', False), ('000', True)])
+def test_the_key_is_tried_before_anything_is_built_and_stays_out_of_the_command_line(tmp_path, reply, good):
+    functions = setup_functions(tmp_path, reply)
+    (tmp_path / '.env').write_text('')
     key = 'a-key-that-is-not-real'
-    done = subprocess.run(['bash', '-c', 'PATH="$PWD:$PATH"\n' + functions + '\nvalid PROCESSOR_SARVAM_KEY "$1" || { echo "$hint"; exit 1; }', 'bash', key], cwd=tmp_path, capture_output=True, text=True)
-    assert (done.returncode == 0) is good and key not in done.stdout
+    done = subprocess.run(['bash', '-c', functions + '\nvalid PROCESSOR_SARVAM_KEY "$1" || { echo "$hint"; exit 1; }', 'bash', key], cwd=tmp_path, capture_output=True, text=True)
+    assert (done.returncode == 0) is good and key not in done.stdout + done.stderr
+    assert good or '22 characters arrived, and they do not begin with sk_' in done.stdout
     assert key not in (tmp_path / 'args').read_text() and (tmp_path / 'header').read_text() == 'api-subscription-key: ' + key
+
+
+@pytest.mark.parametrize('typed,reply,kept', [
+    ('\n', UNKNOWN, 'the-saved-key-of-before'),                                    # Enter: the rest of the update goes on.
+    ('\x1b[200~sk_a-new-key-pasted-by-hand\x1b[201~\n', '{} 400', 'sk_a-new-key-pasted-by-hand'),
+])
+def test_a_key_that_sarvam_does_not_know_never_holds_up_an_update(tmp_path, typed, reply, kept):
+    functions = setup_functions(tmp_path, UNKNOWN)
+    (tmp_path / '.env').write_text('PROCESSOR_SARVAM_KEY=the-saved-key-of-before\nRECORDER_WORKERS=2\n')
+    # The saved key is refused first; the next answer of Sarvam is the one under test.
+    work = functions.replace('read -r -s -p', 'cp next reply; read -r -s -p') + '\nask PROCESSOR_SARVAM_KEY "Sarvam API key" "" secret; echo went on'
+    (tmp_path / 'next').write_text(reply)
+    done = subprocess.run(['bash', '-c', work], cwd=tmp_path, input=typed, capture_output=True, text=True, timeout=20)
+    assert done.returncode == 0 and done.stdout.rstrip().endswith('went on'), done.stdout + done.stderr
+    assert sorted((tmp_path / '.env').read_text().split()) == ['PROCESSOR_SARVAM_KEY=' + kept, 'RECORDER_WORKERS=2']
+    assert 'saved-key' not in done.stdout and 'pasted' not in done.stdout
 
 
 def test_the_size_limit_is_the_same_at_every_door_and_fits_the_largest_chunk():
