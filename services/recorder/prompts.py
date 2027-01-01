@@ -11,14 +11,17 @@ from typing import Any
 from contracts import ModelResponse
 from redact import redact
 
-PROMPT_VERSION = 'mk-sales-prompt-v3'
+PROMPT_VERSION = 'mk-sales-prompt-v4'
 
 SYSTEM_PROMPT = """You review one recorded MK Jewels store conversation for sales coaching.
-Return ONLY one JSON object matching the supplied JSON Schema. No markdown, no prose outside JSON.
+Return ONLY one JSON object matching the supplied JSON Schema, on one line without spaces or line breaks
+between its parts. No markdown, no prose outside JSON.
 
 Evidence:
 - Every claim, signal, dimension rating, coaching point, next action and policy finding cites
-  evidence as {"segment_id", "quote"}: the quote is words copied exactly from that one segment.
+  evidence as {"segment_id", "quote"}: segment_id is the number in brackets before the line, such as "12",
+  and the quote is words copied exactly from that one line.
+- When a line has an "english" line below it, quote from the english line.
 - Never invent words, names, prices or facts. Only use the transcript and the supplied SOP clauses.
 - Speaker labels may be "unknown". Do not assume who said an unknown line. Do not credit or blame
   the employee for words from an unknown or customer speaker.
@@ -58,10 +61,12 @@ Fields:
 - customer: visit, buying_for, occasion and how_found only when the customer said so, else null.
 - preferences: designs, metals, weights or styles the customer liked.
 - customer_questions: what the customer asked, as short questions.
-- checks: one entry for each step listed under the rubric dimensions, with its key. rating 0-10 for
-  how well the step was done; null when it did not apply or the recording cannot show it. Below 7,
-  gap says what was missing and coach gives the exact words or action to use next time; otherwise
-  both are null. Cite evidence when there is something to quote; a missed step may have none.
+- checks: go through every step listed under the rubric dimensions. One entry, with its key, for each
+  step that was done, half done or missed: rating 0-10 for how well it was done. Leave a step out
+  only when it did not apply or the recording cannot show it. Below 7, gap says what was missing and
+  coach gives the exact words or action to use next time; otherwise both are null. Cite evidence when
+  there is something to quote; a missed step has none, so never cite a line that is about something else.
+- signals: only those that were detected, and sales_outcome. Leave the others out.
 - next_best_actions: channel is how to do it, timing is when."""
 
 REPAIR_PROMPT = ('Your previous answer was rejected: {errors}. Return the whole JSON object again with only these places corrected. '
@@ -73,18 +78,31 @@ def _clock(ms: int) -> str:
     return f'{seconds // 60}:{seconds % 60:02d}'
 
 
+def line_numbers(segments: list[dict[str, Any]]) -> dict[str, str]:
+    """Segment id -> the number the model sees. A 36-letter id for every quote is half of what a review costs, and easy to copy wrongly."""
+    return {segment['segment_id']: str(number) for number, segment in enumerate(segments, 1)}
+
+
 def transcript_lines(segments: list[dict[str, Any]]) -> str:
-    lines = []
+    lines, numbers = [], line_numbers(segments)
     for segment in segments:
         if not (segment.get('raw_text') or '').strip():
             continue
-        parts = [f"[{segment['segment_id']}] {_clock(segment['start_ms'])} {segment.get('speaker') or 'unknown'}: {redact(segment['raw_text'])}"]
-        if segment.get('display_text') and segment['display_text'] != segment['raw_text']:
-            parts.append(f'  display: {redact(segment["display_text"])}')
+        parts = [f"[{numbers[segment['segment_id']]}] {_clock(segment['start_ms'])} {segment.get('speaker') or 'unknown'}: {redact(segment['raw_text'])}"]
         if segment.get('translation_en'):
             parts.append(f'  english: {redact(segment["translation_en"])}')
         lines.append('\n'.join(parts))
     return '\n'.join(lines)
+
+
+def compact_schema(value: Any) -> Any:
+    """The schema without the titles pydantic adds: they repeat the field names and are paid for with every review."""
+    if isinstance(value, dict):
+        return {key: compact_schema(item) for key, item in value.items() if not (key == 'title' and isinstance(item, str))}
+    return [compact_schema(item) for item in value] if isinstance(value, list) else value
+
+
+SCHEMA = json.dumps(compact_schema(ModelResponse.model_json_schema()), separators=(',', ':')).replace('"format":"uuid",', '')
 
 
 def build_user_prompt(job: dict[str, Any]) -> str:
@@ -93,8 +111,8 @@ def build_user_prompt(job: dict[str, Any]) -> str:
     sop_text = ('No approved SOP version. policy_findings must be [].' if not sop else
                 f"SOP version {sop['version']} ({sop['title']}):\n" + '\n'.join(f"- {c['clause_id']} [{c['topic']}] {c['text']}" for c in sop['clauses']))
     return '\n\n'.join([
-        f'Rubric dimensions (return exactly one dimension per key, and one check for each step in "checks"):\n{json.dumps(rubric, ensure_ascii=False)}',
+        f'Rubric dimensions (return exactly one dimension per key, and checks for the steps in "checks"):\n{json.dumps(rubric, ensure_ascii=False, separators=(',', ':'))}',
         sop_text,
-        'JSON Schema:\n' + json.dumps(ModelResponse.model_json_schema(), separators=(',', ':')),
-        'Transcript (segment id, time, speaker, text; contact numbers are masked):\n' + transcript_lines(job['segments']),
+        'JSON Schema:\n' + SCHEMA,
+        'Transcript ([segment_id], time, speaker, text; contact numbers are masked):\n' + transcript_lines(job['segments']),
     ])

@@ -125,6 +125,10 @@ Evidence plays the moment for managers (0381).
 - Final transcripts become immutable revisions with speaker, offsets, language,
   display/translation text and STT confidence. Manager corrections
   (`recording_correct_transcript`) create new revisions; the original stays.
+- Each line keeps which voice was heard (0681). `recording_name_voices` names whole voices as a new revision and asks for
+  a new review. Names come from what is said, from sentences only one side says and from loudness (`readable.py`).
+- `recording_ai_usage` holds seconds, tokens and rupees for each paid step of a chat, no words; it stays when the chat is
+  deleted. `recording_ai_costs` shows one chat or the month to people with `recording.analytics_all_branches`.
 - Each analysis pins transcript revision, rubric version, SOP version,
   `job_version`, model and prompt version. The server computes the 0–100 score
   over assessed dimensions only; too little evidence gives no score, doubtful

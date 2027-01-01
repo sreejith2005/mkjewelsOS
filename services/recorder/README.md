@@ -94,7 +94,9 @@ Required environment variables (inject from approved secret manager; never log):
 | `RECORDER_GPU_HOSTS` | Exact private DNS hostname allowlist, worker only |
 | `RECORDER_FINALIZE_TRANSCRIPTS` | `true` stores the finished transcript (0379); needed for reviews |
 | `RECORDER_LIVE_TEXT` | Text while the chat is still going on (default `true`). `false` transcribes finished chats only, which keeps the GPU free |
-| `RECORDER_READABLE`, `RECORDER_READER_*` | `true` lets a model (same settings as `RECORDER_ANALYZER_*`) add Roman letters and English beside Hindi lines and name the salesperson from the words (`readable.py`), before the transcript is stored. Masked text only; a failure leaves the line as spoken |
+| `RECORDER_READABLE`, `RECORDER_READER_*` | `true` lets a model (same settings as `RECORDER_ANALYZER_*`) give every line that is not English an English version, its language and (for other scripts) Roman letters, and name the salesperson from the words (`readable.py`), before the transcript is stored. Masked text only; a failure leaves the line as spoken. Names also come from sentences only one side says and from loudness, so they survive without the model. Each line keeps which voice was heard (`voice`, migration 0681), so a manager can name a voice once |
+| `RECORDER_READER_TIER`, `RECORDER_ANALYZER_TIER` | Bedrock only. Empty: `flex` (half price, a little slower) for gpt-oss, standard for others. `default`: always standard. When `flex` is refused or takes over 75 seconds the question goes again at the standard price |
+| `RECORDER_SPEECH_PRICE`, `RECORDER_READER_PRICE`, `RECORDER_ANALYZER_PRICE`, `RECORDER_USD_INR` | For the cost shown in JewelOS (`costs.py`): ₹ a minute; "$ read,$ written" for a million tokens; ₹ for a dollar. Empty: the list prices of 1 January 2027 |
 | `RECORDER_COACHING_ENABLED` | Optional worker critical signal producer; only exact `true` enables, plus tenant opt-in |
 
 No JWT, Supabase service-role credential or AWS static key belongs on ingestion.

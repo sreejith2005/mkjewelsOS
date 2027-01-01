@@ -155,3 +155,44 @@ def test_signed_links_name_the_bucket_region(monkeypatch):
     for name,value in (('AWS_ACCESS_KEY_ID','synthetic'),('AWS_SECRET_ACCESS_KEY','synthetic'),('AWS_DEFAULT_REGION','ap-south-1')): monkeypatch.setenv(name,value)
     url=asyncio.run(S3Objects('private-test','arn:aws:kms:region:account:key/test').signed_read('recordings/a.pcm'))
     assert url.startswith('https://private-test.s3.ap-south-1.amazonaws.com/recordings/a.pcm?')
+
+
+def test_the_cheaper_tier_is_tried_first_and_never_stands_in_the_way():
+    def refused(code): return ClientError({'Error':{'Code':code,'Message':'words'}},'Converse')
+    def answer(tier=None): return {'stopReason':'end_turn','output':{'message':{'content':[{'text':'{}'}]}},'usage':{'inputTokens':1_000_000,'outputTokens':100_000},**({'serviceTier':{'type':tier}} if tier else {})}
+    def made(*results,**options):
+        client=Mock(); client.converse.side_effect=list(results)
+        return client,BedrockAnalyzer('ap-south-1','openai.gpt-oss-120b-1:0',client=client,**options)
+    tiers=lambda client: [call.kwargs.get('serviceTier') for call in client.converse.call_args_list]
+    flex={'type':'flex'}
+    client,analyzer=made(answer('flex'))
+    asyncio.run(analyzer.complete('s','u'))
+    assert tiers(client)==[flex] and analyzer.meter.take('review')=={'stage':'review','provider':'amazon-bedrock','model':'openai.gpt-oss-120b-1:0','input_tokens':1_000_000,'output_tokens':100_000,'calls':1,'cost_inr':round((.18+.071)/2*95,4)}
+    assert analyzer.meter.take('review') is None
+    # Busy or too slow: the same question at the standard price, and the next one tries the cheaper tier again.
+    for error in (refused('ThrottlingException'),TimeoutError()):
+        client,analyzer=made(error,answer(),answer('flex'))
+        asyncio.run(analyzer.complete('s','u')); asyncio.run(analyzer.complete('s','u'))
+        assert tiers(client)==[flex,None,flex] and analyzer.meter.take('read')['cost_inr']==round((.18+.071)*1.5*95,4)
+    # Not known here: never asked for again. A question that is wrong by itself does not prove that.
+    client,analyzer=made(refused('ValidationException'),answer(),answer())
+    asyncio.run(analyzer.complete('s','u')); asyncio.run(analyzer.complete('s','u'))
+    assert tiers(client)==[flex,None,None]
+    client,analyzer=made(refused('ValidationException'),refused('ValidationException'),answer('flex'))
+    with pytest.raises(Fault): asyncio.run(analyzer.complete('s','u'))
+    asyncio.run(analyzer.complete('s','u')); assert tiers(client)==[flex,None,flex]
+    client,analyzer=made(refused('AccessDeniedException'))
+    with pytest.raises(Fault): asyncio.run(analyzer.complete('s','u'))
+    assert tiers(client)==[flex]
+    client,analyzer=made(answer(),tier='default',price=(1,10)); asyncio.run(analyzer.complete('s','u'))
+    assert tiers(client)==[None] and analyzer.meter.take('review')['cost_inr']==round(2*95,4)
+    assert bedrock(answer())[1].tier=='default', 'other models keep their standard tier unless .env says otherwise'
+
+
+def test_a_price_that_is_not_known_is_not_guessed(monkeypatch):
+    from costs import speech
+    _,analyzer=bedrock({'stopReason':'end_turn','output':{'message':{'content':[{'text':'{}'}]}},'usage':{'inputTokens':5,'outputTokens':6}})
+    asyncio.run(analyzer.complete('s','u')); assert analyzer.meter.take('review')['cost_inr'] is None
+    assert speech('sarvam','saaras:v4',51)==[{'stage':'speech','provider':'sarvam','model':'saaras:v4','seconds':51,'calls':1,'cost_inr':.5015}]
+    assert speech('faster-whisper','large-v3',None)==[] and speech('sarvam','saaras:v4',0)==[] and speech('other','x',60)[0]['cost_inr'] is None
+    monkeypatch.setenv('RECORDER_SPEECH_PRICE','0.47'); assert speech('sarvam','saaras:v4',60)[0]['cost_inr']==.47

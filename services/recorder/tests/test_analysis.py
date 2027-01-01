@@ -86,7 +86,7 @@ class Scripted:
 def test_valid_response_becomes_a_schema_valid_submission():
     result = asyncio.run(analyze_job(job(), Scripted([response()])))
     AnalysisSubmission.model_validate_json(json.dumps(result))
-    assert result['analyzer'] == {'provider': 'private-llm', 'model': 'm1', 'prompt_version': 'mk-sales-prompt-v3', 'fallback_used': False, 'fallback_reason': None}
+    assert result['analyzer'] == {'provider': 'private-llm', 'model': 'm1', 'prompt_version': 'mk-sales-prompt-v4', 'fallback_used': False, 'fallback_reason': None}
     assert 'total' not in json.dumps(result), 'the worker never computes the score'
 
 
@@ -135,9 +135,53 @@ def test_no_fallback_configured_means_failure_not_silence():
         asyncio.run(analyze_job(job(), Scripted(['not json'] * 3)))
 
 
-def test_prompt_masks_contact_numbers_but_keeps_segment_ids():
+def test_prompt_masks_contact_numbers_and_numbers_the_lines():
     prompt = build_user_prompt(job())
-    assert '98765' not in prompt and '[PHONE]' in prompt and S[4] in prompt and 'MC-1' in prompt
+    assert '98765' not in prompt and '[PHONE]' in prompt and '\n[5] ' in prompt and 'MC-1' in prompt
+    assert not any(segment in prompt for segment in S), 'long ids are paid for with every quote'
+    assert '"title":"' not in prompt and '"title":{' in prompt, 'only the titles that repeat a field name are left out of the schema'
+
+
+def test_the_model_sees_english_beside_the_words_and_no_third_version():
+    held = copy.deepcopy(job())
+    held['segments'][0] |= {'raw_text': 'मुझे हार चाहिए', 'display_text': 'mujhe haar chahiye', 'translation_en': 'I want a necklace.'}
+    prompt = build_user_prompt(held)
+    assert 'मुझे हार चाहिए\n  english: I want a necklace.' in prompt and 'mujhe haar chahiye' not in prompt
+
+
+def test_line_numbers_become_segment_ids_and_unlisted_signals_are_filled_in():
+    raw = response()
+    for number, segment in enumerate(S, 1):
+        raw = raw.replace(segment, str(number))
+    value = json.loads(raw)
+    value['output']['signals'] = {'price_concern': value['output']['signals']['price_concern'], 'sales_outcome': value['output']['signals']['sales_outcome']}
+    value['dimensions'][0]['evidence'][0]['segment_id'] = 1      # A number in place of its text is fine too.
+    value['output']['checks'] = []
+    result = asyncio.run(analyze_job(job(), Scripted(['Here it is: ' + json.dumps(value)])))
+    AnalysisSubmission.model_validate_json(json.dumps(result))
+    assert result['dimensions'][0]['evidence'][0]['segment_id'] == S[0] and result['output']['signals']['drop_off']['detected'] is False
+    assert set(result['output']['signals']) == set(json.loads(response())['output']['signals'])
+
+
+def test_what_the_models_used_goes_with_the_result_and_with_a_failure():
+    from costs import Meter
+
+    class Metered(Scripted):
+        def __init__(self, replies):
+            super().__init__(replies, 'amazon-bedrock', 'openai.gpt-oss-120b-1:0')
+            self.meter = Meter(self.provider, self.model)
+
+        async def complete(self, system, user):
+            self.meter.add(6000, 3000, 'flex')
+            return await super().complete(system, user)
+    boundary = Boundary(job())
+    worker = AnalysisWorker(boundary, Metered([response(), 'not json', 'not json']))
+    asyncio.run(worker.once())
+    assert boundary.calls[-1][1]['usage'] == [{'stage': 'review', 'provider': 'amazon-bedrock', 'model': 'openai.gpt-oss-120b-1:0', 'input_tokens': 6000, 'output_tokens': 3000, 'calls': 1,
+                                               'cost_inr': round((6000 * .18 + 3000 * .71) / 1e6 * .5 * 95, 4)}]
+    asyncio.run(worker.once())
+    action, payload = boundary.calls[-1]
+    assert action == 'analysis_fail' and payload['usage'][0]['calls'] == 2 and payload['usage'][0]['input_tokens'] == 12000, 'two tries, and nothing of the chat before'
 
 
 class Boundary:
@@ -163,7 +207,7 @@ def test_unknown_job_version_dead_letters_without_running():
     boundary = Boundary(job(job_version='mk-sales-v9'))
     analyzer = Scripted([])
     asyncio.run(AnalysisWorker(boundary, analyzer).once())
-    assert boundary.calls[-1] == ('analysis_fail', {'job_id': boundary.claimed['id'], 'worker_id': boundary.claimed['worker_id'], 'lease_token': boundary.claimed['lease_token'], 'error_code': 'unsupported_job_version', 'retryable': False})
+    assert boundary.calls[-1] == ('analysis_fail', {'job_id': boundary.claimed['id'], 'worker_id': boundary.claimed['worker_id'], 'lease_token': boundary.claimed['lease_token'], 'error_code': 'unsupported_job_version', 'retryable': False, 'usage': []})
     assert analyzer.prompts == []
 
 

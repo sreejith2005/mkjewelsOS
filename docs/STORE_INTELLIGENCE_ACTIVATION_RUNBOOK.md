@@ -167,7 +167,7 @@ nslookup rec.mkjewels.net
    OK      Audio storage: write and read
    OK      Speech to text: saaras:v4, speakers on
    OK      Audio storage: erase
-   OK      Readable text and English: namaste, yeh set kitne ka hai? = Hello, how much is this set? | (Gujarati) | (Sindhi)
+   OK      English and who is who: salesperson and customer told apart (and five lines in Hindi, Gujarati, Marathi and Sindhi with their English)
    OK      Review and score: openai.gpt-oss-120b-1:0
    ```
 
@@ -216,7 +216,8 @@ the customer. Talk normally in Hindi, English or both, and say things the review
 | Top | A title of what it was about, the outcome **Follow up** marked "AI suggestion", a score |
 | Customer, Product interest | The wedding, the daughter, the necklace, about four lakh, the other jeweller |
 | Salesperson | Stars per area; notes under To improve that quote what was said. Press a quote: that moment plays |
-| Overview, Transcript | **Readable**: Hindi in Roman letters. **As spoken**: Devanagari with English words in English. **English**: the translation. Salesperson and Customer the right way round |
+| Transcript | Every line in **English**, with its language beside the name when it was another one. **Original**: the words as spoken, with Roman letters below. **Salesperson** in gold and **Customer** in green, the right way round |
+| Overview | Who spoke how much, and **Cost of this chat** (for people with the analytics of every branch) |
 | Next actions | Something like "Call before Sunday". Press **Assign**: a task appears in Tasks |
 | Outcome | Change it to **Converted**, then back. Yours stays |
 | Waiting for your review | **Approve**. Only now can the salesperson read the review in their own login |
@@ -224,11 +225,11 @@ the customer. Talk normally in Hindi, English or both, and say things the review
 | Analytics, Today | One chat. Most figures say "Too few" until there are five |
 | Bin at the top | Delete a test chat: it leaves every list, and its audio is erased within minutes |
 
-4. If the speakers are the wrong way round or "Unknown", put the phone nearer to the salesperson. What is said decides; when that is
-   not clear, the voice nearest to the phone is taken as the salesperson. A manager can correct it with **Correct transcript**.
+4. If the names are the wrong way round, press **Wrong names?** and choose the salesperson's voice. If lines say "Voice 1" and "Voice 2", answer
+   **Who is the salesperson?** once. Both name every line and have the review written again. What is said decides first, then which voice is nearer to the phone.
 5. Then make one test of 20 to 30 minutes with the phone locked the whole time before using it with customers.
 
-Then one short chat each in Gujarati and in Sindhi, and one that changes between Hindi and Gujarati. Compare **As spoken** with what was said, and
+Then one short chat each in Marathi, Gujarati and Sindhi, and one that changes between Hindi and Gujarati. Compare **Original** with what was said, and
 **English** with what was meant. Which script Sarvam writes Sindhi in, and how it handles a change of language within one chat, is not documented.
 
 ## 9. Show it
@@ -240,7 +241,7 @@ On the day:
 
 1. Laptop on the big screen with JewelOS open as Super Admin; phone charged, on mobile data as well as Wi-Fi.
 2. **Device tracking** on the screen while a colleague starts a conversation on the phone. Two minutes of role play in Hindi and English. **Finish and save**.
-3. While it is prepared, open yesterday's best chat: the summary, **Transcript > Readable** and **English**, a note with its quote, and press
+3. While it is prepared, open yesterday's best chat: the summary, **Transcript** in **English** and **Original**, a note with its quote, and press
    the quote to hear that moment.
 4. **Next actions > Assign**, and show the task in Tasks. Then **Action items** and **Analytics**.
 5. Back to the new chat: it is ready.
@@ -284,7 +285,7 @@ sudo bash setup.sh        # starts the change and checks it
 | Back to the standard | `RECORDER_ANALYZER_MODEL=openai.gpt-oss-120b-1:0`, `RECORDER_ANALYZER_EFFORT=` empty |
 | Another Bedrock model | `RECORDER_ANALYZER_MODEL=` its model id in Mumbai, or a profile id that starts with `in.`. Others are refused on purpose, so that chats stay in India |
 | A second model when the first fails | the three `RECORDER_ANALYZER_FALLBACK_` lines. Its reviews always wait for a manager |
-| Another model for Roman letters and English | `RECORDER_READER_MODEL=`. It writes much more than a review, so its price counts more |
+| Another model for the English text and the names | `RECORDER_READER_MODEL=`. It writes much more than a review, so its price counts more |
 | The shop's own words recognised better | `PROCESSOR_KEYTERMS=` up to 50, separated by commas: collection names, staff names. It replaces the list in `services/recorder-processor/cloud.py` |
 | Always one language | `PROCESSOR_SARVAM_LANGUAGE=hi-IN` (or `gu-IN`, `sd-IN`, `en-IN`). Leave `unknown` while customers speak different ones |
 | Audio that never leaves AWS | Update the stack to **Server size** `g4dn.xlarge` (new server: connect again), then `PROCESSOR_ENGINE=indic_conformer`, `PROCESSOR_LANGUAGE=hi`. One language only, so not for Gujarati and Sindhi beside Hindi; English words come out in Devanagari |
@@ -323,7 +324,8 @@ The prompts are `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a ch
 | A chat says "Not finished" | The rest is still on the device that recorded it. Open JewelOS there, then **Finish and save** |
 | It stays on Saving | No internet, or `readyz` does not answer. Keep JewelOS open; **Try sending again** |
 | It stays in "Being prepared" | The check of step 6.5: usually no Sarvam credit or a refused key |
-| Transcript without Roman letters or English | The line "Readable text and English" of the check |
+| Lines in another language without English | The line "English and who is who" of the check |
+| No **Cost of this chat** | The chat is from before the server had this update, or the person lacks "See Store Intelligence analytics for every branch". "?" means the model has no price in `.env` |
 | Text but no review | **Turn analysis on**; under 25 words there is none |
 | `readyz` answers `unavailable` | Run the check. Afterwards look at "Failed, 7 days" in Settings |
 | No certificate for the address | Step 5; then `sudo docker compose restart caddy` |
@@ -341,30 +343,31 @@ List prices checked in December 2026 and on 1 January 2027, without tax; $1 is t
 | Its fixed public address* | $3.65 |
 | Encryption key and alarm* | $1.10 |
 
-**For each hour of conversation: about ₹40, so about ₹20 for a half-hour chat**
+**For each hour of conversation: at most about ₹39, so about ₹19 for a half-hour chat.** Nine tenths of it is speech to text. Long silences are left out before
+that step, so an hour with quiet stretches costs less. JewelOS shows the real figure: a chat > **Overview** > **Cost of this chat**, and **Settings > Processing** > **AI cost this month**.
 
 | Item | Cost an hour |
 | --- | --- |
 | Sarvam: speech to text and who spoke (₹0.59 a minute) | ₹35.40 |
-| Amazon Bedrock, gpt-oss-120b: Roman letters, English and review* | ₹3.80 |
+| Amazon Bedrock, gpt-oss-120b: English, names and review*, at the half-price tier. Twice that when the tier is not free; almost nothing for a chat in English, apart from the review (about ₹0.15) | ₹2.30 |
 | Storing the audio, with 7 days kept* | ₹0.90 |
 
 **Whole months, with 18% GST on everything***
 
 | Use | Hours | Before tax | With GST |
 | --- | --- | --- | --- |
-| Testing | 10 | ₹2,700 | ₹3,150 |
-| 3 salespeople, 2 hours a day, 26 days | 156 | ₹8,500 | ₹10,100 |
-| 10 salespeople, 2 hours a day, 26 days | 520 | ₹23,100 | ₹27,300 |
+| Testing | 10 | ₹2,690 | ₹3,170 |
+| 3 salespeople, 2 hours a day, 26 days | 156 | ₹8,300 | ₹9,800 |
+| 10 salespeople, 2 hours a day, 26 days | 520 | ₹22,400 | ₹26,400 |
 
 - **Already paid for:** Supabase, the web hosting, the domain and the Android app. Supabase Pro includes 2 million function calls a month and
   takes $2 for each further million. Waiting uses about 0.75 million a month*, each recorded hour about 3,600.
-- **Other models, for 1,000 half-hour chats*:** gpt-oss-120b $20, Claude Haiku 4.5 $123, Claude Haiku 5.5 $12; reviews with Claude Sonnet 5.6 $66 more.
+- **Other models, for 1,000 half-hour chats*:** gpt-oss-120b $12 to $24, Claude Haiku 4.5 $123, Claude Haiku 5.5 $12; reviews with Claude Sonnet 5.6 $66 more.
 - **Your own speech model instead of Sarvam:** a `g4dn.xlarge` is about $423 a month always on, $229 for 13 hours a day. It becomes cheaper only
   above roughly 1,000 recorded hours a month.
 - **The earlier test servers** cost about $8 to $10 a month* until step 15 is done.
 
-The model figures come from the length of a half-hour chat; the bill of the first week tells you the real ones.
+The model figures come from the length of a half-hour chat. The bills of Sarvam and AWS are what counts; JewelOS reckons with list prices.
 
 ## 14. Switch off or go back
 

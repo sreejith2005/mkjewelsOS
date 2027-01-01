@@ -18,7 +18,7 @@ class Model:
     provider, model = 'bedrock', 'in.example-model'
 
     async def complete(self, system, user):
-        said = [{'segment_id': re.search(r'[0-9a-f]{8}-[0-9a-f-]{27}', user).group(), 'quote': 'MK Jewels'}]
+        said = [{'segment_id': re.search(r'\n\[(\d+)\] 0:00 ', user).group(1), 'quote': 'MK Jewels'}]
         out = json.loads(response())['output']
         out |= {'customer': {'visit': None, 'buying_for': None, 'occasion': None, 'how_found': None}, 'checks': [], 'next_best_actions': [],
                 'key_points': [{'text': f'Point {n}', 'evidence': said} for n in range(3)],
@@ -106,19 +106,24 @@ def test_the_readable_step_is_tried_too(server, capsys, monkeypatch):
     monkeypatch.setenv('RECORDER_READABLE', 'true')
 
     class Reading(Model):
-        answer = '{"lines":[{"n":1,"roman":"namaste, yeh set kitne ka hai?","english":"Hello, how much is this set?"},' \
-                 '{"n":2,"roman":"aa haar bahu saras chhe","english":"This necklace is very nice."},{"n":3,"roman":"hi haar dadho sutho aahe","english":"This necklace is very good."}]}'
+        answer = json.dumps({'voices': {'V1': {'role': 'salesperson', 'sure': True}, 'V2': {'role': 'customer', 'sure': True}}, 'lines': [
+            {'n': 1, 'lang': 'hi', 'english': 'Hello, welcome to MK Jewels.'}, {'n': 2, 'lang': 'gu', 'english': 'I want a necklace for a wedding.'}, {'n': 3, 'lang': 'mr', 'english': 'We have antique sets.'},
+            {'n': 4, 'lang': 'sd', 'english': 'This necklace is very nice.'}, {'n': 5, 'lang': 'hi', 'english': 'How much is this one?'}]})
         async def complete(self, system, user):
             return await super().complete(system, user) if 'Greeting' in system + user else self.answer
     monkeypatch.setattr(check, '_analyzer', lambda prefix: Reading())
     assert asyncio.run(check.main()) == 0
-    assert 'yeh set kitne ka hai? = Hello, how much is this set?' in capsys.readouterr().out
-    Reading.answer = Reading.answer.replace('hi haar dadho sutho aahe', 'هي هار')
+    said = capsys.readouterr().out
+    assert 'told apart' in said and 'hi  Yeh wala kitne ka hai?  =  How much is this one?' in said
+    right = Reading.answer
+    Reading.answer = right.replace('"V1": {"role": "salesperson"', '"V1": {"role": "customer"').replace('"V2": {"role": "customer"', '"V2": {"role": "salesperson"')
+    assert asyncio.run(check.main()) == 1 and 'did not tell the salesperson from the customer' in capsys.readouterr().out
+    Reading.answer = right.replace('This necklace is very nice.', 'هي هار')
     assert asyncio.run(check.main()) == 1, 'every language counts'
     capsys.readouterr()
     Reading.answer = 'Sorry.'
     assert asyncio.run(check.main()) == 1
-    assert 'NOT OK  Readable text and English: in.example-model answered, but not in the form' in capsys.readouterr().out
+    assert 'NOT OK  English and who is who: in.example-model answered, but not in the form' in capsys.readouterr().out
 
 
 def test_silence_that_sarvam_cannot_transcribe_still_proves_the_key(server, capsys, monkeypatch):

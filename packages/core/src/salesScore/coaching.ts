@@ -36,18 +36,35 @@ export const VISIT_LABEL: Readonly<Record<VisitFact, Readonly<Record<string, str
 };
 export const visitLabel = (fact: VisitFact, value: string | null | undefined): string | null => (value ? VISIT_LABEL[fact][value] ?? null : null);
 
-export type SpeakerShare = Readonly<Record<SpeakerRole, Readonly<{ ms: number; turns: number }>>>;
-/** Speaking time and turns. A turn ends when someone else speaks. */
-export function speakerShare(segments: readonly AnalysisTranscriptSegment[]): SpeakerShare {
-  const totals: Record<SpeakerRole, { ms: number; turns: number }> = { employee: { ms: 0, turns: 0 }, customer: { ms: 0, turns: 0 }, unknown: { ms: 0, turns: 0 } };
-  let previous: SpeakerRole | null = null;
+export const SPEAKER_LABEL: Readonly<Record<SpeakerRole, string>> = { employee: "Salesperson", customer: "Customer", unknown: "Not sure who" };
+type Spoken = Pick<AnalysisTranscriptSegment, "speaker" | "voice">;
+/** Who said a line: a role, or at least which voice it was. */
+export const speakerName = (segment: Spoken): string => (segment.speaker === "unknown" && segment.voice ? `Voice ${segment.voice}` : SPEAKER_LABEL[segment.speaker]);
+
+export type SpeakerShare = Readonly<{ name: string; speaker: SpeakerRole; ms: number; turns: number }>;
+/** Speaking time and turns of each person or unnamed voice, the salesperson first. A turn ends when someone else speaks. */
+export function speakerShare(segments: readonly AnalysisTranscriptSegment[]): readonly SpeakerShare[] {
+  const found = new Map<string, { name: string; speaker: SpeakerRole; ms: number; turns: number }>();
+  let previous = "";
   for (const segment of segments) {
     if (!segment.raw_text.trim()) continue;
-    totals[segment.speaker].ms += Math.max(0, segment.end_ms - segment.start_ms);
-    if (segment.speaker !== previous) totals[segment.speaker].turns += 1;
-    previous = segment.speaker;
+    const name = speakerName(segment); const share = found.get(name) ?? { name, speaker: segment.speaker, ms: 0, turns: 0 };
+    share.ms += Math.max(0, segment.end_ms - segment.start_ms); if (name !== previous) share.turns += 1;
+    found.set(name, share); previous = name;
   }
-  return totals;
+  const order = ["employee", "customer", "unknown"];
+  return [...found.values()].sort((a, b) => order.indexOf(a.speaker) - order.indexOf(b.speaker) || b.ms - a.ms);
+}
+
+export type HeardVoice = Readonly<{ voice: string; speaker: SpeakerRole; sample: string }>;
+/** The voices of a chat in the order they are first heard, each with the longest thing it says early on. */
+export function voicesOf(segments: readonly AnalysisTranscriptSegment[]): readonly HeardVoice[] {
+  const lines = new Map<string, AnalysisTranscriptSegment[]>();
+  for (const segment of segments) if (segment.voice) lines.set(segment.voice, [...(lines.get(segment.voice) ?? []), segment]);
+  return [...lines].map(([voice, said]) => {
+    const words = said.slice(0, 6).map((segment) => segment.translation_en ?? segment.raw_text);
+    return { voice, speaker: said[0]!.speaker, sample: words.reduce((a, b) => (b.length > a.length ? b : a)) };
+  });
 }
 export type SpeechBar = Readonly<{ level: number; speaker: SpeakerRole | null }>;
 /** The conversation as `count` bars: how much was said in each stretch (0–1) and mostly by whom. */
@@ -67,10 +84,12 @@ export function speechBars(segments: readonly AnalysisTranscriptSegment[], durat
   const top = Math.max(...totals, 0);
   return bars.map((bar, i) => ({ level: top ? totals[i]! / top : 0, speaker: totals[i] ? (["employee", "customer", "unknown"] as const).reduce((best, role) => (bar[role] > bar[best] ? role : best)) : null })); // Same length as bars.
 }
+
+const LANGUAGE: Readonly<Record<string, string>> = { hi: "Hindi", en: "English", mr: "Marathi", gu: "Gujarati", sd: "Sindhi", ta: "Tamil", te: "Telugu", bn: "Bengali", pa: "Punjabi", ur: "Urdu", kn: "Kannada", ml: "Malayalam" };
+export const languageName = (code: string | null): string | undefined => (code ? LANGUAGE[code.slice(0, 2)] : undefined);
 /** Languages heard, by name, most used first. */
 export function languagesOf(segments: readonly AnalysisTranscriptSegment[]): readonly string[] {
-  const names: Readonly<Record<string, string>> = { hi: "Hindi", en: "English", mr: "Marathi", gu: "Gujarati", ta: "Tamil", te: "Telugu", bn: "Bengali", pa: "Punjabi", ur: "Urdu", kn: "Kannada", ml: "Malayalam" };
   const counts = new Map<string, number>();
-  for (const segment of segments) { const name = segment.language ? names[segment.language.slice(0, 2)] : undefined; if (name) counts.set(name, (counts.get(name) ?? 0) + segment.raw_text.length); }
+  for (const segment of segments) { const name = languageName(segment.language); if (name) counts.set(name, (counts.get(name) ?? 0) + segment.raw_text.length); }
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
 }

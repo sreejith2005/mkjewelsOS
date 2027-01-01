@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState, type Ref } from "react";
-import { formatAudioOffset, formatDuration, speakerShare, type AnalysisSnapshot, type AnalysisTranscriptSegment, type ConversationCard, type SpeakerRole } from "@jewelos/core";
-import { AnalysisActionError, correctTranscript, requestReprocess } from "@jewelos/data";
+import { formatAudioOffset, formatDuration, hasPermission, languageName, SPEAKER_LABEL, speakerName, speakerShare, voicesOf, type AnalysisSnapshot, type AnalysisTranscriptSegment, type ConversationCard, type SpeakerRole } from "@jewelos/core";
+import { AnalysisActionError, correctTranscript, fetchAiCosts, nameVoices, requestReprocess } from "@jewelos/data";
+import { useAuth } from "@/auth/AuthContext";
 import { ChevronDown, ChevronUp, Lightbulb } from "@/components/icons";
 import { SegBar, Segmented } from "@/components/kit";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { AudioPlayer, type AudioPlayerHandle } from "./AudioPlayer";
 import { useFlash } from "./ui";
+import { useLoad } from "./useLoad";
 
-export const SPEAKER: Readonly<Record<SpeakerRole, string>> = { employee: "Salesperson", customer: "Customer", unknown: "Not sure who" };
-type TextView = "readable" | "original" | "english";
-const segmentText = (segment: AnalysisTranscriptSegment, view: TextView) =>
-  view === "readable" ? segment.display_text ?? segment.raw_text : view === "english" ? segment.translation_en ?? segment.display_text ?? segment.raw_text : segment.raw_text;
+const COLOUR: Readonly<Record<SpeakerRole, string>> = { employee: "bg-gold", customer: "bg-success", unknown: "bg-task-text-muted" };
+const Dot = ({ of }: { of: SpeakerRole }) => <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", COLOUR[of])} />;
+type TextView = "english" | "original";
+const segmentText = (segment: AnalysisTranscriptSegment, view: TextView) => (view === "english" ? segment.translation_en ?? segment.display_text ?? segment.raw_text : segment.raw_text);
 
 /** The recording beside the review: the player, every word, and who spoke how much. */
 export function ChatSide({ card, snapshot, active, reviewer, playable, canDownload, player, summary, tip, onSeek, onPosition, onRevision, onChanged }: {
@@ -24,29 +26,48 @@ export function ChatSide({ card, snapshot, active, reviewer, playable, canDownlo
     {playable ? <AudioPlayer canDownload={canDownload} durationMs={card.duration_ms} onPosition={onPosition} ref={player} segments={segments} sessionId={card.id} /> : null}
     <Segmented label="Beside the review" onChange={setTab} options={[{ id: "text", label: "Transcript" }, { id: "info", label: "Overview" }]} value={tab} />
     {tab === "text" ? <Transcript active={active} onChanged={onChanged} onRevision={onRevision} onSeek={onSeek} playable={playable} reviewer={reviewer} sessionId={card.id} snapshot={snapshot} />
-      : <Overview segments={segments} summary={summary} tip={tip} />}
+      : <Overview segments={segments} sessionId={card.id} summary={summary} tip={tip} />}
   </div>;
 }
 
-function Overview({ segments, summary, tip }: { segments: readonly AnalysisTranscriptSegment[]; summary: string | null; tip: string | null }) {
+function Overview({ segments, summary, tip, sessionId }: { segments: readonly AnalysisTranscriptSegment[]; summary: string | null; tip: string | null; sessionId: string }) {
+  const { access } = useAuth();
   const [by, setBy] = useState<"ms" | "turns">("ms");
-  const share = speakerShare(segments); const roles = (["employee", "customer", "unknown"] as const).filter((role) => share[role].turns);
-  const total = roles.reduce((sum, role) => sum + share[role][by], 0);
-  const colour = { employee: "bg-gold", customer: "bg-success", unknown: "bg-task-text-muted" } as const;
+  const shares = speakerShare(segments); const total = shares.reduce((sum, share) => sum + share[by], 0);
   return <div className="space-y-4">
     {summary ? <p className="text-[15px] leading-relaxed text-task-text">{summary}</p> : null}
     {tip ? <p className="flex gap-2 rounded-xl bg-tint-gold p-3 text-sm text-tint-gold-ink"><Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />{tip}</p> : null}
     {total ? <section className="space-y-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold text-task-text">Who spoke</h3><Segmented label="Count by" onChange={setBy} options={[{ id: "ms", label: "Time" }, { id: "turns", label: "Turns" }]} value={by} /></div>
-      <SegBar height={12} parts={roles.map((role) => ({ value: share[role][by], className: colour[role] }))} />
-      <ul className="space-y-1 text-sm">{roles.map((role) => <li className="flex items-center gap-2" key={role}><span aria-hidden className={cn("size-2.5 rounded-full", colour[role])} /><span className="flex-1 text-task-text">{SPEAKER[role]}</span><span className="tabular-nums text-task-text-muted">{by === "ms" ? formatDuration(share[role].ms) : share[role].turns} · {Math.round((share[role][by] / total) * 100)}%</span></li>)}</ul>
+      <SegBar height={12} parts={shares.map((share) => ({ value: share[by], className: COLOUR[share.speaker] }))} />
+      <ul className="space-y-1 text-sm">{shares.map((share) => <li className="flex items-center gap-2" key={share.name}><Dot of={share.speaker} /><span className="flex-1 text-task-text">{share.name}</span><span className="tabular-nums text-task-text-muted">{by === "ms" ? formatDuration(share.ms) : share.turns} · {Math.round((share[by] / total) * 100)}%</span></li>)}</ul>
     </section> : null}
+    {hasPermission(access, "recording.analytics_all_branches") ? <Cost sessionId={sessionId} /> : null}
   </div>;
+}
+
+const PART = { speech: "Speech to text", read: "English and names", review: "Review" } as const;
+/** What the paid services charged for this chat. Chats from before 0681 have no figures. */
+function Cost({ sessionId }: { sessionId: string }) {
+  const { data } = useLoad(() => fetchAiCosts(sessionId), [sessionId]);
+  if (!data?.parts?.length) return null;
+  const row = (label: string, value: number | null, model?: string) => <li className={cn("flex justify-between gap-2", !model && "font-bold")} key={label + model}><span className="min-w-0 text-task-text">{label} {model ? <span className="break-words text-task-text-muted">{model}</span> : null}</span><span className="tabular-nums text-task-text">{value === null ? "?" : `₹${value.toFixed(2)}`}</span></li>;
+  return <section className="space-y-2"><h3 className="text-sm font-extrabold text-task-text">Cost of this chat</h3>
+    <ul className="space-y-1 text-sm">{data.parts.map((part) => row(PART[part.stage], part.cost_inr, `${part.stage === "speech" ? `${formatDuration(part.seconds * 1000)}, ` : ""}${part.model.replace(/^.*\.|-\d+:\d+$/g, "")}`))}{row("Total before tax", data.total_inr)}</ul></section>;
+}
+
+/** Who is who, said once for all lines of a voice. */
+function Voices({ segments, busy, onName }: { segments: readonly AnalysisTranscriptSegment[]; busy: boolean; onName: (voices: Record<string, SpeakerRole>) => void }) {
+  const voices = voicesOf(segments); const [open, setOpen] = useState(false);
+  if (voices.length < 2) return null;
+  if (!open && voices.some((v) => v.speaker === "employee") && voices.some((v) => v.speaker === "customer")) return <Button onClick={() => setOpen(true)} type="button" variant="ghost">Wrong names?</Button>;
+  return <fieldset className="space-y-2 rounded-xl bg-tint-gold p-3 text-sm text-tint-gold-ink" disabled={busy}><legend className="float-left mb-2 w-full font-bold">Who is the salesperson?</legend>
+    {voices.map((v) => <button className="block min-h-11 w-full rounded-xl border border-task-border bg-task-bg px-3 py-2 text-left text-task-text hover:border-gold" key={v.voice} onClick={() => { setOpen(false); onName(Object.fromEntries(voices.map((other) => [other.voice, other === v ? "employee" : "customer"]))); }} type="button"><b>Voice {v.voice}</b> “{v.sample}”</button>)}</fieldset>;
 }
 
 function Transcript({ snapshot, active, onSeek, reviewer, playable, sessionId, onRevision, onChanged }: {
   snapshot: AnalysisSnapshot; active: string | null; onSeek: (id: string) => void; reviewer: boolean; playable: boolean; sessionId: string; onRevision: (id: string | undefined) => void; onChanged: () => void;
 }) {
-  const [view, setView] = useState<TextView>("readable");
+  const [view, setView] = useState<TextView>("english");
   const [query, setQuery] = useState(""); const [hit, setHit] = useState(0);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, { speaker: SpeakerRole; raw_text: string }>>({});
@@ -58,10 +79,10 @@ function Transcript({ snapshot, active, onSeek, reviewer, playable, sessionId, o
   useEffect(() => { setHit(0); }, [query]);
   useEffect(() => { const id = matches[hit]; if (id) document.getElementById(`seg-${id}`)?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, [hit, matches]);
   if (!snapshot.revisions.length) return <p className="text-sm text-task-text-muted">The words appear once the audio is turned into text.</p>;
-  const act = async (action: (reason: string) => Promise<string>) => {
-    if (busy) return; if (note.trim().length < 3) { setError("Write a short reason first."); return; }
+  const act = async (action: (reason: string) => Promise<string>, reason = note.trim()) => {
+    if (busy) return; if (reason.length < 3) { setError("Write a short reason first."); return; }
     setBusy(true); setError(null);
-    try { setMessage(await action(note.trim())); setNote(""); setEditing(false); onRevision(undefined); onChanged(); } catch (cause) { setError(cause instanceof AnalysisActionError ? cause.message : "That could not be saved."); } finally { setBusy(false); }
+    try { setMessage(await action(reason)); setNote(""); setEditing(false); onRevision(undefined); onChanged(); } catch (cause) { setError(cause instanceof AnalysisActionError ? cause.message : "That could not be saved."); } finally { setBusy(false); }
   };
   const save = (reason: string) => {
     const changes = segments.flatMap((segment) => {
@@ -78,22 +99,24 @@ function Transcript({ snapshot, active, onSeek, reviewer, playable, sessionId, o
       {query.trim() ? <span className="flex items-center text-sm text-task-text-muted"><span aria-live="polite">{matches.length ? `${hit + 1} of ${matches.length}` : "None"}</span>
         <Button aria-label="Previous match" className="size-11 p-0" disabled={!matches.length} onClick={() => setHit((hit - 1 + matches.length) % matches.length)} type="button" variant="ghost"><ChevronUp aria-hidden /></Button>
         <Button aria-label="Next match" className="size-11 p-0" disabled={!matches.length} onClick={() => setHit((hit + 1) % matches.length)} type="button" variant="ghost"><ChevronDown aria-hidden /></Button></span> : null}
-      <select aria-label="Language of the text" className="field w-auto" onChange={(event) => setView(event.target.value as TextView)} value={view}><option value="readable">Readable</option><option value="original">As spoken</option><option value="english">English</option></select>
+      {segments.some((segment) => segment.translation_en) ? <Segmented label="Language of the text" onChange={setView} options={[{ id: "english", label: "English" }, { id: "original", label: "Original" }]} value={view} /> : null}
       {snapshot.revisions.length > 1 ? <select aria-label="Transcript version" className="field w-auto" onChange={(event) => onRevision(event.target.value)} value={snapshot.revision_id ?? ""}>{snapshot.revisions.map((r) => <option key={r.id} value={r.id}>Version {r.revision}{r.source === "machine" ? "" : ", corrected"}</option>)}</select> : null}
     </div>
     {message ? <Notice tone="success">{message}</Notice> : null}{error ? <Notice tone="danger">{error}</Notice> : null}
+    {reviewer && latest && snapshot.revision_id === latest.id && !editing ? <Voices busy={busy} onName={(voices) => void act(async () => { await nameVoices(sessionId, latest.id, voices); return "Names saved. The review is being written again."; }, "names")} segments={segments} /> : null}
     <ol className="xl:max-h-[60vh] xl:overflow-y-auto">{segments.map((segment) => {
       const d = draft[segment.segment_id]; const lit = active === segment.segment_id || matches[hit] === segment.segment_id;
       const update = (patch: Partial<{ speaker: SpeakerRole; raw_text: string }>) => setDraft({ ...draft, [segment.segment_id]: { speaker: segment.speaker, raw_text: segment.raw_text, ...d, ...patch } });
       return <li className={cn("rounded-xl px-2 py-1.5", lit && "bg-tint-gold")} id={`seg-${segment.segment_id}`} key={segment.segment_id}>
         <div className="flex items-center gap-2 text-[13px]">
           <button aria-label={`${playable ? "Play from" : "Go to"} ${formatAudioOffset(segment.start_ms)}`} className="min-h-11 min-w-11 rounded-md text-left font-semibold tabular-nums text-gold-secondary hover:underline md:min-h-7" onClick={() => onSeek(segment.segment_id)} type="button">{formatAudioOffset(segment.start_ms)}</button>
-          <span className={cn("font-bold", segment.speaker === "customer" ? "text-success" : segment.speaker === "employee" ? "text-task-text" : "text-task-text-muted")}>{SPEAKER[segment.speaker]}</span>
+          <Dot of={segment.speaker} /><span className="font-bold text-task-text">{speakerName(segment)}</span>
+          {segment.translation_en ? <span className="rounded-full bg-tint-slate px-2 text-xs text-tint-slate-ink empty:hidden">{languageName(segment.language)}</span> : null}
           {segment.stt_confidence !== null && segment.stt_confidence < 0.6 ? <span className="text-warning">unclear</span> : null}
         </div>
-        {editing ? <div className="grid gap-2"><select aria-label="Speaker" className="field" onChange={(event) => update({ speaker: event.target.value as SpeakerRole })} value={d?.speaker ?? segment.speaker}>{(Object.keys(SPEAKER) as SpeakerRole[]).map((role) => <option key={role} value={role}>{SPEAKER[role]}</option>)}</select>
+        {editing ? <div className="grid gap-2"><select aria-label="Speaker" className="field" onChange={(event) => update({ speaker: event.target.value as SpeakerRole })} value={d?.speaker ?? segment.speaker}>{(Object.keys(SPEAKER_LABEL) as SpeakerRole[]).map((role) => <option key={role} value={role}>{SPEAKER_LABEL[role]}</option>)}</select>
           <textarea aria-label="Words spoken" className="field min-h-16" onChange={(event) => update({ raw_text: event.target.value })} value={d?.raw_text ?? segment.raw_text} /></div>
-          : <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-task-text">{segmentText(segment, view)}</p>}
+          : <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-task-text">{segmentText(segment, view)}{view === "original" && segment.display_text ? <span className="block text-sm text-task-text-muted">{segment.display_text}</span> : null}</p>}
       </li>; })}</ol>
     {reviewer && snapshot.revision_id === latest?.id ? editing ? <div className="space-y-2">
       <label className="block"><span className="label">Reason</span><input className="field" maxLength={500} onChange={(event) => setNote(event.target.value)} value={note} /></label>

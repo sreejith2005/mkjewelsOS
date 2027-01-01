@@ -1,9 +1,11 @@
 """The Sarvam engine against a stand-in with the paths, bodies and answers of the official SDK (sarvamai 0.1.52)."""
 import importlib.util
 import json
+import math
 import struct
 import sys
 from pathlib import Path
+from random import Random
 
 import httpx
 import pytest
@@ -83,7 +85,7 @@ def test_a_conversation_keeps_its_speakers_languages_and_times():
         answer = client.post('/v1/transcribe', json=body(chunks), headers={'Authorization': 'Bearer ' + TOKEN})
     assert answer.status_code == 200, answer.text
     result = answer.json()
-    assert (result['provider'], result['model'], result['diarization_provider']) == ('sarvam', 'saaras:v4', 'sarvam')
+    assert (result['provider'], result['model'], result['diarization_provider'], result['billed_seconds']) == ('sarvam', 'saaras:v4', 'sarvam', 4.0)
     first, second = (s['utterances'][0] for s in result['segments'])
     assert first['text'] == 'नमस्ते, welcome to MK Jewels' and first['language'] == 'hi-IN' and first['speaker_role'] == 'employee' and first['speaker_confidence'] >= .85
     assert second['speaker_role'] == 'customer' and second['offset_ms'] == 100 and (first['voice'], second['voice']) == ('0:0', '0:1')
@@ -96,7 +98,8 @@ def test_a_conversation_keeps_its_speakers_languages_and_times():
 def test_a_very_long_recording_goes_in_parts_and_speakers_are_judged_per_part(monkeypatch):
     monkeypatch.setattr(cloud, 'PART_BYTES', 2 * CHUNK_BYTES)
     # In the second part Sarvam numbers the same two people the other way round.
-    chunks = {0: tone(2, 9000), 1: tone(2, 700), 2: tone(2, 700), 3: tone(2, 9000)}
+    near, far = tone(1.6, 9000) + tone(.4, 5), tone(1.6, 700) + tone(.4, 5)
+    chunks = {0: near, 1: far, 2: far, 3: near}
     service = Sarvam([('a b', 0, 2, '0'), ('c d', 2, 4, '1')], [('e f', 0, 2, '0'), ('g h', 2, 4, '1')])
     with stack(chunks, engine(service)) as client:
         result = client.post('/v1/transcribe', json=body(chunks), headers={'Authorization': 'Bearer ' + TOKEN}).json()
@@ -107,9 +110,60 @@ def test_a_very_long_recording_goes_in_parts_and_speakers_are_judged_per_part(mo
 
 def test_silence_and_text_without_speakers():
     pcm = bytes(CHUNK_BYTES)
-    assert engine(Sarvam([])).recognise(pcm, 600) == ([], [])
-    pieces, turns = engine(Sarvam([], transcript='bas itna hi')).recognise(pcm, 600)
+    assert engine(Sarvam([])).recognise(pcm, 600) == ([], [], 2.0)
+    pieces, turns, _ = engine(Sarvam([], transcript='bas itna hi')).recognise(pcm, 600)
     assert [(p.start_s, p.end_s, p.text) for p in pieces] == [(0, 2, 'bas itna hi')] and turns == []
+
+
+def voice(seconds, seed=1, loud=6000):
+    """Something that rises and falls like speech: syllables of a fifth of a second over the noise of a room."""
+    random = Random(seed)
+    return b''.join(struct.pack('<h', int((loud if (i // 1600) % 2 else 40) * math.sin(i / 3) + random.gauss(0, 30))) for i in range(int(seconds * 16000)))
+
+
+def room(seconds, seed=2):
+    random = Random(seed)
+    return b''.join(struct.pack('<h', int(random.gauss(0, 30))) for _ in range(int(seconds * 16000)))
+
+
+def test_long_silence_is_not_paid_for_and_the_times_stay_right():
+    # Speech 0-3 s, silence 3-15 s, speech 15-19 s, a short pause, speech 21-22 s, silence to 30 s.
+    pcm = voice(3) + room(12) + voice(4) + room(2) + voice(1) + room(8)
+    (_, first), (second, third) = [(a / 32000, b / 32000) for a, b in cloud.spoken(pcm)]
+    assert 3.3 <= first <= 3.6 and 14.4 <= second <= 14.6 and 22.3 <= third <= 22.6, 'half a second of the silence stays on each side'
+    sent = lambda t: t if t <= first else first + t - second    # Where a moment of the recording is in what Sarvam hears.
+    said = [('namaste ji', 0.0, 3.0, '0'), ('haar dikhaiye', 15.0, 19.0, '1'), ('yeh dekhiye', 21.0, 22.0, '0'), ('over the cut', 2.0, 16.0, '1')]
+    service = Sarvam([(text, sent(a), sent(b), who) for text, a, b, who in said])
+    pieces, turns, paid = engine(service).recognise(bytearray(pcm), 600)
+    assert paid == pytest.approx(first + third - second) and len(service.uploads['0.wav']) == 44 + round(paid * 32000)
+    assert struct.unpack('<I', service.uploads['0.wav'][40:44])[0] == round(paid * 32000)
+    at = {p.text: (round(p.start_s, 1), round(p.end_s, 1)) for p in pieces}
+    assert at == {text: (a, b) for text, a, b, _ in said}
+    assert [(round(t.start_s, 1), round(t.end_s, 1)) for t in turns][1] == (15, 19)
+    # What was sent is the recording itself, without the silence.
+    kept = cloud.spoken(pcm)
+    assert b''.join(pcm[a:b] for a, b in kept) == service.uploads['0.wav'][44:]
+
+
+def test_a_recording_in_which_nobody_speaks_costs_nothing():
+    service = Sarvam([])
+    for pcm in (bytes(32000 * 30), room(30), room(20) + bytes(32000 * 20)):
+        assert engine(service).recognise(pcm, 600) == ([], [], 0.0)
+    assert service.calls == []
+
+
+def test_talk_without_long_pauses_and_a_soft_voice_are_sent_whole():
+    for pcm in (voice(30), voice(10) + room(2) + voice(10), voice(8) + voice(8, loud=120) + voice(8)):
+        assert cloud.spoken(pcm) == [(0, len(pcm))]
+
+
+def test_silence_is_left_out_across_the_parts_of_a_very_long_recording(monkeypatch):
+    monkeypatch.setattr(cloud, 'PART_BYTES', 5 * 32000)
+    pcm = voice(3) + room(12) + voice(4)        # About 8 seconds are left: two parts.
+    service = Sarvam([('one', 0, 3, '0'), ('two', 4, 5, '1')], [('three', 0, 3, '0')])
+    pieces, _, paid = engine(service).recognise(pcm, 600)
+    assert sorted(service.uploads) == ['0.wav', '1.wav'] and sum(len(data) - 44 for data in service.uploads.values()) == round(paid * 32000)
+    assert [(p.text, round(p.start_s), round(p.end_s)) for p in pieces] == [('one', 0, 3), ('two', 15, 16), ('three', 16, 19)]
 
 
 @pytest.mark.parametrize('service,code', [

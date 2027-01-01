@@ -72,7 +72,7 @@ def bench_file(pcm: bytes, engine, diarizer, reference: dict[str, Any] | None, l
     started = time.perf_counter()
     joint = hasattr(engine, 'recognise')
     if joint:
-        pieces, turns = engine.recognise(pcm, 3600)
+        pieces, turns, _ = engine.recognise(pcm, 3600)
     else:
         turns = diarizer.diarize(pcm) if diarizer else None
         pieces = engine.transcribe(pcm, turns)

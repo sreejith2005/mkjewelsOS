@@ -46,12 +46,12 @@ it("leaves out what JewelOS never calls and works as the full client does", asyn
   const sources = ["apps/web/src", "packages/api-client/src", "packages/core/src", "packages/data/src"].flatMap((folder) =>
     readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)).map((name) => path.join(root, folder, name)));
   expect(sources.length).toBeGreaterThan(500);
-  expect(sources.filter((file) => /auth\.(admin|mfa|passkey|oauth)\b|signInWithWeb3|signInWithPasskey|registerPasskey|storage\.(analytics|vectors)\b/.test(readFileSync(file, "utf8")))).toEqual([]);
+  expect(sources.filter((file) => /auth\.(admin|mfa|passkey|oauth)\b|signInWithWeb3|signInWithPasskey|registerPasskey|signInAnonymously|auth\.signUp|signInWith(IdToken|Otp|SSO)|verifyOtp|reauthenticate|auth\.(resend|getUserIdentities|linkIdentity|unlinkIdentity)|storage\.(analytics|vectors)\b/.test(readFileSync(file, "utf8")))).toEqual([]);
   const [fullCode, slimCode] = [await bundle(false), await bundle(true)];
   expect(fullCode).toContain("IcebergRestCatalog"); expect(fullCode).toContain("/CreateVectorBucket"); expect(slimCode).not.toContain("/CreateVectorBucket");
   expect(fullCode).toContain("grant_type=web3"); expect(slimCode).not.toContain("grant_type=web3"); expect(slimCode).toContain("grant_type=pkce");
   expect(fullCode).toContain("/passkeys/authentication"); expect(slimCode).not.toContain("/passkeys/authentication"); expect(slimCode.length).toBeLessThan(fullCode.length - 30_000);
-  for (const part of ["/oauth/authorizations/", "/factors/", "/admin/users", "/admin/custom-providers"]) { expect(fullCode).toContain(part); expect(slimCode).not.toContain(part); }
+  for (const part of ["/signup", "/otp", "/sso", "grant_type=id_token", "/reauthenticate", "/user/identities/", "/oauth/authorizations/", "/factors/", "/admin/users", "/admin/custom-providers"]) { expect(fullCode).toContain(part); expect(slimCode).not.toContain(part); }
   expect(slimCode).toContain("/logout?scope=");
   const [full, slim] = [await use(await load(fullCode)), await use(await load(slimCode))];
   expect(full.results[0]).toBe("u1"); expect(full.requests.length).toBeGreaterThan(6); expect(full.events).toContain("SIGNED_OUT");

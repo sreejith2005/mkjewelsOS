@@ -38,6 +38,21 @@ export async function correctTranscript(sessionId: string, baseRevisionId: strin
   if (error) fail(error);
 }
 
+/** Says who each voice is, for all its lines, and has the review written again (migration 0681). */
+export async function nameVoices(sessionId: string, baseRevisionId: string, voices: Readonly<Record<string, SpeakerRole>>): Promise<void> {
+  const { error } = await supabase.rpc("recording_name_voices", { p_session_id: sessionId, p_base_revision_id: baseRevisionId, p_voices: voices });
+  if (error) fail(error);
+}
+
+export type AiCostPart = Readonly<{ stage: "speech" | "read" | "review"; model: string; seconds: number; cost_inr: number | null }>;
+export type AiCosts = Readonly<{ total_inr: number | null; parts?: readonly AiCostPart[]; chats?: number }>;
+/** What speech to text, translation and review cost before tax: of one chat, or of this month. */
+export async function fetchAiCosts(sessionId?: string): Promise<AiCosts> {
+  const { data, error } = await supabase.rpc("recording_ai_costs", sessionId ? { p_session_id: sessionId } : {});
+  if (error) fail(error);
+  return data as unknown as AiCosts; // Built by recording_ai_costs (0681); every field is a number or null.
+}
+
 export async function requestRescore(sessionId: string, note: string): Promise<{ alreadyRequested: boolean }> {
   const { data, error } = await supabase.rpc("recording_request_rescore", { p_session_id: sessionId, p_note: note });
   if (error) fail(error);
