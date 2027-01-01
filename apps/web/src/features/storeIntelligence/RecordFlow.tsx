@@ -80,7 +80,6 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
     const saving = rec.state === "saving";
     return <div className="mx-auto max-w-lg space-y-4">
       {rec.error || rec.captureError ? <Notice tone="danger">{rec.error ?? rec.captureError}</Notice> : null}
-      {rec.linkNotice ? <Notice tone="task">{rec.linkNotice}</Notice> : null}
       <Panel>
         <div className="flex flex-col items-center gap-4 py-4 text-center">
           <h1 aria-live="polite" className={cn("flex items-center gap-2 text-lg font-semibold", rec.state === "recording" ? "text-danger" : "text-task-text")}>

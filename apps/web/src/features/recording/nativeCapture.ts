@@ -5,11 +5,7 @@ export type NativeCaptureView = Readonly<{ sessionId: string | null; session: Re
 let view: NativeCaptureView = { sessionId: null, session: null, state: "idle", network: "connected", queuedBytes: 0, elapsedMs: 0, level: 0, error: null };
 // Why the app did not open the microphone (WebAppScreen.tsx). The status that follows every second knows nothing of it, so it
 // is kept until the next try.
-const REFUSALS: ReadonlyMap<unknown, string> = new Map([
-  ["permission_denied", "JewelOS may not use the microphone or show its recording notice. Allow Microphone and Notifications for JewelOS in the phone's settings, then try again."],
-  ["unsupported_device", "This phone's Android version is too old to record. Use another phone."],
-  ["activity_required", "Keep JewelOS open on the screen while starting, then try again."],
-]);
+const NOT_ALLOWED = "JewelOS may not use the microphone or show its recording notice. Allow Microphone and Notifications for JewelOS in the phone's settings, then try again.";
 const ATTENTION = "The recorder needs attention. Reconnect or allow microphone access, then retry this session.";
 let refusal: string | null = null;
 const listeners = new Set<() => void>();
@@ -38,7 +34,7 @@ function event(event: Event) {
   // shown even when they cannot be read: a phone must never record while the page says it does not.
   if (value.session) { try { const owner = parseRecordingOwner(value.session); if (owner.id !== session?.id) session = owner; } catch { session = null; } }
   if (["recording", "saving", "processing"].includes(value.state)) refusal = null;
-  else if (value.kind === "recorder.error") refusal = REFUSALS.get(value.error) ?? ATTENTION;
+  else if (value.kind === "recorder.error") refusal = value.error === "permission_denied" ? NOT_ALLOWED : ATTENTION;
   view = { sessionId: typeof value.sessionId === "string" ? value.sessionId : value.sessionId === null ? null : view.sessionId, session, state: value.state,
     network: typeof value.network === "string" && ["connected", "uploading", "offline", "ticket_required"].includes(value.network) ? value.network : "connected",
     queuedBytes: metric(value.queuedBytes, 70 * 1024 * 1024), elapsedMs: metric(value.elapsedMs, 4 * 60 * 60 * 1000 + 10_000), level: metric(value.level, 1),

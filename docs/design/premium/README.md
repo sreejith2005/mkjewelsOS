@@ -82,7 +82,7 @@ components, no chart library. Each has an accessible name or a text equivalent a
 
 | Pictures | Where it goes | Keep and adapt |
 |---|---|---|
-| `home-phone`, `home-web` | `/`, `HomePage`, `features/home` | Hero from the person's real task counts; attendance strip only with `attendance.check_in` and it opens the real check-out. Existing Home blocks (duties, PC work, team, delegation, shifted clients, follow-ups, pins) stay below in the new cards |
+| `home-phone`, `home-web` | `/`, `HomeView`, `features/home` | Hero from the person's real task counts; attendance strip only with `attendance.check_in` and it opens the real check-out. Existing Home blocks (duties, PC work, team, delegation, shifted clients, follow-ups, pins) stay below in the new cards |
 | `apps-phone` | New All apps page or sheet from `groupNavigation` | All permitted sections, sidebar order kept |
 | `tasks-phone`, `tasks-web` | `/tasks` and its children, `TasksPage`, `features/tasks` | All existing views, filters, supervising, checklists, forms, evidence and remarks. Complete still runs the present rules (required form, photo, approval). Board columns come from existing statuses; no drag unless a permitted status change exists for it |
 | `calendar-phone` | Tasks calendar, using `useHomeCalendar` and `useGoogleCalendarWeek` | Only dated work the person can see; undated and overdue work stays visible |

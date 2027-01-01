@@ -29,16 +29,14 @@ export function RecordingBanner({ employeeId, onOpen }: { employeeId: string; on
     if (!unfinished || !session) return;
     if (native.state === "recording") awake.current = session.id;
     if (!needsTicket && awake.current === session.id) return;
-    let cancelled = false; let pending = false;
+    let cancelled = false;
     const renew = async () => {
-      if (pending) return; pending = true;
       try {
         const ticket = await renewRecordingTicket(session);
         if (cancelled) return;
         sendNativeRecorder("recorder.start", undefined, ticket); awake.current = session.id;
         if (!needsTicket) clearInterval(timer);
       } catch { /* Native exposes ticket_required and retains the encrypted queue. */ }
-      finally { pending = false; }
     };
     const timer = setInterval(() => { void renew(); }, 45_000); void renew();
     return () => { cancelled = true; clearInterval(timer); };

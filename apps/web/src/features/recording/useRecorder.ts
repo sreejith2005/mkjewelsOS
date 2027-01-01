@@ -9,7 +9,6 @@ export type RecorderState = "idle" | "recording" | "paused" | "saving" | "proces
 export type RecorderControl = Readonly<{
   state: RecorderState; elapsedMs: number; level: number; queuedBytes: number; network: string; captureError: string | null;
   activeId: string | null; isNative: boolean; inAppWithoutNative: boolean; supported: boolean; canControl: boolean; busy: boolean; error: string | null;
-  linkNotice: string | null;
   start: () => Promise<string | null>; control: (action: "pause" | "resume" | "stop") => Promise<void>; retry: () => Promise<void>;
 }>;
 
@@ -29,7 +28,6 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
   const native = useNativeCapture(); const isNative = nativeRecorderAvailable();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [linkNotice, setLinkNotice] = useState<string | null>(null);
   const [completed, setCompleted] = useState<{ id: string; status: string } | null>(null);
   const requestId = useRef<string | null>(null);
   const activeId = (isNative ? native.sessionId : browser.session?.id) ?? null;
@@ -73,7 +71,6 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
 
   const start = async (): Promise<string | null> => {
     let started: string | null = null;
-    setLinkNotice(null);
     await run(async () => {
       const device = deviceId();
       const pendingKey = `jewelos-recorder-start:${profileId}:${device}`;
@@ -112,7 +109,7 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
 
   return {
     state, elapsedMs: capture.elapsedMs, level: capture.level, queuedBytes: capture.queuedBytes, network: capture.network, captureError: capture.error,
-    activeId, isNative, inAppWithoutNative: isJewelOSWebShell() && !isNative, supported: isNative || webCaptureSupported(), canControl, busy, error, linkNotice,
+    activeId, isNative, inAppWithoutNative: isJewelOSWebShell() && !isNative, supported: isNative || webCaptureSupported(), canControl, busy, error,
     start, control, retry,
   };
 }
