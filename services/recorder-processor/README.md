@@ -15,7 +15,7 @@ each chunk is `{sequence, sha256, byte_count, url}`; the URL host must be in
 `PROCESSOR_AUDIO_HOSTS`. Provisional jobs carry at most two chunks (the live
 chunk plus one context chunk) and are never diarized. Final jobs carry every chunk.
 
-Response: `{provider, model, diarization_provider, segments}`. There is one
+Response: `{provider, model, diarization_provider, billed_seconds, segments}`. There is one
 segment per requested chunk, including empty text for silence. Each segment holds
 `utterances` with `offset_ms`/`end_offset_ms` relative to that chunk's start,
 `text` (original language), `language`, `confidence`, optional
@@ -30,7 +30,7 @@ Sarvam, or pyannote 3.1 beside the GPU engines, separates the voices. The record
 worn by or sits next to the employee, so the employee is the voice that is
 **clearly louder** than every other. That means at least 6 dB above the next
 voice, which earns a confidence of 0.88 or more; the score falls when the
-"employee" barely speaks or there are more than two voices. A single voice, a
+"employee" barely speaks or there are more than two voices. This is only one of three votes: what is said decides first (`services/recorder/readable.py`). A single voice, a
 smaller level gap or a weak overlap stays below 0.85, and the worker then stores
 the speaker as **unknown**. Talk time alone, the legacy rule, never decides.
 Managers can correct speakers on the review screen. These are pilot settings:
@@ -41,7 +41,7 @@ calibrate them with `bench.py` on real store audio (`ROLE_*` constants in
 
 | `PROCESSOR_ENGINE` | Model | Notes |
 | --- | --- | --- |
-| `sarvam` (the deployment's default) | Sarvam Batch API, `PROCESSOR_SARVAM_MODEL` (`saaras:v4`) | `cloud.py`. Text and speakers from one job; `codemix`: Hindi in Devanagari, English words in English letters; language found by itself; up to 50 key terms. Finished conversations only, no confidence. Recordings over 110 minutes go in parts. Refusals come back as `speech_key_refused`, `speech_not_allowed`, `speech_no_credit`, `speech_busy`, `speech_request_refused`, `speech_job_failed`, `speech_storage_refused`, `speech_timeout` or `speech_unavailable`. |
+| `sarvam` (the deployment's default) | Sarvam Batch API, `PROCESSOR_SARVAM_MODEL` (`saaras:v4`) | `cloud.py`. Text and speakers from one job; `codemix`: Hindi in Devanagari, English words in English letters; language found by itself; up to 50 key terms. Finished conversations only, no confidence. Silences of 2.5 seconds and more are left out before the upload, because every second is paid for; times are put right afterwards and `billed_seconds` says what was sent. Recordings over 110 minutes go in parts. Refusals come back as `speech_key_refused`, `speech_not_allowed`, `speech_no_credit`, `speech_busy`, `speech_request_refused`, `speech_job_failed`, `speech_storage_refused`, `speech_timeout` or `speech_unavailable`. |
 | `whisper` | faster-whisper, `PROCESSOR_WHISPER_MODEL` (for example `large-v3`) | Word timestamps and probabilities (confidence); VAD; language limited to `PROCESSOR_LANGUAGES` (default `hi,en`; add `mr`, `gu` only after their benchmark); `PROCESSOR_TRANSLATE=true` adds English per stretch (about 2× compute). |
 | `indic_conformer` | ai4bharat IndicConformer 600M (legacy) | One fixed `PROCESSOR_LANGUAGE`, no confidence (reviewers see no "unclear audio" hint). The image adds `requirements-indic.txt` when it is built with this engine. |
 

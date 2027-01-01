@@ -116,6 +116,19 @@
             }
           ],
           "title": "Translation En"
+        },
+        "voice": {
+          "anyOf": [
+            {
+              "description": "Which voice the speech service heard, whether or not it has a name.",
+              "pattern": "^[1-9][0-9]?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Voice"
         }
       },
       "required": [
@@ -131,7 +144,8 @@
         "raw_text",
         "display_text",
         "translation_en",
-        "stt_confidence"
+        "stt_confidence",
+        "voice"
       ],
       "title": "FinalizeSegment",
       "type": "object"

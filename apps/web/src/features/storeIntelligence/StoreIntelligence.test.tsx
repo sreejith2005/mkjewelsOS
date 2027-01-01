@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionItem, AnalysisSnapshot, ConversationCard, SalesAnalysisOutput, StoredSalesAnalysis } from "@jewelos/core";
 import {
-  correctTranscript, createFollowUp, deleteConversation, fetchActionItems, fetchAnalysisSnapshot, fetchChatPage, fetchConversationCard, fetchDeviceOverview, fetchEvidenceAudio, fetchToday,
-  markActionDone, rateCoachingNote, requestRescore, reviewAnalysis, setChatOutcome, WorkspaceError,
+  correctTranscript, createFollowUp, deleteConversation, fetchActionItems, fetchAnalysisSnapshot, fetchChatPage, fetchAiCosts, fetchConversationCard, fetchDeviceOverview, fetchEvidenceAudio, fetchToday, fetchWorkspaceSettings,
+  markActionDone, nameVoices, rateCoachingNote, requestRescore, reviewAnalysis, setChatOutcome, WorkspaceError,
 } from "@jewelos/data";
 import { StoreIntelligencePage } from "@/pages/StoreIntelligencePage";
 import { ActionsView } from "./ActionsView";
@@ -13,6 +13,7 @@ import { ChatsView } from "./ChatsView";
 import { DevicesView } from "./DevicesView";
 import { HomeView } from "./HomeView";
 import { RecordFlow } from "./RecordFlow";
+import { SettingsView } from "./SettingsView";
 import { chatNeighbours, parseSiRoute, rememberChats } from "./routes";
 
 const auth = vi.hoisted(() => ({ role: "staff", perms: new Set<string>() }));
@@ -31,7 +32,7 @@ vi.mock("@jewelos/data", () => {
     AnalysisActionError, WorkspaceError, CHATS_PER_PAGE: 20, DOWNLOAD_MAX_MS: 3_300_000,
     fetchToday: vi.fn(), fetchChatPage: vi.fn(), fetchConversationCard: vi.fn(), fetchAnalysisSnapshot: vi.fn(), fetchActionItems: vi.fn(), fetchDeviceOverview: vi.fn(),
     fetchEvidenceAudio: vi.fn(async () => ({ url: "blob:clip", clipStartMs: 58000 })), downloadConversationAudio: vi.fn(), recordingSnapshot: vi.fn(async () => ({ session: {}, segments: [], alerts: [] })),
-    reviewAnalysis: vi.fn(), requestRescore: vi.fn(async () => ({ alreadyRequested: false })), requestReprocess: vi.fn(), correctTranscript: vi.fn(),
+    reviewAnalysis: vi.fn(), requestRescore: vi.fn(async () => ({ alreadyRequested: false })), requestReprocess: vi.fn(), correctTranscript: vi.fn(), nameVoices: vi.fn(async () => undefined), fetchAiCosts: vi.fn(async () => ({ total_inr: null, parts: [] })),
     setChatOutcome: vi.fn(async () => undefined), rateCoachingNote: vi.fn(async () => undefined), markActionDone: vi.fn(async () => undefined), deleteConversation: vi.fn(async () => undefined), nameRecordingDevice: vi.fn(),
     fetchWorkspaceSettings: vi.fn(() => new Promise(() => undefined)), createFollowUp: vi.fn(async () => ({ followUpId: "f1", taskId: "t1", fmsInstanceId: null, fmsReference: null, alreadyCreated: false })),
     fetchFollowUpOptions: vi.fn(async () => ({ owners: [{ id: "me", name: "Asha", is_salesperson: true }, { id: "boss", name: "Meera", is_salesperson: false }], supervisors: [], flows: [] })),
@@ -296,6 +297,45 @@ describe("One chat", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save correction" })); await screen.findByText("Write a short reason first."); expect(correctTranscript).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Misheard" } }); fireEvent.click(screen.getByRole("button", { name: "Save correction" }));
     await waitFor(() => expect(correctTranscript).toHaveBeenCalledWith(ID, "r1", [{ segment_id: "s2", raw_text: "mujhe bridal set chahiye" }], "Misheard"));
+  });
+  const two = (roles: readonly ("employee" | "customer" | "unknown")[]) => snapshot({ segments: [
+    { ...seg("s1", 0, roles[0]!, "Welcome to MK Jewels"), language: "en-IN", voice: "1" }, { ...seg("s2", 60, roles[1]!, "मुझे bridal necklace चाहिए"), language: "hi-IN", display_text: "mujhe bridal necklace chahiye", translation_en: "I want a bridal necklace", voice: "2" },
+    { ...seg("s3", 70, roles[2]!, "مهرباني"), language: "sd-IN", display_text: "meharbani", translation_en: "Thank you", voice: "2" }] });
+  it("reads every language in English, names it, and shows the original on request", async () => {
+    vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(two(["employee", "customer", "customer"])); await open(vi.fn(), "transcript");
+    const recording = within(screen.getByRole("complementary", { name: "Recording" }));
+    expect(await recording.findByText("I want a bridal necklace")).toBeTruthy(); expect(recording.getByText("Hindi")).toBeTruthy(); expect(recording.getByText("Sindhi")).toBeTruthy(); expect(recording.queryByText("English", { selector: "span" })).toBeNull();
+    expect(recording.queryByText(/चाहिए/)).toBeNull();
+    fireEvent.click(recording.getByRole("button", { name: "Original" })); expect(recording.getByText(/मुझे bridal necklace चाहिए/)).toBeTruthy(); expect(recording.getByText("mujhe bridal necklace chahiye")).toBeTruthy(); expect(recording.queryByText("I want a bridal necklace")).toBeNull();
+  });
+  it("offers no language switch for an English chat", async () => {
+    await open(vi.fn(), "transcript"); await screen.findByLabelText("Search transcript"); expect(screen.queryByRole("button", { name: "Original" })).toBeNull(); expect(screen.queryByText(/salesperson\?/)).toBeNull();
+  });
+  it("asks once who the salesperson is when nobody could be named, and names every line", async () => {
+    vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(two(["unknown", "unknown", "unknown"])); await open(vi.fn(), "transcript");
+    const ask = within(await screen.findByRole("group", { name: "Who is the salesperson?" }));
+    expect(ask.getByRole("button", { name: /Voice 2.*I want a bridal necklace/ })).toBeTruthy(); expect(screen.getAllByText("Voice 2").length).toBe(3);
+    fireEvent.click(ask.getByRole("button", { name: /Voice 1/ }));
+    await waitFor(() => expect(nameVoices).toHaveBeenCalledWith(ID, "r1", { 1: "employee", 2: "customer" })); expect(await screen.findByText("Names saved. The review is being written again.")).toBeTruthy();
+  });
+  it("lets a manager turn wrong names round, and nobody else", async () => {
+    vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(two(["customer", "employee", "employee"])); const view = render(<ChatDetail navigate={vi.fn()} sessionId={ID} tab="transcript" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Wrong names?" })); fireEvent.click(screen.getByRole("button", { name: /Voice 1/ }));
+    await waitFor(() => expect(nameVoices).toHaveBeenCalledWith(ID, "r1", { 1: "employee", 2: "customer" })); view.unmount();
+    vi.mocked(fetchAnalysisSnapshot).mockResolvedValue({ ...two(["unknown", "unknown", "unknown"]), is_reviewer: false }); await open(vi.fn(), "transcript");
+    await screen.findByLabelText("Search transcript"); expect(screen.queryByRole("group", { name: "Who is the salesperson?" })).toBeNull();
+  });
+  it("shows what a chat cost only to those who see the figures of the business", async () => {
+    vi.mocked(fetchAiCosts).mockResolvedValue({ total_inr: 0.69, parts: [{ stage: "speech", model: "saaras:v4", seconds: 51.1, cost_inr: 0.5025 }, { stage: "read", model: "openai.gpt-oss-120b-1:0", seconds: 0, cost_inr: 0.03 }, { stage: "review", model: "openai.gpt-oss-120b-1:0", seconds: 0, cost_inr: 0.16 }] });
+    await open(vi.fn(), "transcript"); fireEvent.click(await screen.findByRole("button", { name: "Overview" })); expect(screen.queryByText("Cost of this chat")).toBeNull(); expect(fetchAiCosts).not.toHaveBeenCalled(); cleanup();
+    as("admin", "recording.review", "recording.analytics_all_branches"); await open(vi.fn(), "transcript"); fireEvent.click(await screen.findByRole("button", { name: "Overview" }));
+    expect(await screen.findByText("Cost of this chat")).toBeTruthy(); expect(fetchAiCosts).toHaveBeenCalledWith(ID); expect(screen.getByText("₹0.50")).toBeTruthy(); expect(screen.getByText("₹0.69")).toBeTruthy(); expect(screen.getAllByText("gpt-oss-120b").length).toBe(2); expect(screen.getByText("51 sec, saaras:v4")).toBeTruthy();
+  });
+  it("adds up the month in the settings", async () => {
+    vi.mocked(fetchWorkspaceSettings).mockResolvedValue({ can_configure: false, choices: null, models: [], ticket: { inr: null, can_change: false }, devices: { registered: 1 }, config: { enabled: true, retention_days: 7, coaching_enabled: false, consent_version: "pilot-v1", branches: [], employees: [] },
+      health: { transcription_waiting: 0, analysis_waiting: 0, transcription_failed_7d: 0, analysis_failed_7d: 0, last_transcript_at: null, last_analysis_at: null } } as never);
+    vi.mocked(fetchAiCosts).mockResolvedValue({ total_inr: 12.4, chats: 9 }); as("admin", "recording.review", "recording.analytics_all_branches");
+    render(<SettingsView navigate={vi.fn()} />); expect(await screen.findByText("₹12.40")).toBeTruthy(); expect(screen.getByText("AI cost this month, 9 chats")).toBeTruthy();
   });
   it("says why there is no review, and that an old chat was removed", async () => {
     vi.mocked(fetchConversationCard).mockResolvedValue(card({ analysis: null, retention_expired: true })); vi.mocked(fetchAnalysisSnapshot).mockResolvedValue(snapshot({ analyses: [], segments: [], revisions: [], revision_id: null }));

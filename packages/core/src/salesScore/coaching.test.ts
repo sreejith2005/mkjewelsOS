@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisTranscriptSegment, SalesAnalysisOutput, SalesCheck } from "./analysis";
-import { checkState, coachingNotes, languagesOf, speakerShare, speechBars, starsOf, strengthsOf, visitLabel } from "./coaching";
+import { checkState, coachingNotes, languagesOf, speakerName, speakerShare, speechBars, starsOf, strengthsOf, visitLabel, voicesOf } from "./coaching";
 
 const check = (key: string, rating: number | null, gap: string | null = null): SalesCheck => ({ area: "greeting_sop", key, label: key, rating, gap, coach: gap && "Do it", evidence: [] });
 // Only the fields these helpers read.
@@ -36,7 +36,16 @@ describe("the visit", () => {
 describe("who spoke", () => {
   const segments = [segment("1", "employee", 0, 1000), segment("2", "employee", 1000, 3000), segment("3", "customer", 3000, 4000, "haan", "en"), segment("4", "employee", 4000, 5000, " ")];
   it("adds time and counts a turn only when the speaker changes", () => {
-    expect(speakerShare(segments)).toMatchObject({ employee: { ms: 3000, turns: 1 }, customer: { ms: 1000, turns: 1 }, unknown: { ms: 0, turns: 0 } });
+    expect(speakerShare(segments)).toEqual([{ name: "Salesperson", speaker: "employee", ms: 3000, turns: 1 }, { name: "Customer", speaker: "customer", ms: 1000, turns: 1 }]);
+    expect(speakerShare([])).toEqual([]);
+  });
+  it("keeps unnamed voices apart, and counts their turns", () => {
+    const voice = (id: string, number: string | null, start: number, text = "Hello") => ({ ...segment(id, "unknown", start, start + 1000, text), voice: number });
+    const chat = [voice("1", "1", 0), voice("2", "2", 1000, "I want a ring"), voice("3", "1", 2000, "Which budget do you have"), voice("4", "2", 3000), voice("5", "2", 4000), voice("6", null, 5000)];
+    expect(speakerShare(chat).map(({ name, ms, turns }) => [name, ms, turns])).toEqual([["Voice 2", 3000, 2], ["Voice 1", 2000, 2], ["Not sure who", 1000, 1]]);
+    expect(voicesOf(chat)).toEqual([{ voice: "1", speaker: "unknown", sample: "Which budget do you have" }, { voice: "2", speaker: "unknown", sample: "I want a ring" }]);
+    expect([speakerName({ speaker: "customer", voice: "2" }), speakerName({ speaker: "unknown" })]).toEqual(["Customer", "Not sure who"]);
+    expect(voicesOf(segments), "a transcript from before voices were kept").toEqual([]);
   });
   it("draws one bar for each stretch, tallest where most was said", () => {
     const bars = speechBars(segments, 5000, 5);
@@ -47,5 +56,6 @@ describe("who spoke", () => {
   });
   it("names the languages heard, most used first", () => {
     expect(languagesOf(segments)).toEqual(["Hindi", "English"]);
+    expect(languagesOf([segment("1", "customer", 0, 1, "haar", "sd-IN"), segment("2", "customer", 1, 2, "h", "mr-IN"), segment("3", "customer", 1, 2, "h", "xx")])).toEqual(["Sindhi", "Marathi"]);
   });
 });

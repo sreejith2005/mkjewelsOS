@@ -171,6 +171,19 @@
           ],
           "default": null,
           "title": "Translation En"
+        },
+        "voice": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The speech service's own label of the voice.",
+          "title": "Voice"
         }
       },
       "required": [
@@ -185,6 +198,20 @@
   "additionalProperties": false,
   "description": "Private STT/diarization processor response for a recorder job.",
   "properties": {
+    "billed_seconds": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Seconds of audio that were paid for; less than the recording when silence was left out.",
+      "title": "Billed Seconds"
+    },
     "diarization_provider": {
       "anyOf": [
         {

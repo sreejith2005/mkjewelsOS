@@ -39,7 +39,9 @@ def _analyzer(prefix: str):
     """The model that reads transcripts. Changing it is configuration only: <prefix>_KIND and <prefix>_MODEL."""
     kind=os.environ.get(prefix+'_KIND','gateway')
     if kind=='bedrock':
-        return BedrockAnalyzer(os.environ[prefix+'_REGION'],os.environ[prefix+'_MODEL'],os.environ.get(prefix+'_EFFORT',''))
+        read,_,written=os.environ.get(prefix+'_PRICE','').partition(',')
+        return BedrockAnalyzer(os.environ[prefix+'_REGION'],os.environ[prefix+'_MODEL'],os.environ.get(prefix+'_EFFORT',''),tier=os.environ.get(prefix+'_TIER',''),
+                               price=(float(read),float(written)) if read and written else None)
     if kind=='ollama':
         think={'true':True,'false':False}.get(os.environ.get(prefix+'_THINK',''))
         return OllamaAnalyzer(os.environ[prefix+'_URL'],_hosts(prefix),os.environ[prefix+'_MODEL'],int(os.environ.get(prefix+'_CONTEXT') or 32768),think)

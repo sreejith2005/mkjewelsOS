@@ -17,6 +17,7 @@ from uuid import uuid4
 
 from adapters import EdgeBoundary, PrivateGPU
 from analysis import analyze_job
+from costs import speech as speech_cost, taken
 from production import _analyzer, _hosts, dependencies
 from readable import Reader
 from recorder import Fault
@@ -53,12 +54,22 @@ LINES = [
     ('employee', 'They include the hallmark and lifetime polishing. This antique set is inside your budget.'),
     ('customer', 'It is beautiful. I will come back on Sunday with my husband to decide.'),
 ]
+# Two people, five languages and one line in English letters: what the reading step has to manage.
+MIXED = [
+    ('a', 'नमस्ते, MK Jewels में स्वागत है। क्या दिखाऊँ आपको?'),
+    ('b', 'મારે લગ્ન માટે હાર જોઈએ છે, making charges કેટલા છે?'),
+    ('a', 'आमच्याकडे antique sets आहेत. तुमचं बजेट किती आहे?'),
+    ('b', 'هي هار ڏاڍو سٺو آهي'),
+    ('b', 'Yeh wala kitne ka hai?'),
+    ('a', 'This one is four lakh rupees.'),
+]
 RUBRIC = [
     {'key': 'greeting_sop', 'label': 'Greeting & SOP', 'weight': 40, 'description': 'Warm welcome and hospitality.', 'checks': [{'key': 'hospitality', 'label': 'Offered water or seating'}]},
     {'key': 'needs_discovery', 'label': 'Needs Discovery', 'weight': 30, 'description': 'Occasion, budget and taste.', 'checks': [{'key': 'budget_asked', 'label': 'Asked the budget'}]},
     {'key': 'closing_follow_up', 'label': 'Closing & Follow-up', 'weight': 30, 'description': 'Asked for the decision or a next step.', 'checks': [{'key': 'next_step', 'label': 'Agreed a next step'}]},
 ]
 failed = False
+spent: list[dict] = []
 
 
 async def step(name: str, work):
@@ -139,8 +150,11 @@ async def main() -> int:
                 if options.audio or exc.code != 'speech_job_failed':
                     raise
                 return ('Sarvam accepts the key and the audio (this test is two silent seconds, so there are no words)',)
+            spent.extend(speech_cost(result.get('provider'), result.get('model'), result.get('billed_seconds')))
             if options.audio and os.environ.get('RECORDER_READABLE') == 'true':
-                await Reader(_analyzer('RECORDER_READER')).prepare(result['segments'])
+                reader = _analyzer('RECORDER_READER')
+                await Reader(reader).prepare(result['segments'])
+                spent.extend(taken('read', reader))
             transcript.extend(build_revision_segments(str(run), result['segments']))
             return (f"{result.get('model')}, speakers {'on' if result.get('diarization_provider') else 'off'}",)
         await step('Speech to text', speech())
@@ -160,18 +174,22 @@ async def main() -> int:
 
     async def readable():
         reader = _analyzer('RECORDER_READER')
-        lines = [{'text': text} for text in ('नमस्ते, यह set कितने का है?', 'આ હાર બહુ સરસ છે, making charges કેટલા?', 'هي هار ڏاڍو سٺو آهي')]    # Hindi, Gujarati, Sindhi
+        lines = [{'text': text, 'voice': voice} for voice, text in MIXED]
         await Reader(reader).prepare([{'sequence': 0, 'utterances': lines}])
-        if not all(line.get('display_text') and line.get('translation_en') for line in lines):
+        spent.extend(taken('read', reader))
+        if not all(line.get('translation_en') for line in lines[:-1]):
             await reader.complete('Answer with one word.', 'Hello')     # Says what is wrong with the model, if it is that.
             raise ValueError(f'{reader.model} answered, but not in the form that was asked for')
-        return (' | '.join(f"{line['display_text']} = {line['translation_en']}" for line in lines),)
+        if [line['speaker_role'] for line in lines] != ['employee' if line['voice'] == 'a' else 'customer' for line in lines]:
+            raise ValueError(f'{reader.model} did not tell the salesperson from the customer')
+        return ('salesperson and customer told apart\n' + '\n'.join(f"            {line['language'][:2]}  {line['text']}  =  {line['translation_en']}" for line in lines[:-1]),)
     if os.environ.get('RECORDER_READABLE') == 'true':
-        await step('Readable text and English', readable())
+        await step('English and who is who', readable())
 
     async def review():
         analyzer = _analyzer('RECORDER_ANALYZER')
         result = await analyze_job(job(segments), analyzer)
+        spent.extend(taken('review', analyzer))
         return (f'{analyzer.model}', result)
     reviewed = await step('Review and score', review())
     if reviewed and reviewed[1]['status_hint'] == 'scored':
@@ -181,6 +199,8 @@ async def main() -> int:
             print(f"  {dimension['key']}: {dimension['rating'] if dimension['rating'] is not None else dimension['status']}")
     elif reviewed:
         print('  There was too little speech to review.')
+    if spent and all(row['cost_inr'] is not None for row in spent):
+        print(f"\n  This check cost ₹{sum(row['cost_inr'] for row in spent):.2f} before tax.")
     print('\nEverything works.' if not failed else '\nFix the lines marked NOT OK, then run this again.')
     return 1 if failed else 0
 

@@ -30,7 +30,12 @@ function slimStorage(code: string): string | null {
 const AUTH = /\/@supabase\/auth-js\/dist\/module\/GoTrueClient\.js$/;
 type Runs = readonly (readonly [names: readonly string[], until: string])[];
 const AUTH_METHODS: Runs = [
+  // People do not make their own account: an administrator does.
+  [["signInAnonymously", "signUp"], "    async signInWithPassword("],
   [["signInWithEthereum", "signInWithSolana"], "    async _exchangeCodeForSession("],
+  // Codes by mail or text message, company sign-in (SSO), tokens of other providers, and accounts linked to them.
+  [["signInWithIdToken", "signInWithOtp", "verifyOtp", "signInWithSSO", "reauthenticate", "_reauthenticate", "resend"], "    async getSession("],
+  [["getUserIdentities", "linkIdentity", "linkIdentityOAuth", "linkIdentityIdToken", "unlinkIdentity"], "    async _refreshAccessToken("],
   [["signInWithPasskey", "registerPasskey", "_startPasskeyRegistration", "_verifyPasskeyRegistration", "_startPasskeyAuthentication", "_verifyPasskeyAuthentication", "_listPasskeys", "_updatePasskey", "_deletePasskey"], "}\nGoTrueClient.nextInstanceID"],
   // A second step at sign-in, and being the sign-in of other sites. JewelOS has neither.
   [["_unenroll", "_enroll", "_verify", "_challenge", "_challengeAndVerify", "_listFactors", "_getAuthenticatorAssuranceLevel", "_getAuthorizationDetails", "_approveAuthorization", "_denyAuthorization", "_listOAuthGrants", "_revokeOAuthGrant"], "    async fetchJwk("],
@@ -55,7 +60,7 @@ function slimMethods(code: string, runs: Runs): string | null {
 }
 
 /**
- * The Supabase client without passkeys, wallet sign-in, a second step, account administration, being the sign-in of other sites, and analytics and
+ * The Supabase client without passkeys, wallet sign-in, codes by mail or text, linked accounts, a second step, account administration, being the sign-in of other sites, and analytics and
  * vector buckets (over 10 KB gzip less). Everything else is untouched.
  */
 export function slimSupabasePlugin(): Plugin {

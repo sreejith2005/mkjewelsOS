@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { hasPermission, REDACTION_RULES, relativeTime, type WorkspaceSettings } from "@jewelos/core";
 import { siMoney } from "@jewelos/core/salesScore/analytics";
-import { fetchWorkspaceSettings, saveAverageSale, saveRecordingAccess, WorkspaceError } from "@jewelos/data";
+import { fetchAiCosts, fetchWorkspaceSettings, saveAverageSale, saveRecordingAccess, WorkspaceError } from "@jewelos/data";
 import { useAuth } from "@/auth/AuthContext";
 import { LinkButton } from "@/components/kit";
 import { PageTitle } from "@/components/shell/sectionChrome";
@@ -15,7 +15,8 @@ export function SettingsView({ navigate }: { navigate: (path: string) => void })
   const settings = useLoad(fetchWorkspaceSettings, []);
   const [editing, setEditing] = useState(false);
   const [flash, setFlash] = useFlash();
-  const s = settings.data;
+  const s = settings.data; const seesCosts = hasPermission(access, "recording.analytics_all_branches");
+  const costs = useLoad(async () => (seesCosts ? fetchAiCosts() : null), [seesCosts]).data;
   if (settings.error && !s) return <ErrorState message={settings.error} onRetry={settings.reload} />;
   if (!s) return <SkeletonRows label="Loading settings" rows={4} />;
   const h = s.health; const ago = (at: string | null) => (at ? relativeTime(at) : "Never");
@@ -37,6 +38,7 @@ export function SettingsView({ navigate }: { navigate: (path: string) => void })
       <StatStrip items={[
         { label: "Waiting for text", value: h.transcription_waiting }, { label: "Waiting for review", value: h.analysis_waiting }, { label: "Failed, 7 days", value: h.transcription_failed_7d + h.analysis_failed_7d, ...(h.transcription_failed_7d + h.analysis_failed_7d ? { dot: "bg-danger" } : {}) },
         { label: "Last text", value: <span className="text-base">{ago(h.last_transcript_at)}</span> }, { label: "Last review", value: <span className="text-base">{ago(h.last_analysis_at)}</span> }, { label: "Devices", value: s.devices.registered },
+        ...(costs ? [{ label: `AI cost this month, ${costs.chats} chats`, value: `₹${costs.total_inr?.toFixed(2)}` }] : []),
       ]} label="Processing" plain />
       {s.models.length ? <ul className="mt-3 divide-y divide-task-border text-sm">{s.models.map((m) => <li className="flex justify-between gap-3 py-2" key={`${m.provider}/${m.model}`}><span className="min-w-0 truncate text-task-text">{m.model} <span className="text-task-text-muted">{m.provider}</span></span><span className="shrink-0 tabular-nums text-task-text-muted">{m.analyses} reviews{m.backup_used ? `, ${m.backup_used} as backup` : ""}</span></li>)}</ul> : null}
     </Panel>

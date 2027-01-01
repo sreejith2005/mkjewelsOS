@@ -117,22 +117,30 @@ def test_a_finished_conversation_gets_its_readable_lines_before_it_is_stored():
     class Boundary:
         async def call(self, action, payload):
             calls.append((action, payload))
-            return {'job': dict(id=str(uuid4()), lease_token=str(uuid4()), session=session, kind='final', sequence=-1, chunks=chunks)} if action == 'claim_job' else {'accepted': True}
+            return {'job': dict(id=str(uuid4()), lease_token=str(uuid4()), session=session, kind='final', sequence=-1, chunks=chunks)} if action == 'claim_job' else {'accepted': True, **database}
 
     class Objects:
         async def signed_read(self, key): return 'https://private.invalid/object'
 
     class Processor:
         async def transcribe(self, job, manifest):
-            return {'provider': 'sarvam', 'model': 'saaras:v4', 'diarization_provider': 'sarvam', 'segments': [{'sequence': 0, 'text': 'कितना है?', 'started_ms': 0, 'ended_ms': 900, 'utterances': [
+            return {'provider': 'sarvam', 'model': 'saaras:v4', 'diarization_provider': 'sarvam', 'billed_seconds': 60.0, 'segments': [{'sequence': 0, 'text': 'कितना है?', 'started_ms': 0, 'ended_ms': 900, 'utterances': [
                 {'offset_ms': 0, 'end_offset_ms': 900, 'text': 'कितना है?', 'voice': '0:1', 'speaker_role': 'customer', 'speaker_confidence': .9}]}]}
 
     class Model:
         async def complete(self, system, user):
-            return '{"lines":[{"n":1,"roman":"kitna hai?","english":"How much is it?"}]}'
+            return '{"voices":{"V1":{"role":"customer","sure":true}},"lines":[{"n":1,"lang":"hi","roman":"kitna hai?","english":"How much is it?"}]}'
 
-    asyncio.run(Worker(Boundary(), Objects(), Processor(), finalize_transcripts=True, reader=Reader(Model())).once())
+    database = {}
+    worker = Worker(Boundary(), Objects(), Processor(), finalize_transcripts=True, reader=Reader(Model()))
+    asyncio.run(worker.once())
     stored = next(p for a, p in calls if a == 'transcript_finalize')
     line = stored['segments'][0]
     assert (line['raw_text'], line['display_text'], line['translation_en'], line['speaker']) == ('कितना है?', 'kitna hai?', 'How much is it?', 'customer')
-    assert 'voice' not in line and stored['diarization_provider'] == 'sarvam' and calls[-1][1]['success'] is True
+    assert stored['usage'] == [{'stage': 'speech', 'provider': 'sarvam', 'model': 'saaras:v4', 'seconds': 60.0, 'calls': 1, 'cost_inr': .59}]
+    assert 'voice' not in line, 'a database from before 0681 would refuse the whole transcript'
+    calls.clear(); database['voices'] = True
+    asyncio.run(worker.once())
+    asyncio.run(worker.once())
+    assert [p['segments'][0]['voice'] for a, p in calls if a == 'transcript_finalize'] == ['1', '1'] and sum(a == 'analysis_health' for a, _ in calls) == 1
+    assert stored['diarization_provider'] == 'sarvam' and calls[-1][1]['success'] is True

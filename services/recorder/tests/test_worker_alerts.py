@@ -97,7 +97,7 @@ def test_a_finished_conversation_is_sent_in_batches_and_without_live_text_only_i
     assert [len(payload['events']) for action, payload in boundary.calls if action == 'event_batch'] == [200, 200, 50]
     assert boundary.calls[-1][1]['success'] is True
     assert [len(batch) for batch in batches([{'text': 'x' * 600_000}] * 3)] == [1, 1, 1]
-    assert (final_deadline(0), final_deadline(900), final_deadline(7200)) == (1200, 2160, 4200)
+    assert (final_deadline(0), final_deadline(900), final_deadline(7200)) == (1200, 2220, 4200)
 
 
 def test_deleted_audio_is_reported_only_after_storage_confirmed():

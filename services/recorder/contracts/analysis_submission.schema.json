@@ -578,6 +578,7 @@
     },
     "Signals": {
       "additionalProperties": false,
+      "description": "Only the signals that were detected, and sales_outcome. Leave the others out.",
       "properties": {
         "competitor_mention": {
           "$ref": "#/$defs/Signal"
@@ -610,18 +611,6 @@
           "$ref": "#/$defs/Signal"
         }
       },
-      "required": [
-        "objection",
-        "price_concern",
-        "stock_gap",
-        "competitor_mention",
-        "customer_questions",
-        "conversion_signal",
-        "next_step",
-        "drop_off",
-        "upsell_opportunity",
-        "sales_outcome"
-      ],
       "title": "Signals",
       "type": "object"
     },
