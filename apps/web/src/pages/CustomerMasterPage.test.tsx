@@ -5,6 +5,7 @@ import type { CustomerListFilterOptions, CustomerListPage, CustomerListRow } fro
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), filters: vi.fn(), clientPage: vi.fn(), places: vi.fn(), interactionPage: vi.fn(), timeline: vi.fn() }));
 vi.mock("@/features/customers/api", () => ({
+  loadCustomerSourceChoices: () => Promise.resolve({ sources: [], sheets: [], waiting: 0 }),
   CUSTOMER_LIST_PAGE_SIZE: 50,
   loadCustomerList: mocks.list, loadCustomerListFilters: mocks.filters, loadCustomerClientPage: mocks.clientPage,
   loadCustomerInteractionPage: mocks.interactionPage, loadCustomerTimeline: mocks.timeline,

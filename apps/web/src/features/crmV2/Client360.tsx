@@ -26,6 +26,7 @@ import { ConsentCard, ConsentDrawer, ConsentHistoryDrawer, useConsent } from "./
 import { ClientAttention, attentionLines } from "./ClientAttention";
 import { ClientOrdersTab } from "./ClientOrdersTab";
 import { ContactCard, Fact, habitCards, LastRemark, LIFTED_KEYS, LikesCard, NextCard, ProductsCard, ProfileFold, PurchaseCard, VisitCard, WhoCard } from "./ClientProfileCards";
+import { ClientSheets, ClientSourceCard } from "./ClientSourceCard";
 import { ClientSummary, ClientTiles } from "./ClientSummary";
 import { EditSpot, useClientEditing } from "./clientEdit";
 import { useClientFacts } from "./clientFacts";
@@ -184,7 +185,10 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
 
   const verification = record?.verification ?? null;
   const { journey, sources } = data;
-  const origin = (record ? clientText(record, "first_origin") : null) ?? sources.original_source ?? data.client.original_source;
+  const { provenance } = data;
+  // The standard source (0681); the source as recorded from a server before it.
+  const origin = provenance ? provenance.basis === "none" ? null : provenance.label
+    : (record ? clientText(record, "first_origin") : null) ?? sources.original_source ?? data.client.original_source;
   const lines = attentionLines({ data, consent: consent.data, consentError: consent.error, onRetryConsent: consent.reload, record, verification });
   const showFold = (fold: Fold) => { setFolds((now) => new Set([...now, fold])); reveal(() => document.getElementById(`client-${fold}`)); };
   const days = journeyDays(journey.first_interaction_at, journey.latest_interaction_at);
@@ -241,7 +245,7 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
           : tab === "purchases" ? <PurchasesTab clientCode={code} onOpen={openInteraction} />
           : tab === "enquiries" ? <EnquiriesTab clientCode={code} />
           : tab === "follow_ups" ? <FollowUpsTab clientCode={code} onChanged={changed} onCreate={() => setOpen("follow_up")} onOpen={openInteraction} record={record} round={round} />
-          : tab === "sources" && record ? <Suspense fallback={<SkeletonRows label="Loading" rows={5} />}><RecordSources canEdit={canEdit} canSeeHistory={canSeeHistory} onChanged={recordChanged} record={record} refresh={round} /></Suspense>
+          : tab === "sources" && record ? <Suspense fallback={<SkeletonRows label="Loading" rows={5} />}><RecordSources canEdit={canEdit} canSeeHistory={canSeeHistory} sheets={provenance ? <ClientSheets all sheets={provenance.sheets} /> : null} sheetCount={provenance?.sheets.length ?? 0} onChanged={recordChanged} record={record} refresh={round} /></Suspense>
           : <>
             <FamilyTab clientCode={code} navigate={navigate} onOpenClient={openClient} />
             {record && openClient ? <div className="mt-6"><CustomerRelationshipsPanel clientCode={code} extra={<RecordRelations onOpenClient={openClient} record={record} />} onChanged={recordChanged} onOpenClient={openClient} refresh={round} /></div> : null}
@@ -257,6 +261,7 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
     { key: "likes", node: <LikesCard data={data} facts={facts} record={record} />, at: { 3: 2, 4: 3 } },
     { key: "views", node: workspace, at: { 2: 1, 3: 1, 4: [1, 2] } },
     { key: "contact", node: contact, at: { 2: 0, 3: 0, 4: 0 } },
+    { key: "source", node: <ClientSourceCard provenance={provenance} />, at: { 2: 0, 3: 0, 4: 0 } },
     { key: "visit", node: <VisitCard data={data} onOpen={openContact} />, at: { 3: 2, 4: 3 } },
     { key: "purchase", node: <PurchaseCard data={data} facts={facts} onOpen={openContact} /> },
     { key: "next", node: <NextCard data={data} /> },
@@ -300,8 +305,8 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
         </ProfileFold>
         <ProfileFold id="client-origin" onToggle={() => toggle("origin")} open={folds.has("origin") || editing.active} title="Where the data came from">
           <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-            {record ? <RecordOrigin record={record} source={data.client.original_source} /> : null}
-            <Fact label="Original source">{sources.original_source ?? "Not recorded"}</Fact>
+            {record ? <RecordOrigin record={record} source={provenance?.label ?? data.client.original_source} standard={Boolean(provenance)} /> : null}
+            <Fact label={provenance ? "First record in" : "Original source"}>{sources.original_source ?? "Not recorded"}</Fact>
             <Fact label="First captured">{sources.first_capture_at ? formatDateTime(sources.first_capture_at) : "Not recorded"}</Fact>
             <Fact label="Latest channel">{sources.latest_channel ? channelLabel(sources.latest_channel) : "None"}</Fact>
             <Fact label="Latest source">{sources.latest_source ?? "None"}</Fact>

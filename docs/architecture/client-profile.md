@@ -20,7 +20,7 @@ Family & referrals reads it.
 ## Order and words (owner, 2026-12-28)
 
 One list of cards in `Client360.tsx`, in the order of a phone: head, summary with four tiles, what they like, the tabs,
-contact, recent visit, latest purchase, next follow-up, remarks, products looked at, then every other field in groups.
+contact, source (`client-sources.md`), recent visit, latest purchase, next follow-up, remarks, products looked at, then every other field in groups.
 Four closed parts at the bottom: marketing consent, verification, channels and preferences, where the data came from.
 
 - **No holes.** `ProfileLanes.tsx` puts the cards in 2 to 4 columns. `at` fixes the column of the main cards; every other

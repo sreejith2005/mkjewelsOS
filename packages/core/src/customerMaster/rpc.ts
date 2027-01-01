@@ -119,6 +119,8 @@ export type CustomerMasterFunctions = {
   customer_client_profile: { Args: { p_client_code: string }; Returns: Json };
   // Migration 0645: choosing columns.
   customer_field_counts: { Args: { p_request: Json }; Returns: Json };
+  // Migration 0681: the Source filter's choices.
+  customer_source_choices: { Args: { p_franchise?: string | null; p_everyone?: boolean }; Returns: Json };
   customer_column_sets_save: { Args: { p_sets: Json }; Returns: Json };
   customer_export_start: { Args: { p_request: Json }; Returns: Json };
   customer_export_prepare: { Args: { p_id: string }; Returns: Json };

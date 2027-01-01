@@ -61,6 +61,8 @@ export function customerListFiltersFromRequest(request: Json): CustomerListFilte
     ...(request.clients_only === true ? { clientsOnly: true } : {}),
     lifecycleStage: oneOf(["lead", "engaged", "visited"] as const, request.lifecycle_stage) ?? "",
     city: texts(request.cities)[0] ?? "", community: texts(request.communities)[0] ?? "", firstSource: texts(request.first_sources)[0] ?? "",
+    ...(texts(request.sources).length ? { sources: texts(request.sources) } : {}), ...(texts(request.any_sources).length ? { anySources: texts(request.any_sources) } : {}),
+    ...(texts(request.sheets).length ? { sheets: texts(request.sheets) } : {}),
     contact, followUpDue: request.follow_up_due === true,
     sort: oneOf(Object.keys(CUSTOMER_SORT_LABELS) as CustomerListSort[], request.sort) ?? "recent",
     ...(sorts.length ? { columnSort: sorts } : {}),

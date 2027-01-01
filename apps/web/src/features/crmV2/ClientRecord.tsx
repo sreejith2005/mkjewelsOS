@@ -220,9 +220,10 @@ export function RecordChannels({ record }: { record: CustomerClientPage }) {
   return <>{([["communication_preference", "Prefers"], ["marketing_message", "Marketing messages"]] as const).map(([key, label]) => <RecordValue fact={recordFact(record, key)} key={key} label={label} record={record} />)}</>;
 }
 /** Where and when the record began. */
-export function RecordOrigin({ record, source }: { record: CustomerClientPage; source: string | null }) {
+export function RecordOrigin({ record, source, standard = false }: { record: CustomerClientPage; source: string | null; /** The source is the standard one (0681), not a name to fall back on. */ standard?: boolean }) {
   return <>
-    <RecordFact edit={{ kind: "field", key: "first_source" }} label="First source">{clientText(record, "first_origin") ?? source ?? firstSourceLabel(record)}</RecordFact>
+    <RecordFact edit={{ kind: "field", key: "first_source" }} label="First source">{(standard ? source : null) ?? clientText(record, "first_origin") ?? source ?? firstSourceLabel(record)}</RecordFact>
+    {standard && clientText(record, "first_origin") ? <RecordFact edit={{ kind: "field", key: "first_source" }} label="Source as first written">{clientText(record, "first_origin")}</RecordFact> : null}
     <RecordFact edit={{ kind: "field", key: "first_seen" }} label="First seen">{dayOf(record, "first_seen_at")}</RecordFact>
     <RecordFact edit={{ kind: "field", key: "last_contacted_at" }} label="Last interaction">{dayOf(record, "last_contacted_at")}</RecordFact>
   </>;

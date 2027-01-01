@@ -28,8 +28,10 @@ vi.mock("@/features/customers/api", async (original) => ({
 import { pushCrmReturn, setPendingScroll } from "@/features/customers/crmSession";
 import { resetCrmSessionState } from "@/features/customers/crmSessionReset";
 import { CLIENT_TECHNICAL } from "@/features/customers/profileModel";
+import { CUSTOMER_SOURCE_BASIS } from "@/features/customers/sourceWords";
 import { Client360 } from "./Client360";
 
+type CustomerSourceBasis = keyof typeof CUSTOMER_SOURCE_BASIS;
 const REPO = resolve(import.meta.dirname, "../../../../..");
 /** What the server really returned for a client with everything, made and checked by the pgTAP test of 0648 (synthetic). */
 const full = JSON.parse(readFileSync(resolve(import.meta.dirname, "clientProfile.fixture.json"), "utf8")) as CustomerProfileRead;
@@ -57,10 +59,13 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   ".record.can_review_data": "shows the button", ".record.verification.can_verify": "shows the button", ".record.verification.evidence[].can_withdraw": "shows the button",
   ".record.answers[].field_key": "the label is shown", ".record.answers[].has_column": "how it is stored", ".record.answers[].is_current": "\"Shown now\"", ".record.answers[].needs_review": "\"to be checked\"",
   ".record.standards.*.code": "code of the value shown",
+  ".overview.provenance.source": "the label is shown", ".overview.provenance.says_how": "steers the wording", ".overview.provenance.sheets[].source": "the tab is shown", ".overview.provenance.sheets[].label": "the tab is shown",
 };
 const READ: Readonly<Record<string, string>> = { unmapped: "not standardized yet", standardized: "standardized" };
 /** Yes-or-no and coded values, in the words the page uses. */
 const WORDS: Readonly<Record<string, (value: string | number | boolean) => string | null>> = {
+  ".overview.provenance.basis": (value) => CUSTOMER_SOURCE_BASIS[value as CustomerSourceBasis], ".overview.provenance.sheets[].first": (value) => value ? "First" : null,
+  ".overview.provenance.sheets[].contacts": (value) => value ? `${value} contact` : null, ".overview.provenance.sheets[].rows": (value) => value ? "Row" : null, ".overview.provenance.sheets[].rows_gone": (value) => value ? "no longer in the sheet" : null,
   ".overview.client.do_not_call": (value) => value ? "Do not call" : null,
   ".overview.client.archived": (value) => value ? "Archived" : null, ".record.archived": (value) => value ? "archived" : null, ".record.client.do_not_call": (value) => value ? "Do not call this customer" : null,
   ".overview.client.has_birthday": () => "Birthday on file", ".overview.client.has_anniversary": () => "Anniversary on file",

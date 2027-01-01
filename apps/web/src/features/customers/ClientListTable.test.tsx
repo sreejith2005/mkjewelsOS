@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   access: { permissions: { "customers.export": true } as Record<string, boolean> },
 }));
 vi.mock("./api", () => ({
+  loadCustomerSourceChoices: () => Promise.resolve({ sources: [], sheets: [], waiting: 0 }),
   CUSTOMER_LIST_PAGE_SIZE: 50, loadCustomerList: mocks.list, loadCustomerListFilters: () => Promise.resolve({ total: 120, cities: [{ value: "Mumbai", count: 80 }], communities: [], first_sources: [], segments: {}, import: [] }),
   loadCustomerTableFields: mocks.fields, loadCustomerTableValues: mocks.values, loadCustomerViewPrefs: mocks.prefs, loadCustomerFieldCounts: mocks.counts, saveCustomerColumnSets: mocks.saveSets,
   loadCustomerDataSuggest: () => Promise.resolve({ text: "", words: [], values: [], index: null }), loadCustomerDataWords: () => Promise.resolve([]), loadCustomerDataCounts: () => Promise.resolve(null), loadCustomerDataWhy: () => Promise.resolve({}),
@@ -22,7 +23,7 @@ import { CustomerMasterList, CustomerMasterPage, resetCustomerMasterListState } 
 const field = (key: string, label: string, card: string, type: CustomerTableField["type"] = "text", sortable = true): CustomerTableField => ({ key, label, card, type, filterable: true, sortable });
 const fields: CustomerTableField[] = [
   field("client_code", "Customer code", "Customer"), field("name", "Name", "Customer"), field("phone", "Phone", "Customer", "text", false), field("segment", "Client or lead", "Customer"), field("lifecycle_stage", "Stage", "Customer"),
-  field("first_source", "First source", "Customer"), field("city", "City", "Address"), field("pincode", "Pincode", "Address"), field("occupation", "Occupation", "Personal"), field("dob", "Date of birth", "Personal", "date"),
+  field("source", "Source", "Customer"), field("city", "City", "Address"), field("pincode", "Pincode", "Address"), field("occupation", "Occupation", "Personal"), field("dob", "Date of birth", "Personal", "date"),
   field("last_contacted_at", "Last reached", "Contact", "datetime"), field("next_follow_up_at", "Next follow-up", "Contact", "datetime", false), field("interaction_count", "Interactions", "Contact", "number"),
   field("store", "Store", "Store and sales"), field("notes", "Notes", "Other details"),
 ];
@@ -49,7 +50,7 @@ const chooseColumns = async () => { fireEvent.click(screen.getByRole("button", {
 it("starts with the list's own columns and asks for nothing more", async () => {
   show();
   await screen.findByRole("link", { name: "Open Asha Shah" });
-  expect(screen.getAllByRole("columnheader").map((item) => item.textContent)).toEqual(["Customer", "Type", "Stage", "Location", "First source", "Last contact", "Next follow-up", "Contacts"]);
+  expect(screen.getAllByRole("columnheader").map((item) => item.textContent)).toEqual(["Customer", "Type", "Stage", "Location", "Source", "Last contact", "Next follow-up", "Contacts"]);
   expect(mocks.list.mock.calls[0]).toHaveLength(2);
   expect(mocks.fields).not.toHaveBeenCalled();
 });

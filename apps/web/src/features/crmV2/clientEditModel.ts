@@ -92,7 +92,7 @@ const WHY: Readonly<Record<string, string>> = {
   buyer_marks: "The lists that mark this client as a buyer. Correct “Client or lead” under Customer type.", last_contacted_at: "Counted from the calls, visits and messages in the Timeline.",
   last_attempt_at: "Counted from the calls, visits and messages in the Timeline.", interaction_count: "Counted from the calls, visits and messages in the Timeline.",
   needs_review_count: "Counted by the clean-up: values that still need a check.", acquisition_source: "Worked out from “How they came” and “First contact through”. Correct those.",
-  first_source: "The first sheet or form this client came from.", first_seen: "The day the first source has for this client.", identifier: "Given by the system it comes from, so records stay linked.",
+  first_source: "Worked out from the client's records. Correct “How they came” and it follows.", first_seen: "The day the first source has for this client.", identifier: "Given by the system it comes from, so records stay linked.",
   dob_status: "Set while reading the dates in the sheets.", std_details: "Kept by the clean-up from what the sheets wrote.",
 };
 export const whyText = (key: string): string => WHY[key] ?? "Worked out by JewelOS from other records, so it is not typed here.";

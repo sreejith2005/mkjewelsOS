@@ -5,13 +5,14 @@ import { cn } from "@/lib/utils";
 import { CUSTOMER_STAGE_LABELS, daysAgoLabel, type CustomerListFilterOptions, type CustomerListRow, type CustomerTableField, type CustomerTableSort } from "@jewelos/core";
 import { customerColumnText } from "@jewelos/core/customerColumns";
 import { formatDate } from "./format";
+import { CUSTOMER_SOURCE_BASIS } from "./sourceWords";
 import { SegmentTags, splitTags } from "./parts";
 
 /** The columns the list draws in its own way, with their short headings; every other field is plain text. */
 export const LIST_COLUMN_LABELS: Readonly<Record<string, string>> = {
-  segment: "Type", lifecycle_stage: "Stage", city: "Location", first_source: "First source", last_contacted_at: "Last contact", next_follow_up_at: "Next follow-up", interaction_count: "Contacts",
+  segment: "Type", lifecycle_stage: "Stage", city: "Location", source: "Source", last_contacted_at: "Last contact", next_follow_up_at: "Next follow-up", interaction_count: "Contacts",
 };
-const LIST_SORTABLE = new Set(["segment", "lifecycle_stage", "city", "first_source", "last_contacted_at", "interaction_count"]);
+const LIST_SORTABLE = new Set(["segment", "lifecycle_stage", "city", "source", "last_contacted_at", "interaction_count"]);
 const NEWEST_FIRST = new Set(["date", "datetime", "number"]);
 
 export const isListColumn = (key: string) => key in LIST_COLUMN_LABELS;
@@ -85,6 +86,19 @@ export function PlaceCell({ row, severalFranchises }: { row: CustomerListRow; se
   );
 }
 
+/** The standard source, and under it the sheet of the first record. Before migration 0681 has reached the client: the source as recorded. */
+export function SourceCell({ row, options }: { row: CustomerListRow; options: CustomerListFilterOptions | null }) {
+  const source = row.source;
+  if (!source) return <span className="block truncate text-[13px] text-task-text">{row.first_origin ?? sourceLabel(options, row.first_source)}</span>;
+  const where = [source.sheet, source.sheets > 1 ? `and ${source.sheets - 1} more` : null].filter(Boolean).join(" ");
+  return (
+    <span className="block min-w-0" title={`${source.label}. ${CUSTOMER_SOURCE_BASIS[source.basis]}${where ? `. In ${where}` : ""}`}>
+      <span className="block truncate text-[13px] text-task-text">{source.label}</span>
+      {source.sheet ? <span className="block truncate text-xs text-task-text-muted">{source.sheets > 1 ? `${source.sheets} sheets` : source.sheet}</span> : null}
+    </span>
+  );
+}
+
 export type CellContext = Readonly<{ options: CustomerListFilterOptions | null; today: string; severalFranchises: boolean; fields: ReadonlyMap<string, CustomerTableField> }>;
 
 /** One cell of the list, whatever the column; empty values say so. */
@@ -93,6 +107,7 @@ export function columnCell(key: string, row: CustomerListRow, context: CellConte
   if (key === "lifecycle_stage") return <span className="block truncate text-[13px] text-task-text">{CUSTOMER_STAGE_LABELS[row.lifecycle_stage] ?? titleCase(row.lifecycle_stage)}</span>;
   if (key === "city") return <PlaceCell row={row} severalFranchises={context.severalFranchises} />;
   if (key === "first_source") return <span className="block truncate text-[13px] text-task-text">{row.first_origin ?? sourceLabel(context.options, row.first_source)}</span>;
+  if (key === "source") return <SourceCell options={context.options} row={row} />;
   if (key === "last_contacted_at") return <ContactCell row={row} />;
   if (key === "next_follow_up_at") return <FollowUpCell iso={row.next_follow_up_at} today={context.today} />;
   if (key === "interaction_count") {

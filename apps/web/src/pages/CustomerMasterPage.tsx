@@ -15,7 +15,7 @@ import { CustomerSearchProofRow, rememberMatchedSearch } from "@/features/custom
 import { CustomerReviewView } from "@/features/customers/CustomerReviewView";
 import type { CustomerTick } from "@/features/customers/CustomerExportDialog";
 import { customerValueLabel } from "@/features/customers/customerValueLabels";
-import { CardColumns, ColumnHeading, columnCell, ContactCell, FollowUpCell, indiaDay, isListColumn, LIST_COLUMN_LABELS, PlaceCell, pressWasForSomethingElse, sourceLabel, useElementHeight } from "@/features/customers/clientColumns";
+import { CardColumns, ColumnHeading, columnCell, SourceCell, ContactCell, FollowUpCell, indiaDay, isListColumn, LIST_COLUMN_LABELS, PlaceCell, pressWasForSomethingElse, sourceLabel, useElementHeight } from "@/features/customers/clientColumns";
 import { CustomerStandardsView } from "@/features/customers/CustomerStandardsView";
 import { CustomerVerifiedView } from "@/features/customers/CustomerVerifiedView";
 import { VerificationBadge } from "@/features/customers/CustomerVerificationPanel";
@@ -29,11 +29,11 @@ import { onCrmSessionReset } from "@/features/customers/crmSessionReset";
 import { CrmPageHeader, Drawer, EmptyState, ErrorPanel, Pager, Segmented, SkeletonRows } from "@/features/customers/crmUi";
 import { SegmentTags, splitTags, Tag } from "@/features/customers/parts";
 import {
-  activeCustomerFilterCount, clientPageLabel, type ClientPage, CUSTOMER_CONTACT_LABELS, CUSTOMER_VERIFICATION_FILTER_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
+  activeCustomerFilterCount, customerSourceLabel, clientPageLabel, type ClientPage, CUSTOMER_CONTACT_LABELS, CUSTOMER_VERIFICATION_FILTER_LABELS, CUSTOMER_DATA_PROBLEM_LABELS, CUSTOMER_DATA_PROBLEMS, CUSTOMER_SORT_LABELS, CUSTOMER_STAGE_LABELS,
   CUSTOMER_MASTER_PATH, CUSTOMER_TABLE_PATH, customerDataProblemText, customerDataTermsPatch, customerInteractionPath, customerProfilePath, EMPTY_CUSTOMER_LIST_FILTERS, formatPhone,
   CUSTOMER_SEARCH_SCOPE_LABELS, customerConditionComplete, customerFilterCount, customerFilterText, customerListFilterPayload, EMPTY_CUSTOMER_FILTER, hasPermission, isCustomerLookup, parseCustomerMasterPath, withoutCustomerFilterItem,
   type CustomerContactWindow, type CustomerDataProblem, type CustomerDataTerm, type CustomerLifecycleStage, type CustomerListFilterOptions, type CustomerListFilters,
-  type CustomerListPage, type CustomerListSort, type CustomerSegment, type CustomerTableField, type CustomerTableSort, type CustomerVerificationFilter,
+  type CustomerListPage, type CustomerListSort, type CustomerSegment, type CustomerSourceChoices, type CustomerTableField, type CustomerTableSort, type CustomerVerificationFilter,
 } from "@jewelos/core";
 import { DEFAULT_CLIENT_COLUMNS, sameCustomerColumns } from "@jewelos/core/customerColumns";
 import { customerListFiltersFromRequest } from "@jewelos/core/customerRequest";
@@ -42,6 +42,7 @@ import { customerSearchOffCount, customerSearchOffSummary } from "@jewelos/core/
 
 // Opened by a press, so they stay out of the page until then.
 const GroupEditor = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.GroupEditor })));
+const CustomerSourceFilter = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.CustomerSourceFilter })));
 const CustomerColumnsDrawer = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.CustomerColumnsDrawer })));
 const CustomerFoundIn = lazy(() => import("@/features/customers/clientRecords").then((module) => ({ default: module.CustomerFoundIn })));
 const CustomerExportDialog = lazy(() => import("@/features/customers/clientFilters").then((module) => ({ default: module.CustomerExportDialog })));
@@ -178,6 +179,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
   const [deletedOpen, setDeletedOpen] = useState(false);
   const [deleted, setDeleted] = useState<Readonly<{ id: string; count: number; failed?: string }> | null>(null);
   const [optionsRound, setOptionsRound] = useState(0);
+  const [sourceChoices, setSourceChoices] = useState<CustomerSourceChoices | null>(null);
   const [offBefore, setOffBefore] = useState<readonly (readonly CustomerDataTerm[])[]>([]);
   const [fields, setFields] = useState<readonly CustomerTableField[] | null>(null);
   const [fieldsError, setFieldsError] = useState<string | null>(null);
@@ -315,6 +317,9 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
   if (filters.city) chips.push({ label: filters.city, clear: { city: "" } });
   if (filters.community) chips.push({ label: filters.community, clear: { community: "" } });
   if (filters.firstSource) chips.push({ label: sourceLabel(options, filters.firstSource), clear: { firstSource: "" } });
+  for (const key of filters.sources ?? []) chips.push({ label: `Source: ${customerSourceLabel(key)}`, clear: { sources: filters.sources!.filter((item) => item !== key) } });
+  for (const key of filters.anySources ?? []) chips.push({ label: `Any source: ${customerSourceLabel(key)}`, clear: { anySources: filters.anySources!.filter((item) => item !== key) } });
+  for (const key of filters.sheets ?? []) { const sheet = sourceChoices?.sheets.find((item) => item.value === key); chips.push({ label: `Sheet: ${sheet?.label ?? titleCase(key)}`, clear: { sheets: filters.sheets!.filter((item) => item !== key) } }); }
   if (filters.contact !== "any") chips.push({ label: CUSTOMER_CONTACT_LABELS[filters.contact], clear: { contact: "any" } });
   if (filters.followUpDue) chips.push({ label: "Follow-up due", clear: { followUpDue: false } });
   if (filters.dataProblem) chips.push({ label: filters.dataProblem === "any" ? "All data problems" : CUSTOMER_DATA_PROBLEM_LABELS[filters.dataProblem], clear: { dataProblem: "" } });
@@ -323,6 +328,13 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
     if ("items" in item ? customerFilterCount(item) === 0 : !customerConditionComplete(item)) continue;
     chips.push({ label: customerFilterText(item, (key) => byKey.get(key)?.label ?? titleCase(key), customerValueLabel), clear: { filter: withoutCustomerFilterItem(conditions, item.id) } });
   }
+  /** The source as recorded: CRM V2, and CRM V1 when a request saved before the standard sources (0681) uses it. */
+  const firstSourceFilter = (
+    <SelectFilter<string> label="First source" onChange={(firstSource) => change({ firstSource })} value={filters.firstSource}>
+      <option value="">All sources</option>
+      {options?.first_sources.map((item) => <option key={item.value} value={item.value}>{item.label ?? item.value} ({item.count})</option>)}
+    </SelectFilter>
+  );
   const panelFilters = chips.length;
   for (const id of filters.saved ?? []) chips.push({ label: saved?.filters.find((item) => item.id === id)?.name ?? "Saved filter", clear: { saved: filters.saved!.filter((item) => item !== id) } });
   for (const id of filters.savedNot ?? []) chips.push({ label: `Without ${saved?.filters.find((item) => item.id === id)?.name ?? "a saved filter"}`, clear: { savedNot: filters.savedNot!.filter((item) => item !== id) } });
@@ -556,13 +568,13 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
               <ColumnHeading className="flex-1" column="name" label="Customer" onSort={sortBy} sort={columnSort} />
             </span>
             {scrolls ? columns.map((key) => heading(key)) : <>
-              {heading("segment")}{heading("lifecycle_stage", extra)}{heading("city")}{heading("first_source", extra)}
+              {heading("segment")}{heading("lifecycle_stage", extra)}{heading("city")}{heading("source", extra)}
               {heading("last_contacted_at")}{heading("next_follow_up_at")}{heading("interaction_count", cn(extra, "text-right"))}
             </>}
           </li>
         ) : (
           <li aria-hidden className={cn("hidden border-b border-task-border px-4 py-3 text-[13px] font-semibold text-task-text-muted", GRID)}>
-            <span>Customer</span><span>Type</span><span className="hidden xl:block">Stage</span><span>Location</span><span className="hidden xl:block">First source</span>
+            <span>Customer</span><span>Type</span><span className="hidden xl:block">Stage</span><span>Location</span><span className="hidden xl:block">Source</span>
             <span>Last contact</span><span>Next follow-up</span><span className="hidden text-right xl:block">Contacts</span>
           </li>
         )}
@@ -633,7 +645,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
                 </span>
                 <span className={cn(extra, "truncate text-[13px] text-task-text")} role={cell}>{CUSTOMER_STAGE_LABELS[row.lifecycle_stage] ?? titleCase(row.lifecycle_stage)}</span>
                 <span className="hidden min-w-0 lg:block" role={cell}><PlaceCell row={row} severalFranchises={showingSeveralFranchises} /></span>
-                <span className={cn(extra, "truncate text-[13px] text-task-text")} role={cell}>{row.first_origin ?? sourceLabel(options, row.first_source) ?? ""}</span>
+                <span className={cn(extra, "min-w-0")} role={cell}><SourceCell options={options} row={row} /></span>
                 <span className="hidden lg:block" role={cell}><ContactCell row={row} /></span>
                 <span className="hidden lg:block" role={cell}><FollowUpCell iso={row.next_follow_up_at} today={today} /></span>
                 <span className={cn(extra, "text-right text-[13px] tabular-nums text-task-text")} role={cell} title={`${row.interaction_count} contacts, ${row.successful_interaction_count} reached`}>
@@ -662,9 +674,10 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
 
       {filtersOpen ? (
         <Drawer description="Results update as you choose." footer={<>
-          {panelFilters ? <Button onClick={() => change({ lifecycleStage: "", city: "", community: "", firstSource: "", contact: "any", followUpDue: false, dataProblem: "", verification: "", ...(filters.filter ? { filter: EMPTY_CUSTOMER_FILTER } : {}) })} variant="ghost">Clear filters</Button> : null}
+          {panelFilters ? <Button onClick={() => change({ lifecycleStage: "", city: "", community: "", firstSource: "", sources: [], anySources: [], sheets: [], contact: "any", followUpDue: false, dataProblem: "", verification: "", ...(filters.filter ? { filter: EMPTY_CUSTOMER_FILTER } : {}) })} variant="ghost">Clear filters</Button> : null}
           <Button onClick={() => setFiltersOpen(false)}>Done</Button>
         </>} onClose={() => setFiltersOpen(false)} title={`Filters${panelFilters ? ` (${panelFilters})` : ""}`} width={v2 ? "md" : "lg"}>
+          {v2 ? null : <Suspense fallback={<SkeletonRows label="Loading the sources" rows={4} />}><CustomerSourceFilter fallback={filters.firstSource ? null : <div className="mb-3">{firstSourceFilter}</div>} filters={filters} onChange={change} onLoaded={setSourceChoices} /></Suspense>}
           <div className={cn("grid gap-3", !v2 && "sm:grid-cols-2")} id="customer-filters">
             <SelectFilter<CustomerVerificationFilter> label="Verified" onChange={(verification) => change({ verification })} value={filters.verification}>
               <option value="">Everyone</option>
@@ -693,10 +706,7 @@ export function CustomerMasterList({ onOpenClient, store = "main" }: { onOpenCli
               <option value="">All communities</option>
               {options?.communities.map((item) => <option key={item.value} value={item.value}>{item.value} ({item.count})</option>)}
             </SelectFilter>
-            <SelectFilter<string> label="First source" onChange={(firstSource) => change({ firstSource })} value={filters.firstSource}>
-              <option value="">All sources</option>
-              {options?.first_sources.map((item) => <option key={item.value} value={item.value}>{item.label ?? item.value} ({item.count})</option>)}
-            </SelectFilter>
+            {v2 || filters.firstSource ? firstSourceFilter : null}
             <SelectFilter<CustomerDataProblem | "any" | ""> label="Data problems" onChange={(dataProblem) => change({ dataProblem })} value={filters.dataProblem}>
               <option value="">Hidden (not in the list)</option>
               <option value="any">All data problems{options?.with_data_problems !== undefined ? ` (${options.with_data_problems})` : ""}</option>

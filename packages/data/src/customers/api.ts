@@ -9,7 +9,7 @@ import { crmRpc } from "./crmStore";
 import type { Json } from "@jewelos/api-client";
 import type { CrmStore } from "@jewelos/core";
 import {
-  customerListFilterPayload, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, CustomerRejectedWords, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerDecisions, type CustomerPlaceLevels, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
+  customerListFilterPayload, type CustomerCallLog, type CustomerSearchScope, type CustomerSearchWhy, type CustomerDataSuggest, type CustomerDataWord, CustomerRejectedWords, type CustomerDataCounts, type CustomerDataTerm, customerDataTermPayload, type CustomerDecisions, type CustomerPlaceLevels, type CustomerEditForm, type CustomerEditValue, type CustomerEditChange, type CustomerEditHistory, type CustomerMergeCandidate, type CustomerMergeCompare, type CustomerMergeResult, type CustomerMergeEntry, type CustomerMergeUndoResult, type CustomerRelationships, type CustomerTimelineSort, type CustomerJourney, type CustomerViewPrefs, type CustomerSourceSummary, type CustomerSourceChoices, type CustomerListFilterOptions, type CustomerListFilters, type CustomerListPage,
   type CustomerTableField,
   type CustomerReviewRule, type CustomerFamilyDetails, type CustomerFamilyLinks, type CustomerRuleReviewOverview, type CustomerRuleReviewPage, type CustomerRuleMergePage, DUP_AI_BATCH,
   verificationOverviewPayload, type CustomerVerification, type CustomerVerifyCandidate, type CustomerVerifyStatus, type CustomerVerifyOutcome, type TrustedSourcePreview, type TrustedSourceScope,
@@ -1234,6 +1234,13 @@ export async function loadCustomerFieldCounts(filters: CustomerListFilters): Pro
   const { data, error } = await retryInterruptedRead(() => db().rpc("customer_field_counts", { p_request: customerListFilterPayload(filters) as unknown as Json }));
   if (error) throw error;
   return data as unknown as CustomerFieldCounts;
+}
+
+/** Every standard source and every sheet with its clients (migration 0681), over the same clients as the list's other filters. */
+export async function loadCustomerSourceChoices(franchise: string, everyone = false): Promise<CustomerSourceChoices> {
+  const { data, error } = await retryInterruptedRead(() => db().rpc("customer_source_choices", { p_franchise: franchise || null, p_everyone: everyone }));
+  if (error) throw error;
+  return data as unknown as CustomerSourceChoices;
 }
 
 export async function saveCustomerViewPrefs(prefs: CustomerViewPrefs): Promise<CustomerViewPrefs> {

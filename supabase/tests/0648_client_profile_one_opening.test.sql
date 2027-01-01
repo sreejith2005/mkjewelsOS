@@ -42,7 +42,7 @@ begin
   insert into customer.follow_ups (tenant_id, client_id, kind, due_at, reason, status, closed_at, closed_by_interaction_id) values (t, x, 'cold', '2026-01-02T06:00:00Z', 'Zqp done one', 'done', '2026-01-03T06:00:00Z', i);
   insert into customer.appointments (tenant_id, client_id, type, scheduled_at, status, branch_id, origin_interaction_id, visit_interaction_id) values (t, x, 'store', '2026-03-04T06:00:00Z', 'visited', b, i, i);
   insert into customer.identity_review (tenant_id, reason, client_a, client_b, status) values (t, 'possible_same_person', x, m, 'open');
-  insert into customer.ingest_rows (tenant_id, source, row_key, payload, fingerprint, status, client_id, received_at) values (t, 'runo', 'zqp-1', '{"A": "b"}', 'zqp', 'applied', x, now());
+  insert into customer.ingest_rows (tenant_id, source, row_key, sheet_row, payload, fingerprint, status, client_id, received_at) values (t, 'runo', 'zqp-1', 412, '{"A": "b"}', 'zqp', 'applied', x, now());
   select household_id into h from customer.clients where id = x;
   update customer.clients set household_id = h where id = y;
   update customer.clients set referred_by_client_id = y, referral_relation = 'Zqp cousin', segment = 'buyer', buyer_marks = array['Zqp buyer sheet'], first_purchase_at = '2026-02-05T06:00:00Z', last_purchase_at = '2026-02-06T06:00:00Z',
@@ -84,7 +84,12 @@ select results_eq($$ select distinct p from got, pg_temp.paths(j) p order by 1 $
 .overview.journey.first_interaction_at .overview.journey.follow_ups .overview.journey.last_purchase_at .overview.journey.latest_interaction_at
 .overview.journey.open_follow_ups .overview.journey.total .overview.latest_purchase.branch .overview.latest_purchase.interaction_code
 .overview.latest_purchase.occurred_at .overview.latest_purchase.outcome .overview.next_follow_up.assigned_to .overview.next_follow_up.code
-.overview.next_follow_up.due_at .overview.next_follow_up.kind .overview.next_follow_up.reason .overview.recent_visit.branch
+.overview.next_follow_up.due_at .overview.next_follow_up.kind .overview.next_follow_up.reason .overview.provenance.basis .overview.provenance.label .overview.provenance.others[] .overview.provenance.said_by
+.overview.provenance.says_how .overview.provenance.source .overview.provenance.written .overview.provenance.sheets[].contacts
+.overview.provenance.sheets[].file .overview.provenance.sheets[].first .overview.provenance.sheets[].first_at .overview.provenance.sheets[].label
+.overview.provenance.sheets[].last_at .overview.provenance.sheets[].read_at .overview.provenance.sheets[].row_numbers[]
+.overview.provenance.sheets[].rows .overview.provenance.sheets[].rows_gone .overview.provenance.sheets[].source .overview.provenance.sheets[].tab
+.overview.provenance.sheets[].written[] .overview.recent_visit.branch
 .overview.recent_visit.interaction_code .overview.recent_visit.occurred_at .overview.recent_visit.outcome .overview.sources.conversion_branch
 .overview.sources.first_capture_at .overview.sources.latest_channel .overview.sources.latest_source .overview.sources.original_source
 .record.answers[].field_key .record.answers[].has_column .record.answers[].is_current .record.answers[].label .record.answers[].needs_review
