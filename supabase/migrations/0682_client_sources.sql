@@ -1,4 +1,4 @@
--- 0681: where every client came from, and every sheet that holds them
+-- 0682: where every client came from, and every sheet that holds them
 -- (owner, 2027-01-01: "it should mention all the sheets that the data is coming from ... first source is very
 -- important, or like at least if we don't know the first source, some source should be understood ... I should be able
 -- to see all the sources and filter out through them ... all the data and the sources should be standardized").
@@ -35,7 +35,7 @@ create table customer.standard_sources (
   tier smallint not null check (tier between 1 and 5),
   position smallint not null
 );
-comment on table customer.standard_sources is '0681: the standard sources of a client. customer.standard_source reads what a sheet wrote as one of them.';
+comment on table customer.standard_sources is '0682: the standard sources of a client. customer.standard_source reads what a sheet wrote as one of them.';
 insert into customer.standard_sources (key, label, tier, position) values
   ('walk_in', 'Store walk-in', 1, 1), ('exhibition', 'Exhibition', 1, 2), ('referral', 'Referral', 1, 3), ('instagram', 'Instagram', 1, 4),
   ('whatsapp', 'WhatsApp', 1, 5), ('website', 'Website', 1, 6), ('online', 'Google, Facebook and other online', 1, 7), ('advertisement', 'Advertisement', 1, 8),
@@ -69,11 +69,11 @@ language sql immutable parallel safe set search_path = '' as $$
       else 'other' end
     from (select upper(btrim(regexp_replace(p_text, '\s+', ' ', 'g'))) as t) x
 $$;
-comment on function customer.standard_source(text) is '0681: a written source ("Exhibhition") as a key of customer.standard_sources; null when nothing was written.';
+comment on function customer.standard_source(text) is '0682: a written source ("Exhibhition") as a key of customer.standard_sources; null when nothing was written.';
 
 -- The sheets that are about one source. A sheet of everybody (the master sheets) says nothing by itself.
 alter table customer.sources add column standard text references customer.standard_sources(key);
-comment on column customer.sources.standard is '0681: the standard source of a record in this sheet when the record itself names none; null for sheets of everybody.';
+comment on column customer.sources.standard is '0682: the standard source of a record in this sheet when the record itself names none; null for sheets of everybody.';
 update customer.sources s set standard = v.standard from (values
   ('software', 'billing'), ('software_account_list', 'billing'), ('sales_mumbai_2020_2024', 'billing'), ('sales_mumbai_2024_2025', 'billing'), ('sales_mumbai_2025_2026', 'billing'),
   ('sales_mumbai_2026_2027', 'billing'), ('sales_ahd_2023_2024', 'billing'), ('sales_ahd_2024_2025', 'billing'), ('sales_ahd_2025_2026', 'billing'), ('sales_ahd_2026_2027', 'billing'),
@@ -117,12 +117,12 @@ create table customer.client_sources (
   sheets text[] not null default '{}',
   worked_out_at timestamptz not null default now()
 );
-comment on table customer.client_sources is '0681: the standard first source of each client, how it is known, every source and every sheet that holds them. Worked out from the evidence, never edited.';
+comment on table customer.client_sources is '0682: the standard first source of each client, how it is known, every source and every sheet that holds them. Worked out from the evidence, never edited.';
 create index client_sources_first_idx on customer.client_sources (tenant_id, first_source);
 create index client_sources_sources_idx on customer.client_sources using gin (sources);
 create index client_sources_sheets_idx on customer.client_sources using gin (sheets);
 create table customer.client_sources_queue (id bigint generated always as identity primary key, client_id uuid not null, priority smallint not null default 0);
-comment on table customer.client_sources_queue is '0681: clients whose sources must be worked out again. 0 a change, 5 the first count of everybody. No unique key, so a sheet being read never waits for the app.';
+comment on table customer.client_sources_queue is '0682: clients whose sources must be worked out again. 0 a change, 5 the first count of everybody. No unique key, so a sheet being read never waits for the app.';
 create index client_sources_queue_order_idx on customer.client_sources_queue (priority, id);
 alter table customer.standard_sources enable row level security;
 alter table customer.client_sources enable row level security;
@@ -289,7 +289,7 @@ do $$
 declare v text; w text;
 begin
   v := replace(pg_get_functiondef('customer.matching_sql(jsonb,text)'::regprocedure), E'\r', '');
-  w := replace(v, $a$  if (r ->> 'not_contacted_days') ~ '^\d{1,5}$' then$a$, $b$  -- 0681: the standard source (the first, or any of them) and the sheets that hold the client.
+  w := replace(v, $a$  if (r ->> 'not_contacted_days') ~ '^\d{1,5}$' then$a$, $b$  -- 0682: the standard source (the first, or any of them) and the sheets that hold the client.
   if jsonb_typeof(r -> 'sources') = 'array' and jsonb_array_length(r -> 'sources') > 0 then
     v_where := v_where || format(' and c.id in (select cs.client_id from customer.client_sources cs where cs.first_source = any (%L::text[]))', array(select jsonb_array_elements_text(r -> 'sources'))); end if;
   if jsonb_typeof(r -> 'any_sources') = 'array' and jsonb_array_length(r -> 'any_sources') > 0 then
@@ -297,21 +297,21 @@ begin
   if jsonb_typeof(r -> 'sheets') = 'array' and jsonb_array_length(r -> 'sheets') > 0 then
     v_where := v_where || format(' and c.id in (select cs.client_id from customer.client_sources cs where cs.sheets && %L::text[])', array(select jsonb_array_elements_text(r -> 'sheets'))); end if;
   if (r ->> 'not_contacted_days') ~ '^\d{1,5}$' then$b$);
-  if w = v then raise exception '0681: matching_sql has changed'; end if;
+  if w = v then raise exception '0682: matching_sql has changed'; end if;
   execute w;
 
   v := replace(pg_get_functiondef('public.customer_list__unmasked(jsonb,integer,integer)'::regprocedure), E'\r', '');
   w := replace(v, $a$'first_origin', c.first_origin, 'first_seen_at', c.first_seen_at,$a$, $b$'first_origin', c.first_origin, 'first_seen_at', c.first_seen_at,
              'source', (select jsonb_build_object('key', cs.first_source, 'label', ss.label, 'basis', cs.basis, 'sheets', cardinality(cs.sheets), 'sheet', customer.sheet_title(cs.first_sheet))
                           from customer.client_sources cs join customer.standard_sources ss on ss.key = cs.first_source where cs.client_id = c.id),$b$);
-  if w = v then raise exception '0681: customer_list has changed'; end if;
+  if w = v then raise exception '0682: customer_list has changed'; end if;
   execute w;
 
   -- Saying where a client came from on a call and when two clients are compared: the same standard words.
   v := replace(pg_get_functiondef('customer.call_item_json(customer.call_list_items_all)'::regprocedure), E'\r', '');
   w := replace(v, $a$'first_source', (select s.label from customer.sources s where s.source = k.first_source)$a$,
     $b$'first_source', coalesce((select ss.label from customer.client_sources cs join customer.standard_sources ss on ss.key = cs.first_source where cs.client_id = k.id and cs.first_source <> 'unknown'), (select s.label from customer.sources s where s.source = k.first_source))$b$);
-  if w = v then raise exception '0681: call_item_json has changed'; end if;
+  if w = v then raise exception '0682: call_item_json has changed'; end if;
   execute w;
 end $$;
 
@@ -391,7 +391,7 @@ begin
   v := replace(pg_get_functiondef('public.crm_v2_client_360__v2(text)'::regprocedure), E'\r', '');
   w := replace(v, $a$'conversion_branch', (select branch from first_purchase)),$a$, $b$'conversion_branch', (select branch from first_purchase)),
     'provenance', customer.client_provenance(k.id),$b$);
-  if w = v then raise exception '0681: the client page has changed'; end if;
+  if w = v then raise exception '0682: the client page has changed'; end if;
   execute w;
 end $$;
 

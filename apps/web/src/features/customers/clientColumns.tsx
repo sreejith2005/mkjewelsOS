@@ -85,7 +85,7 @@ export function PlaceCell({ row, severalFranchises }: { row: CustomerListRow; se
   );
 }
 
-/** The standard source, and under it the sheet of the first record. Before migration 0681 has reached the client: the source as recorded. */
+/** The standard source, and under it the sheet of the first record. Before migration 0682 has reached the client: the source as recorded. */
 export function SourceCell({ row, options }: { row: CustomerListRow; options: CustomerListFilterOptions | null }) {
   const source = row.source;
   if (!source) return <span className="block truncate text-[13px] text-task-text">{row.first_origin ?? sourceLabel(options, row.first_source)}</span>;

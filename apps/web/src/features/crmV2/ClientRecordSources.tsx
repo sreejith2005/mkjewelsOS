@@ -58,7 +58,7 @@ function Decided({ record, canEdit, onChanged }: { record: CustomerClientPage; c
 }
 
 /** Where everything came from: the sheets, every value each source gave, merges and corrections with undo. */
-export function RecordSources({ record, refresh, onChanged, canSeeHistory, canEdit, sheets, sheetCount = 0 }: { /** Every sheet with its rows (0681). */ sheets?: ReactNode; sheetCount?: number; canEdit: boolean; record: CustomerClientPage; refresh: number; onChanged: () => void; canSeeHistory: boolean }) {
+export function RecordSources({ record, refresh, onChanged, canSeeHistory, canEdit, sheets, sheetCount = 0 }: { /** Every sheet with its rows (0682). */ sheets?: ReactNode; sheetCount?: number; canEdit: boolean; record: CustomerClientPage; refresh: number; onChanged: () => void; canSeeHistory: boolean }) {
   const code = String(record.client.client_code);
   const fields = everyValue(record);
   return (

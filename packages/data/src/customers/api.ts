@@ -1236,7 +1236,7 @@ export async function loadCustomerFieldCounts(filters: CustomerListFilters): Pro
   return data as unknown as CustomerFieldCounts;
 }
 
-/** Every standard source and every sheet with its clients (migration 0681), over the same clients as the list's other filters. */
+/** Every standard source and every sheet with its clients (migration 0682), over the same clients as the list's other filters. */
 export async function loadCustomerSourceChoices(franchise: string, everyone = false): Promise<CustomerSourceChoices> {
   const { data, error } = await retryInterruptedRead(() => db().rpc("customer_source_choices", { p_franchise: franchise || null, p_everyone: everyone }));
   if (error) throw error;

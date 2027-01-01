@@ -186,7 +186,7 @@ function Profile({ loaded, navigate, v1, pathOf, back, read, editing, round, cha
   const verification = record?.verification ?? null;
   const { journey, sources } = data;
   const { provenance } = data;
-  // The standard source (0681); the source as recorded from a server before it.
+  // The standard source (0682); the source as recorded from a server before it.
   const origin = provenance ? provenance.basis === "none" ? null : provenance.label
     : (record ? clientText(record, "first_origin") : null) ?? sources.original_source ?? data.client.original_source;
   const lines = attentionLines({ data, consent: consent.data, consentError: consent.error, onRetryConsent: consent.reload, record, verification });

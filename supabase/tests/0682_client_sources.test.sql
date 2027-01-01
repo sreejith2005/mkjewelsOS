@@ -1,4 +1,4 @@
--- 0681: the standard source of every client, every sheet that holds them, and the filters over both (synthetic only).
+-- 0682: the standard source of every client, every sheet that holds them, and the filters over both (synthetic only).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -17,18 +17,18 @@ create temp table fx(label text primary key, id uuid);
 do $$
 declare t uuid; t2 uuid; g1 uuid; g2 uuid; b uuid; d uuid; v_auth uuid; x uuid; p record;
 begin
-  insert into tenants(name, slug) values ('0681 test', 'customer-0681') returning id into t;
+  insert into tenants(name, slug) values ('0682 test', 'customer-0682') returning id into t;
   insert into customer.ingest_settings(tenant_id) values (t);
   insert into franchise_groups (tenant_id, name, code) values (t, 'Mumbai', 'MK680') returning id into g1;
   insert into franchise_groups (tenant_id, name, code) values (t, 'Ahmedabad', 'AH680') returning id into g2;
-  insert into branches(tenant_id, name, code, franchise_group_id) values (t, '0681 Store', 'S0681', g1) returning id into b;
-  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0681') returning id into d;
+  insert into branches(tenant_id, name, code, franchise_group_id) values (t, '0682 Store', 'S0682', g1) returning id into b;
+  insert into departments(tenant_id, branch_id, name, code) values (t, b, 'Sales', 'D0682') returning id into d;
   insert into fx values ('tenant', t), ('mumbai', g1), ('ahmedabad', g2);
   for p in select * from (values ('boss', 'super_admin'), ('seller', 'staff')) v(name, role) loop
     insert into auth.users(id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0681@test.local', 'x', now(), now()) returning id into v_auth;
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p.name || '-0682@test.local', 'x', now(), now()) returning id into v_auth;
     insert into user_profiles(tenant_id, auth_user_id, branch_id, department_id, employee_name, employee_code, email, user_role, working_status, account_status, is_login_enabled)
-    values (t, v_auth, b, d, '0681 ' || p.name, 'E0681-' || p.name, p.name || '-0681@test.local', p.role::user_role, 'active', 'active', true) returning id into x;
+    values (t, v_auth, b, d, '0682 ' || p.name, 'E0682-' || p.name, p.name || '-0682@test.local', p.role::user_role, 'active', 'active', true) returning id into x;
     insert into fx values (p.name, v_auth), (p.name || '_profile', x);
   end loop;
   insert into user_permission_overrides (user_profile_id, tenant_id, permission_key, effect) values ((select id from fx where label = 'seller_profile'), t, 'crm.view', 'deny');
@@ -40,10 +40,10 @@ begin
     x := customer.find_or_create_client(t, '98201' || (64100 + (select count(*) from fx)), 'Zqx ' || p.label, p.source, '2026-01-05'::timestamptz);
     insert into fx values (p.label, x);
     update customer.clients set franchise_group_id = case when p.label = 'ahd' then g2 else g1 end where id = x;
-    insert into customer.ingest_rows (tenant_id, source, row_key, sheet_row, payload, fingerprint, status, client_id) values (t, p.source, '0681-' || p.label, 100 + (select count(*) from fx), '{}', p.label, 'applied', x);
+    insert into customer.ingest_rows (tenant_id, source, row_key, sheet_row, payload, fingerprint, status, client_id) values (t, p.source, '0682-' || p.label, 100 + (select count(*) from fx), '{}', p.label, 'applied', x);
     if p.words is not null then perform customer.set_field_value(x, 'lead_source', p.words, p.source, '2026-01-05'::timestamptz); end if;
   end loop;
-  insert into customer.ingest_rows (tenant_id, source, row_key, sheet_row, payload, fingerprint, status, client_id) values (t, 'instagram_fms', '0681-u', 77, '{}', 'u', 'applied', (select id from fx where label = 'understood'));
+  insert into customer.ingest_rows (tenant_id, source, row_key, sheet_row, payload, fingerprint, status, client_id) values (t, 'instagram_fms', '0682-u', 77, '{}', 'u', 'applied', (select id from fx where label = 'understood'));
 end $$;
 create function pg_temp.c(p text) returns uuid language sql as $$ select id from fx where label = p $$;
 create function pg_temp.sign_in(p_who text) returns void language sql as $$
@@ -68,11 +68,11 @@ select is((select sources from customer.client_sources where client_id = pg_temp
 select customer.set_field_value(pg_temp.c('nothing'), 'lead_source', 'Reference', 'manual', now());
 select public.customer_client_sources_pass();
 select is(pg_temp.known('nothing'), 'referral corrected', 'a correction in JewelOS decides');
-update customer.ingest_rows set removed_at = now() where row_key = '0681-u';
+update customer.ingest_rows set removed_at = now() where row_key = '0682-u';
 select public.customer_client_sources_pass();
 select is(pg_temp.known('understood'), 'invite written', 'a row gone from its sheet no longer says anything');
-update customer.ingest_rows set removed_at = null where row_key = '0681-u';
-update customer.ingest_rows set client_id = pg_temp.c('wrote') where row_key = '0681-gone';
+update customer.ingest_rows set removed_at = null where row_key = '0682-u';
+update customer.ingest_rows set client_id = pg_temp.c('wrote') where row_key = '0682-gone';
 select public.customer_client_sources_pass();
 select is((select sheets from customer.client_sources where client_id = pg_temp.c('wrote')), array['master_sheet', 'zoho'], 'a row moved to another client moves its sheet');
 update customer.client_sources set worked_out_at = '2026-01-01';

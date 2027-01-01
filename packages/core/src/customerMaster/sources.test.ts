@@ -5,9 +5,9 @@ import { activeCustomerFilterCount, CUSTOMER_SOURCE_LABELS, customerListFilterPa
 import { customerListFiltersFromRequest } from "./request";
 import { customerRuleParts } from "./savedFilters";
 
-describe("standard sources (migration 0681)", () => {
+describe("standard sources (migration 0682)", () => {
   it("have the names the database has", () => {
-    const sql = readFileSync(resolve(import.meta.dirname, "../../../../supabase/migrations/0681_client_sources.sql"), "utf8");
+    const sql = readFileSync(resolve(import.meta.dirname, "../../../../supabase/migrations/0682_client_sources.sql"), "utf8");
     const rows = sql.split("insert into customer.standard_sources")[1]!.split(";")[0]!;
     expect(Object.fromEntries([...rows.matchAll(/\('([a-z_]+)', '([^']+)', \d/g)].map((match) => [match[1], match[2]]))).toEqual(CUSTOMER_SOURCE_LABELS);
   });

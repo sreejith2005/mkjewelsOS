@@ -46,7 +46,7 @@ export type ClientSheet = Readonly<{
   rows: number; rows_gone: number; row_numbers: readonly number[]; read_at: string | null;
   first_at: string | null; last_at: string | null; contacts: number; written: readonly string[];
 }>;
-/** Where the client came from and every sheet that holds them (migration 0681). */
+/** Where the client came from and every sheet that holds them (migration 0682). */
 export type ClientProvenance = Readonly<{
   source: string; label: string; basis: CustomerSourceBasis; written: string | null; said_by: string | null;
   /** The source says how they came; an invite, a call or a list does not. */
@@ -72,7 +72,7 @@ export type CrmV2Client360 = Readonly<{
     original_source: string | null; first_capture_at: string | null; latest_channel: string | null;
     latest_source: string | null; conversion_branch: string | null;
   }>;
-  /** Migration 0681; absent before it. */
+  /** Migration 0682; absent before it. */
   provenance?: ClientProvenance | null;
   recent_visit: Readonly<{ occurred_at: string; branch: string | null; outcome: string | null; interaction_code: string }> | null;
   latest_purchase: Readonly<{ occurred_at: string; branch: string | null; outcome: string | null; interaction_code: string }> | null;

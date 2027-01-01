@@ -40,7 +40,7 @@ export function ClientSheets({ sheets, all = false }: { sheets: readonly ClientS
   );
 }
 
-/** Where the client came from, how that is known, and where to check it (migration 0681). */
+/** Where the client came from, how that is known, and where to check it (migration 0682). */
 export function ClientSourceCard({ provenance }: { provenance: ClientProvenance | null | undefined }) {
   if (!provenance) return null;
   const { label, basis, written, said_by, others, sheets } = provenance;

@@ -220,7 +220,7 @@ export function RecordChannels({ record }: { record: CustomerClientPage }) {
   return <>{([["communication_preference", "Prefers"], ["marketing_message", "Marketing messages"]] as const).map(([key, label]) => <RecordValue fact={recordFact(record, key)} key={key} label={label} record={record} />)}</>;
 }
 /** Where and when the record began. */
-export function RecordOrigin({ record, source, standard = false }: { record: CustomerClientPage; source: string | null; /** The source is the standard one (0681), not a name to fall back on. */ standard?: boolean }) {
+export function RecordOrigin({ record, source, standard = false }: { record: CustomerClientPage; source: string | null; /** The source is the standard one (0682), not a name to fall back on. */ standard?: boolean }) {
   return <>
     <RecordFact edit={{ kind: "field", key: "first_source" }} label="First source">{(standard ? source : null) ?? clientText(record, "first_origin") ?? source ?? firstSourceLabel(record)}</RecordFact>
     {standard && clientText(record, "first_origin") ? <RecordFact edit={{ kind: "field", key: "first_source" }} label="Source as first written">{clientText(record, "first_origin")}</RecordFact> : null}

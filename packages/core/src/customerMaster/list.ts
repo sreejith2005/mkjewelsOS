@@ -22,10 +22,10 @@ export type CustomerListFilters = Readonly<{
   city: string;
   community: string;
   firstSource: string;
-  /** Migration 0681: standard sources (customer.standard_sources keys), the first one, and any of them. Two lists, so a saved filter and a filter on top of it are never read as one wider question. */
+  /** Migration 0682: standard sources (customer.standard_sources keys), the first one, and any of them. Two lists, so a saved filter and a filter on top of it are never read as one wider question. */
   sources?: readonly string[];
   anySources?: readonly string[];
-  /** Migration 0681: the sheets or JewelOS screens that hold the client, by source key. */
+  /** Migration 0682: the sheets or JewelOS screens that hold the client, by source key. */
   sheets?: readonly string[];
   contact: CustomerContactWindow;
   followUpDue: boolean;
@@ -129,7 +129,7 @@ export type CustomerListRow = Readonly<{
   first_seen_at: string | null;
   /** The real first source, as the sheet names it (migration 0434). */
   first_origin?: string | null;
-  /** Migration 0681: the standard first source, how it is known, how many sheets hold the client and the first of them; null until it is worked out. */
+  /** Migration 0682: the standard first source, how it is known, how many sheets hold the client and the first of them; null until it is worked out. */
   source?: Readonly<{ key: string; label: string; basis: CustomerSourceBasis; sheets: number; sheet: string | null }> | null;
   /** City, else the place named last in the address, else state or country (migration 0428). */
   place?: string | null;
@@ -157,7 +157,7 @@ export type CustomerListRow = Readonly<{
 /** data_problem_total (migration 0544): how many shown customers have a data problem (only when they are included). */
 export type CustomerListPage = Readonly<{ total: number; rows: readonly CustomerListRow[]; data_problem_total?: number; /** Migration 0661: matches of the first box left out because their data is wrong. */ set_aside?: number; /** 1 since migration 0643: conditions, columns and column sorts are read. */ rules?: number }>;
 
-/** How the standard source is known (migration 0681). */
+/** How the standard source is known (migration 0682). */
 export type CustomerSourceBasis = "corrected" | "written" | "sheet" | "understood" | "none";
 export const CUSTOMER_SOURCE_BASIS: Readonly<Record<CustomerSourceBasis, string>> = {
   corrected: "Corrected in JewelOS", written: "Written in the first record", sheet: "From the first sheet they were in",

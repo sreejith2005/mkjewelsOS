@@ -1,4 +1,4 @@
-# Where clients come from (migration 0681)
+# Where clients come from (migration 0682)
 
 Two things, never mixed:
 
@@ -23,7 +23,7 @@ gives way to whom:
 
 - `customer.standard_source(text)` reads a written source ("Exhibhition", "PROVIDED BY EXHIBITION") as one of them.
 - `customer.sources.standard` says what a sheet is about when the row itself names nothing; empty for sheets of everybody.
-- A new sheet: set `standard` when you add its row to `customer.sources`. The 0681 test fails when it is forgotten.
+- A new sheet: set `standard` when you add its row to `customer.sources`. The 0682 test fails when it is forgotten.
 - A new spelling read wrongly: change the function in a migration, then queue everybody again:
   `insert into customer.client_sources_queue (client_id, priority) select id, 5 from customer.clients_all;`
 
@@ -62,4 +62,4 @@ Stop the job: `select cron.unschedule('customer-client-sources');`
 
 "Source not recorded" is no longer a name of a source; those four tabs are called by what they are (Master database
 sheet, Old final data sheet, No name sheet, No number sheet).
-Access: `crm.view`, as the list and the page. Checks: `supabase/tests/0681_client_sources.test.sql`.
+Access: `crm.view`, as the list and the page. Checks: `supabase/tests/0682_client_sources.test.sql`.

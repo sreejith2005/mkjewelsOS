@@ -17,7 +17,7 @@ function Choice({ label, n, on, onChange }: { label: string; n: number; on: bool
   );
 }
 
-/** The Source part of Filters (migration 0681): the standard sources, then every sheet by its file. */
+/** The Source part of Filters (migration 0682): the standard sources, then every sheet by its file. */
 export function CustomerSourceFilter({ filters, onChange, onLoaded, fallback }: {
   filters: CustomerListFilters; onChange: (patch: Partial<CustomerListFilters>) => void; onLoaded: (choices: CustomerSourceChoices) => void;
   /** What to show when the choices cannot be read. */
