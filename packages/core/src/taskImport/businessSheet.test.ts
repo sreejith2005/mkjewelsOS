@@ -153,10 +153,25 @@ describe("business task sheets", () => {
     expect(result.draftRows[0]?.description).toBe(description);
   });
 
+  it.each(["ideal_business_sheet", "compact_work_list"] as const)("preserves 500-character task titles in %s", (format) => {
+    const title = `Review stock ${"📦".repeat(487)}`;
+    const result = normalizeBusinessTaskSheet([
+      businessRow({ "MAIN TASK": `  ${title}  ` }),
+      businessRow({ "MAIN TASK": `${title}!` }),
+      businessRow({ "MAIN TASK": "   " }),
+    ], { format, timingPresets: { manual: { startTime: "09:00", dueTime: "18:00" } } });
+
+    expect(result.draftRows[0]?.title).toBe(title);
+    expect(result.issues).toEqual([
+      expect.objectContaining({ row: 3, field: "MAIN TASK", reason: "Main task must be 500 characters or fewer" }),
+      expect.objectContaining({ row: 4, field: "MAIN TASK", reason: "Main task is required" }),
+    ]);
+  });
+
   it("rejects unsafe or invalid explicit values", () => {
     const result = normalizeBusinessTaskSheet([
       businessRow({
-        "MAIN TASK": `=${"A".repeat(500)}`,
+        "MAIN TASK": "=A1",
         "START TIME": "9am",
         "DUE TIME": "18:00",
         "EVIDENCE REQUIRED": "sometimes",
@@ -164,7 +179,6 @@ describe("business task sheets", () => {
     ], { format: "ideal_business_sheet" });
     expect(result.issues).toEqual(expect.arrayContaining([
       expect.objectContaining({ field: "cell" }),
-      expect.objectContaining({ field: "MAIN TASK" }),
       expect.objectContaining({ field: "START TIME" }),
       expect.objectContaining({ field: "EVIDENCE REQUIRED" }),
     ]));

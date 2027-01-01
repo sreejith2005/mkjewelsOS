@@ -66,18 +66,20 @@ describe("normalizeTaskImportWorkbook", () => {
     expect(parsed.draftRows[0]?.source_row).toBe(3);
   });
 
-  it("routes a one-sheet Tasks workbook through the business adapter", async () => {
+  it("preserves a 500-character title when reading a one-sheet Tasks workbook", async () => {
+    const title = "Review stock and record each exception. ".repeat(13).slice(0, 500);
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
       Array.from(IDEAL_TASK_IMPORT_HEADERS),
-      IDEAL_TASK_IMPORT_HEADERS.map((header) => header === "MAIN TASK" ? "Open showroom" : ""),
+      IDEAL_TASK_IMPORT_HEADERS.map((header) => header === "MAIN TASK" ? title : ""),
     ]), "Tasks");
     const bytes = XLSX.write(book, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
     const parsed = await parseTaskImportFile(new File([bytes], "tasks.xlsx", {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }), { timingPresets: { manual: { startTime: "09:00", dueTime: "18:00" } } });
     expect(parsed.sourceFormat).toBe("ideal_business_sheet");
-    expect(parsed.draftRows).toHaveLength(1);
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.draftRows[0]?.title).toBe(title);
   });
 
   it("returns one structural issue for unknown headers", async () => {

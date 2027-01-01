@@ -14,6 +14,9 @@ import {
 } from "../taskImport";
 import type { TaskBulkImportIssue } from "./workbook";
 
+// Match the chunk import limit in migration 0105.
+const MAIN_TASK_MAX_LENGTH = 500;
+
 export const IDEAL_TASK_IMPORT_HEADERS = [
   "EMPLOYEE NAME", "EMPLOYEE EMAIL", "MAIN TASK", "TASK DESCRIPTION",
   "TASK TYPE", "TASK FREQUENCY", "CHECKPOINTS", "KRA", "CORE TASK",
@@ -42,7 +45,7 @@ export type TaskImportBusinessColumn = Readonly<{
 export const TASK_IMPORT_BUSINESS_COLUMNS: readonly TaskImportBusinessColumn[] = [
   { header: "EMPLOYEE NAME", required: false, width: 24, comment: "Optional assignee name. Unresolved names remain Assigning Left.", example: "Sample Employee" },
   { header: "EMPLOYEE EMAIL", required: false, width: 28, comment: "Optional active work email. Email is preferred when provided.", example: "sample.employee@example.com" },
-  { header: "MAIN TASK", required: true, width: 38, comment: "Required task title, up to 200 characters.", example: "Open showroom and complete readiness check" },
+  { header: "MAIN TASK", required: true, width: 38, comment: `Required task title, up to ${MAIN_TASK_MAX_LENGTH} characters.`, example: "Open showroom and complete readiness check" },
   { header: "TASK DESCRIPTION", required: false, width: 44, comment: "Optional supporting instructions in plain text.", example: "Confirm the showroom is ready before opening." },
   { header: "TASK TYPE", required: false, width: 16, comment: "TASK, CHECK LIST, or CHECKLIST. Blank defaults to TASK.", example: "CHECK LIST" },
   { header: "TASK FREQUENCY", required: false, width: 24, comment: "Supported business frequency. Blank defaults to As Required. Add First Half or Second Half (for example Daily - First Half) for the fixed 3:00 PM or 9:00 PM deadline.", example: "Daily - Opening" },
@@ -134,7 +137,11 @@ export function normalizeBusinessTaskSheet(rows: readonly Row[], options: Busine
     }
 
     const title = value(row, "MAIN TASK");
-    if (!title || title.length > 200) issues.push(issue(sourceRow, "MAIN TASK", "Main task must contain 1 to 200 characters", "Enter a short task title."));
+    if (!title) {
+      issues.push(issue(sourceRow, "MAIN TASK", "Main task is required", "Enter a task title."));
+    } else if ([...title].length > MAIN_TASK_MAX_LENGTH) {
+      issues.push(issue(sourceRow, "MAIN TASK", `Main task must be ${MAIN_TASK_MAX_LENGTH} characters or fewer`, "Shorten the task title."));
+    }
     const assigneeName = value(row, "EMPLOYEE NAME");
     const assigneeEmail = value(row, "EMPLOYEE EMAIL").toLowerCase();
     if (!assigneeEmail && assigneeName) addRequirement(requirements, "assignee", assigneeName, sourceRow);
