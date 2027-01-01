@@ -53,6 +53,12 @@ def speaker(role: Any, value: Any) -> tuple[str, float | None, str]:
     return 'unknown', None, 'none'
 
 
+def voice_numbers(utterances: list[dict[str, Any]]) -> dict[str, str]:
+    """"1", "2", ... for the voices a program told apart, in the order they are first heard."""
+    found = dict.fromkeys(u['voice'] for u in utterances if isinstance(u, dict) and isinstance(u.get('voice'), str))
+    return {voice: str(number) for number, voice in enumerate(found, 1) if number <= 99}
+
+
 def _text(value: Any, required: bool = False) -> str | None:
     if value is None and not required:
         return None
@@ -72,11 +78,12 @@ def build_revision_segments(session_id: str, result: list[dict[str, Any]]) -> li
 
     A chunk segment may carry `utterances` ([{offset_ms, end_offset_ms, text,
     display_text?, translation_en?, language?, confidence?, speaker_role?,
-    speaker_confidence?, includes_context?}]) relative to that chunk's start.
+    speaker_confidence?, voice?, includes_context?}]) relative to that chunk's start.
     Without utterances the chunk text is one segment. Silence is omitted.
     """
     out: list[dict[str, Any]] = []
     previous_text = ''
+    voices = voice_numbers([u for chunk in sorted(result, key=lambda item: item['sequence']) for u in chunk.get('utterances') or () if isinstance(chunk.get('utterances'), list)])
     for chunk in sorted(result, key=lambda item: item['sequence']):
         sequence = chunk['sequence']
         chunk_start = sequence * CHUNK_MS
@@ -113,7 +120,7 @@ def build_revision_segments(session_id: str, result: list[dict[str, Any]]) -> li
                 'speaker': role, 'speaker_confidence': role_confidence, 'speaker_source': role_source,
                 'language': language if isinstance(language, str) and _LANGUAGE.match(language) else None,
                 'raw_text': raw, 'display_text': _text(utterance.get('display_text')), 'translation_en': _text(utterance.get('translation_en')),
-                'stt_confidence': confidence(utterance.get('confidence')),
+                'stt_confidence': confidence(utterance.get('confidence')), 'voice': voices.get(utterance.get('voice')),
             })
             previous_text = raw
     if len(out) > 20000:

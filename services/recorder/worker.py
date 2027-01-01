@@ -6,6 +6,7 @@ import time
 from contextlib import nullcontext
 from typing import Any, Iterator, Protocol
 from uuid import uuid4, uuid5
+from costs import speech, taken
 from lease import idle_pause, keep_lease
 from recorder import Boundary, Objects, Fault, integer, object_key, scope_from_session
 from transcript import SEGMENT_NAMESPACE, build_revision_segments, processor_metadata
@@ -32,11 +33,12 @@ EVENT_BATCH_BYTES = 1_000_000
 
 
 def final_deadline(chunks: int) -> int:
-    """Time for a whole conversation: its own length and six minutes (four are for readable.py), at least 20 minutes (a cloud service may queue)."""
-    return min(4200, max(1200, 360 + chunks * CHUNK_SECONDS))
+    """Time for a whole conversation: its own length and seven minutes (five are for readable.py), at least 20 minutes (a cloud service may queue)."""
+    return min(4200, max(1200, 420 + chunks * CHUNK_SECONDS))
 
 
 class Reader(Protocol):
+    model: Any
     async def prepare(self, segments: list[dict[str, Any]]) -> None: ...
 
 
@@ -70,6 +72,7 @@ class Worker:
         self.finalize_transcripts = finalize_transcripts
         # Without live text the GPU works only on finished conversations.
         self.live_text = live_text
+        self.names_voices = False  # Set once the database says that it keeps the voices (migration 0681).
         self.reader = reader  # Roman letters, English and speakers (readable.py).
 
     async def once(self) -> bool:
@@ -96,10 +99,12 @@ class Worker:
                     if job['kind']=='provisional' and seq not in (job['sequence']-1,job['sequence']):
                         continue
                     manifest.append({**chunk,'url':await self.objects.signed_read(chunk['object_key'])})
-                result, stt_meta = processor_metadata(await self.processor.transcribe(job,manifest))
+                raw = await self.processor.transcribe(job,manifest)
+                result, stt_meta = processor_metadata(raw)
                 if not isinstance(result,list) or len(result)>7200:
                     raise Fault(422,'invalid_processor_response')
                 if final and self.reader and self.finalize_transcripts:
+                    taken('read', self.reader.model)  # What an earlier, broken-off conversation left behind.
                     await self.reader.prepare(result)
                 seen=set()
                 events=[]
@@ -128,8 +133,9 @@ class Worker:
                 if job['kind']=='final' and self.finalize_transcripts:
                     # Immutable machine revision with speakers, offsets and confidence;
                     # idempotent on identical content, so a retried job is safe.
-                    await self.boundary.call('transcript_finalize',{**claims,**lease,**stt_meta,
-                        'segments':build_revision_segments(claims['session_id'],result)})
+                    usage = speech(stt_meta['stt_provider'],stt_meta['stt_model'],raw.get('billed_seconds') if isinstance(raw,dict) else None)
+                    await self.boundary.call('transcript_finalize',{**claims,**lease,**stt_meta,'usage':usage+(taken('read',self.reader.model) if self.reader else []),
+                        'segments':await self._with_voices(build_revision_segments(claims['session_id'],result))})
                 # No alerts until the complete final result and canonical event writes
                 # have succeeded. SQL independently checks opt-in, final evidence,
                 # job lease, rate limit and deduplication.
@@ -145,6 +151,12 @@ class Worker:
             pass
         await self.boundary.call('finish_job',{**lease,'success':success,'error_reason':None if success else reason})
         return True
+
+    async def _with_voices(self, segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """A database from before migration 0681 refuses a transcript with voices, and the audio would be paid for again."""
+        if not self.names_voices and any(segment['voice'] for segment in segments):
+            self.names_voices = (await self.boundary.call('analysis_health', {})).get('voices') is True
+        return segments if self.names_voices else [{k: v for k, v in segment.items() if k != 'voice'} for segment in segments]
 
     async def purge_once(self) -> bool:
         """Erases the audio of one deleted conversation. The receipt is sent only after storage confirmed."""

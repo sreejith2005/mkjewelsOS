@@ -6,7 +6,7 @@ turns into an immutable transcript revision:
 
   POST /v1/transcribe  Authorization: Bearer <processor token>
   {job_id, session_id, kind: provisional|final, format, chunks: [{sequence, sha256, byte_count, url}]}
-  -> {provider, model, diarization_provider,
+  -> {provider, model, diarization_provider, billed_seconds,
       segments: [{sequence, text, started_ms, ended_ms, utterances: [...]}]}
 
 Rules kept from the legacy pipeline: original-language raw text, context audio
@@ -95,7 +95,7 @@ class JointEngine(Protocol):
     """Text and speakers from one call, instead of an Engine and a Diarizer. Finished conversations only."""
     provider: str
     model: str
-    def recognise(self, pcm: bytes, seconds: float) -> tuple[list[Piece], list[Turn]]: ...
+    def recognise(self, pcm: bytes, seconds: float) -> tuple[list[Piece], list[Turn], float]: ...     # The last one: seconds that are paid for.
 
 
 class Diarizer(Protocol):
@@ -403,9 +403,10 @@ class Processor:
             if joint and request['kind'] != 'final':
                 raise Fault(422, 'live_text_unsupported')
             pcm = timeline(await asyncio.gather(*(bounded(chunk) for chunk in request['chunks'])))
+            billed = None
             async with self.slots:
                 if joint:
-                    pieces, turns = await asyncio.to_thread(joint, pcm, final_deadline(len(request['chunks'])) - 30)
+                    pieces, turns, billed = await asyncio.to_thread(joint, pcm, final_deadline(len(request['chunks'])) - 30)
                 else:
                     # Diarization only for the final pass: live text stays speaker "unknown".
                     turns = await asyncio.to_thread(self.diarizer.diarize, pcm) if request['kind'] == 'final' and self.diarizer else None
@@ -414,6 +415,7 @@ class Processor:
         sizes = {chunk['sequence']: chunk['byte_count'] for chunk in request['chunks']}
         return {'provider': self.engine.provider, 'model': self.engine.model,
                 'diarization_provider': self.engine.provider if joint else self.diarizer.provider if self.diarizer and request['kind'] == 'final' else None,
+                'billed_seconds': billed if billed is None else round(billed, 1),
                 'segments': chunk_segments(utterances, sizes, request['chunks'][0]['sequence'])}
 
 

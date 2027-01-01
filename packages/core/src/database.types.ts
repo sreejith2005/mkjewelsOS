@@ -2224,6 +2224,7 @@ export type Database = {
           start_ms: number
           stt_confidence: number | null
           translation_en: string | null
+          voice: string | null
         }
         Insert: {
           display_text?: string | null
@@ -2242,6 +2243,7 @@ export type Database = {
           start_ms: number
           stt_confidence?: number | null
           translation_en?: string | null
+          voice?: string | null
         }
         Update: {
           display_text?: string | null
@@ -2260,6 +2262,7 @@ export type Database = {
           start_ms?: number
           stt_confidence?: number | null
           translation_en?: string | null
+          voice?: string | null
         }
         Relationships: [
           {
@@ -11729,6 +11732,7 @@ export type Database = {
         }
         Returns: Json
       }
+      recording_ai_costs: { Args: { p_session_id?: string }; Returns: Json }
       recording_correct_transcript: {
         Args: {
           p_base_revision_id: string
@@ -11778,6 +11782,10 @@ export type Database = {
       }
       recording_integration_health: { Args: never; Returns: Json }
       recording_list_versions: { Args: never; Returns: Json }
+      recording_name_voices: {
+        Args: { p_base_revision_id: string; p_session_id: string; p_voices: Json }
+        Returns: Json
+      }
       recording_norm: { Args: { p: string }; Returns: string }
       recording_redact: { Args: { p: string }; Returns: string }
       recording_playback_ingest: {

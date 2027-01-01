@@ -7,6 +7,8 @@ export type AnalysisTranscriptSegment = Readonly<{
   start_ms: number; end_ms: number; speaker: SpeakerRole; speaker_confidence: number | null;
   speaker_source: "diarization" | "manual" | "none"; language: string | null;
   raw_text: string; display_text: string | null; translation_en: string | null; stt_confidence: number | null;
+  /** Which voice was heard ("1", "2", …), also when nobody could be named. Absent before migration 0681. */
+  voice?: string | null;
 }>;
 export type EvidenceRef = Readonly<{ segment_id: string; quote: string }>;
 export type EvidencedClaim = Readonly<{ text: string; evidence: readonly EvidenceRef[] }>;
@@ -134,7 +136,10 @@ export function evidenceSeekTargets(refs: readonly EvidenceRef[], segments: read
   const byId = new Map(segments.map((segment) => [segment.segment_id, segment]));
   return refs.flatMap((ref) => {
     const segment = byId.get(ref.segment_id);
-    return segment ? [{ segment_id: ref.segment_id, quote: ref.quote, start_ms: segment.start_ms, end_ms: segment.end_ms, speaker: segment.speaker }] : [];
+    if (!segment) return [];
+    // Read in English: a quote in another language shows the line's translation.
+    const english = segment.translation_en; const quote = english && !english.toLowerCase().includes(ref.quote.toLowerCase()) ? english : ref.quote;
+    return [{ segment_id: ref.segment_id, quote, start_ms: segment.start_ms, end_ms: segment.end_ms, speaker: segment.speaker }];
   });
 }
 

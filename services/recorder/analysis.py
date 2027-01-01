@@ -8,6 +8,7 @@ errors carry fixed codes only: never transcript, quote, prompt or model text.
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from typing import Any, Protocol
 from uuid import uuid4
@@ -15,11 +16,12 @@ from uuid import uuid4
 from pydantic import ValidationError
 
 from contracts import ModelResponse
-from prompts import PROMPT_VERSION, REPAIR_PROMPT, SYSTEM_PROMPT, build_user_prompt
+from costs import taken
+from prompts import PROMPT_VERSION, REPAIR_PROMPT, SYSTEM_PROMPT, build_user_prompt, line_numbers
 from lease import idle_pause, keep_lease
 from recorder import Boundary, Fault
 from redact import plain_spaces, quote_in
-from salvage import salvage
+from salvage import json_object, salvage
 
 MIN_WORDS = 25
 MIN_SPOKEN_SEGMENTS = 2
@@ -104,12 +106,31 @@ def validate_response(raw: str, job: dict[str, Any]) -> ModelResponse:
     return response
 
 
+def with_segment_ids(raw: str, job: dict[str, Any]) -> str:
+    """The answer with real segment ids where the model wrote the numbers of the lines."""
+    root = json_object(raw)
+    if root is None:
+        return raw
+    ids = {number: segment_id for segment_id, number in line_numbers(job['segments']).items()}
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            if 'segment_id' in value:
+                value['segment_id'] = ids.get(str(value['segment_id']).strip('[] '), value['segment_id'])
+            value = list(value.values())
+        for item in value if isinstance(value, list) else ():
+            walk(item)
+    walk(root)
+    return json.dumps(root, ensure_ascii=False)
+
+
 async def run_analyzer(analyzer: Analyzer, job: dict[str, Any], repair_attempts: int) -> ModelResponse:
     user = build_user_prompt(job)
     prompt, errors = user, []
     best: tuple[int, ModelResponse] | None = None
     for _ in range(repair_attempts + 1):
-        raw = await analyzer.complete(SYSTEM_PROMPT, prompt)
+        answer = await analyzer.complete(SYSTEM_PROMPT, prompt)
+        raw = with_segment_ids(answer, job)
         try:
             return validate_response(raw, job)
         except InvalidOutput as exc:
@@ -126,7 +147,7 @@ async def run_analyzer(analyzer: Analyzer, job: dict[str, Any], repair_attempts:
                 if any(d.status == 'assessed' for d in response.dimensions) and (best is None or len(kept[1]) < best[0]):
                     best = len(kept[1]), response
         # A rating or a signal lost its quote: worth another try, with the answer at hand.
-        prompt = user + '\n\n' + REPAIR_PROMPT.format(errors=', '.join(errors), answer=raw[:60_000])
+        prompt = user + '\n\n' + REPAIR_PROMPT.format(errors=', '.join(errors), answer=answer[:60_000])
     if best:
         return best[1]
     fault = Fault(422, 'invalid_model_output')
@@ -181,7 +202,7 @@ def submission(response: ModelResponse | None, analyzer: Analyzer | None, fallba
     }
 
 
-async def analyze_job(job: dict[str, Any], primary: Analyzer, fallback: Analyzer | None = None, repair_attempts: int = 2) -> dict[str, Any]:
+async def analyze_job(job: dict[str, Any], primary: Analyzer, fallback: Analyzer | None = None, repair_attempts: int = 1) -> dict[str, Any]:
     """Returns the analysis_submit `result`. A fallback is used only when configured and is always recorded."""
     if insufficient_speech(job):
         return submission(None, None, None, job)
@@ -196,12 +217,15 @@ async def analyze_job(job: dict[str, Any], primary: Analyzer, fallback: Analyzer
 
 class AnalysisWorker:
     def __init__(self, boundary: Boundary, primary: Analyzer, fallback: Analyzer | None = None, worker_id: str | None = None,
-                 supported_job_versions: frozenset[str] = frozenset({'mk-sales-v1'}), repair_attempts: int = 2, timeout_seconds: float = 240):
+                 supported_job_versions: frozenset[str] = frozenset({'mk-sales-v1'}), repair_attempts: int = 1, timeout_seconds: float = 240):
         self.boundary, self.primary, self.fallback = boundary, primary, fallback
         self.worker_id = worker_id or str(uuid4())
         self.supported = supported_job_versions
         self.repair_attempts = repair_attempts
         self.timeout = timeout_seconds  # The database lease (5 minutes) is kept while the model works.
+
+    def _usage(self) -> list[dict[str, Any]]:
+        return taken('review', self.primary, self.fallback)
 
     async def once(self) -> bool:
         job = (await self.boundary.call('analysis_claim', {'worker_id': self.worker_id})).get('job')
@@ -216,7 +240,7 @@ class AnalysisWorker:
                 raise Fault(422, code)
             async with keep_lease(self.boundary, lease, 'analysis', 60), asyncio.timeout(self.timeout):
                 result = await analyze_job(job, self.primary, self.fallback, self.repair_attempts)
-            await self.boundary.call('analysis_submit', {**lease, 'result': result})
+            await self.boundary.call('analysis_submit', {**lease, 'result': result, 'usage': self._usage()})
             return True
         except Fault as exc:
             code = exc.code if exc.code.replace('_', '').isalpha() else 'analysis_failed'
@@ -224,7 +248,7 @@ class AnalysisWorker:
             code = 'analysis_timeout'
         except Exception:
             code = 'analysis_failed'
-        await self.boundary.call('analysis_fail', {**lease, 'error_code': code[:64], 'retryable': retryable})
+        await self.boundary.call('analysis_fail', {**lease, 'error_code': code[:64], 'retryable': retryable, 'usage': self._usage()})
         return True
 
     async def run(self) -> None:

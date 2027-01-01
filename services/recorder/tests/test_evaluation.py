@@ -11,7 +11,7 @@ FIX = json.loads(FIXTURES.read_text(encoding='utf-8'))
 RUBRIC = FIX['rubric']
 KEYS = [d['key'] for d in RUBRIC]
 SIGNALS = ['objection', 'price_concern', 'stock_gap', 'competitor_mention', 'customer_questions', 'conversion_signal', 'next_step', 'drop_off', 'upsell_opportunity']
-LINE = re.compile(r'^\[([0-9a-f-]{36})\] \S+ \S+: (.+)$', re.M)
+LINE = re.compile(r'^\[(\d+)\] \S+ \S+: (.+)$', re.M)
 
 
 def dims(ratings, statuses):
@@ -42,7 +42,8 @@ class HumanLabelAnalyzer:
 
     async def complete(self, system, user):
         lines = LINE.findall(user)
-        conv = next(c for c in FIX['conversations'] if lines and any(s['segment_id'] == lines[0][0] for s in c['segments']))
+        words = {w for _, text in lines for w in text.split()}
+        conv = max(FIX['conversations'], key=lambda c: len(words & {w for s in c['segments'] for w in s['raw_text'].split()}))     # Variants change a few words.
         quote = lambda i: {'segment_id': lines[i % len(lines)][0], 'quote': ' '.join(lines[i % len(lines)][1].split()[:3])}  # noqa: E731
         h = conv['human']
         signals = {k: {'detected': bool(h['signals'].get(k)) or k in self.extra_signals, 'confidence': .8, 'reason': 'Labelled.',

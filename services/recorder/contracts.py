@@ -127,17 +127,26 @@ class SalesOutcome(Strict):
         return self
 
 
+def _not_seen() -> Signal:
+    return Signal(detected=False, confidence=0.0, reason='Not seen in the recording.', evidence=[])
+
+
+def _no_outcome() -> SalesOutcome:
+    return SalesOutcome(value='unknown', confidence=0.0, reason='Not clear from the recording.', evidence=[])
+
+
 class Signals(Strict):
-    objection: Signal
-    price_concern: Signal
-    stock_gap: Signal
-    competitor_mention: Signal
-    customer_questions: Signal
-    conversion_signal: Signal
-    next_step: Signal
-    drop_off: Signal
-    upsell_opportunity: Signal
-    sales_outcome: SalesOutcome
+    """Only the signals that were detected, and sales_outcome. Leave the others out."""   # The rest is filled in here: every word written is paid for.
+    objection: Signal = Field(default_factory=_not_seen)
+    price_concern: Signal = Field(default_factory=_not_seen)
+    stock_gap: Signal = Field(default_factory=_not_seen)
+    competitor_mention: Signal = Field(default_factory=_not_seen)
+    customer_questions: Signal = Field(default_factory=_not_seen)
+    conversion_signal: Signal = Field(default_factory=_not_seen)
+    next_step: Signal = Field(default_factory=_not_seen)
+    drop_off: Signal = Field(default_factory=_not_seen)
+    upsell_opportunity: Signal = Field(default_factory=_not_seen)
+    sales_outcome: SalesOutcome = Field(default_factory=_no_outcome)
 
 
 class Requirements(Strict):
@@ -241,6 +250,7 @@ class FinalizeSegment(Strict):
     display_text: Annotated[str, Field(max_length=16000)] | None
     translation_en: Annotated[str, Field(max_length=16000)] | None
     stt_confidence: Confidence | None
+    voice: Annotated[str, Field(pattern=r'^[1-9][0-9]?$', description='Which voice the speech service heard, whether or not it has a name.')] | None
 
 
 class TranscriptFinalize(Strict):
@@ -261,6 +271,7 @@ class Utterance(Strict):
     confidence: Confidence | None = None
     speaker_role: Literal['employee', 'customer', 'unknown'] | None = None
     speaker_confidence: Confidence | None = None
+    voice: str | None = Field(default=None, description='The speech service\'s own label of the voice.')
     includes_context: StrictBool | None = Field(default=None, description='True when text may repeat the previous chunk tail (context audio).')
 
 
@@ -281,6 +292,7 @@ class ProcessorResponse(BaseModel):
     provider: Annotated[str, Field(max_length=80)] | None = None
     model: Annotated[str, Field(max_length=120)] | None = None
     diarization_provider: Annotated[str, Field(max_length=120)] | None = None
+    billed_seconds: Annotated[float, Field(ge=0)] | None = Field(default=None, description='Seconds of audio that were paid for; less than the recording when silence was left out.')
 
 
 SCHEMAS = {

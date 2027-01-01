@@ -12,6 +12,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 import httpx
 
+from costs import Meter
 from recorder import Fault
 
 
@@ -161,7 +162,8 @@ class PrivateGPU:
                 if not isinstance(segments,list):
                     raise Fault(422,'invalid_processor_response')
                 # Keep provider/model/diarization labels: they are stored on the transcript revision.
-                return {'segments':segments,**{k:result[k] for k in ('provider','model','diarization_provider') if isinstance(result.get(k),str)}}
+                return {'segments':segments,**{k:result[k] for k in ('provider','model','diarization_provider') if isinstance(result.get(k),str)},
+                        **({'billed_seconds':result['billed_seconds']} if type(result.get('billed_seconds')) in (int,float) else {})}
         except httpx.HTTPError:
             raise Fault(503,'processor_unavailable') from None
 
@@ -192,30 +194,56 @@ class PrivateAnalyzer:
             raise Fault(503,'analyzer_unavailable') from None
 
 
+PATIENT_SECONDS=75
+
+
 class BedrockAnalyzer:
     """Any chat model in Amazon Bedrock (Claude, or an open model) through the Converse API and the server's own AWS role.
 
     `model` is a model id or an inference profile. In Mumbai, profiles that start with `in.` keep the request in India.
     `effort` is for Claude models that take it; leave it empty for others.
+    `tier`: "flex" is the same model at half the price, a little behind hurried requests. gpt-oss uses it by itself. When it is
+    not offered or too slow, the question goes again at the standard price, so it never holds anything up for long.
     """
     provider='amazon-bedrock'
 
-    def __init__(self, region: str, model: str, effort: str = '', timeout_seconds: float = 220, client=None):
-        if not region or not model or effort not in ('','low','medium','high','xhigh','max'):
-            raise ValueError('Bedrock region, model and a valid effort required')
+    def __init__(self, region: str, model: str, effort: str = '', timeout_seconds: float = 220, client=None, tier: str = '', price: tuple[float,float] | None = None):
+        if not region or not model or tier not in ('','default','flex') or effort not in ('','low','medium','high','xhigh','max'):
+            raise ValueError('Bedrock region, model, a valid effort and a valid tier required')
         self.model=model[:120]
         self.extra={'additionalModelRequestFields':{'output_config':{'effort':effort}}} if effort else {}
-        self.client=client or boto3.client('bedrock-runtime',region_name=region,config=Config(connect_timeout=5,read_timeout=timeout_seconds,retries={'max_attempts':1,'mode':'standard'}))
+        self.tier=tier or ('flex' if model.startswith('openai.gpt-oss') else 'default')
+        self.meter=Meter(self.provider,self.model,price)
+        def made(seconds: float):
+            return client or boto3.client('bedrock-runtime',region_name=region,config=Config(connect_timeout=5,read_timeout=seconds,retries={'max_attempts':1,'mode':'standard'}))
+        self.client=made(timeout_seconds)
+        self.patient=made(PATIENT_SECONDS) if self.tier=='flex' else self.client
 
     async def complete(self, system: str, user: str) -> str:
+        unknown=False
+        if self.tier=='flex':
+            try:
+                return await self._ask(self.patient,system,user,{'serviceTier':{'type':'flex'}})
+            except Fault as exc:
+                if exc.code not in ('analyzer_unavailable','analyzer_rate_limited','analyzer_request_invalid'):
+                    raise
+                unknown=exc.code=='analyzer_request_invalid'
+        answer=await self._ask(self.client,system,user,{})
+        if unknown:
+            self.tier='default'  # The same question was fine without it: this model or account does not have the cheaper tier.
+        return answer
+
+    async def _ask(self, client: Any, system: str, user: str, tier: dict[str, Any]) -> str:
         try:
-            result=await asyncio.to_thread(self.client.converse,modelId=self.model,system=[{'text':system}],messages=[{'role':'user','content':[{'text':user}]}],inferenceConfig={'maxTokens':16000},**self.extra)
+            result=await asyncio.to_thread(client.converse,modelId=self.model,system=[{'text':system}],messages=[{'role':'user','content':[{'text':user}]}],inferenceConfig={'maxTokens':16000},**self.extra,**tier)
         except ClientError as exc:
             # Never reflect the provider's words: they may echo the transcript.
             code=exc.response.get('Error',{}).get('Code','')
             raise Fault(503,{'ThrottlingException':'analyzer_rate_limited','AccessDeniedException':'analyzer_access_denied','ValidationException':'analyzer_request_invalid','ResourceNotFoundException':'analyzer_model_not_found'}.get(code,'analyzer_unavailable')) from None
         except Exception:
             raise Fault(503,'analyzer_unavailable') from None
+        usage=result.get('usage') or {}
+        self.meter.add(int(usage.get('inputTokens') or 0),int(usage.get('outputTokens') or 0),(result.get('serviceTier') or tier.get('serviceTier') or {}).get('type') or 'default')
         stop=result.get('stopReason')
         if stop=='max_tokens':
             raise Fault(503,'analyzer_truncated')

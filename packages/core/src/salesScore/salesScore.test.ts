@@ -84,6 +84,8 @@ describe("evidence and history", () => {
   it("seeks to stored segment offsets and drops unknown references", () => {
     expect(evidenceSeekTargets([{ segment_id: "s1", quote: "q" }, { segment_id: "missing", quote: "q" }], [segment("s1", 61_000)]))
       .toEqual([{ segment_id: "s1", quote: "q", start_ms: 61_000, end_ms: 61_900, speaker: "unknown" }]);
+    const hindi = { ...segment("s2", 0), raw_text: "मुझे हार चाहिए", translation_en: "I want a necklace." };
+    expect(evidenceSeekTargets([{ segment_id: "s2", quote: "हार चाहिए" }, { segment_id: "s2", quote: "a necklace" }], [hindi]).map((target) => target.quote)).toEqual(["I want a necklace.", "a necklace"]);
     expect(formatAudioOffset(61_000)).toBe("1:01");
     expect(formatAudioOffset(3_725_000)).toBe("1:02:05");
   });

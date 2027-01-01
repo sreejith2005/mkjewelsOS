@@ -535,6 +535,9 @@ without a second page scroll bar.
 - Outcome set by hand stays after Score again, and Analytics follows it.
 - Playing a moment, a transcript line and the whole chat; each listen adds a `recording_audio_played` audit row. The
   salesperson has no player. Download only with its permission.
+- Salesperson and Customer are named in gold and green, in the transcript, the strip and Who spoke. Unnamed voices say Voice 1, Voice 2; "Who is the salesperson?" names
+  every line at once and asks for a new review; "Wrong names?" turns them round. Hindi, Marathi, Gujarati and Sindhi lines read in English with their language beside the
+  name; Original shows the words as spoken. Cost of this chat and AI cost this month only with the analytics of every branch.
 - Correct transcript makes a new version; Score again keeps the earlier review.
 - Action items: Assign makes one task, a second tap does not make another; Done and back.
 - Delete chat: gone from every list at once; the audio is erased by the worker within minutes.
