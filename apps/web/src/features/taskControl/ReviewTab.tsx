@@ -151,10 +151,17 @@ export function ReviewTab({ filters, reloadKey, onOpenRecurringTasks }: {
     task, tab, viewerId: profile?.id, todayKey: today, plannedKey: kolkataDateKey(task.planned_datetime),
     followupEnabled: Boolean(task.task_template_id && templateFollowups.get(task.task_template_id)),
   }), [profile?.id, templateFollowups, today]);
-  const visible = useMemo(() => (bucket === "performance" ? [] : instances.filter((task) => inBucket(task, bucket))), [bucket, inBucket, instances]);
-  const counts = useMemo(() => Object.fromEntries(REVIEW_BUCKETS.map(([value]) => [value, value === "performance" ? 0 : instances.filter((task) => inBucket(task, value)).length])) as Record<ReviewBucket, number>, [inBucket, instances]);
+  const byBucket = useMemo(() => {
+    const person = filters.user_profile_id;
+    // Coverage also includes work awaiting a replacement for this person.
+    const coverage = workspace.instances.filter((task) => inBucket(task, "coverage") && (
+      !person || task.coverage_original_assignee_id === person || task.assignees.some((assignee) => assignee.id === person)
+    ));
+    return new Map(REVIEW_BUCKETS.map(([value]) => [value, value === "coverage" ? coverage : instances.filter((task) => inBucket(task, value))]));
+  }, [filters.user_profile_id, inBucket, instances, workspace.instances]);
+  const visible = byBucket.get(bucket) ?? [];
   const performance = useMemo(() => recurringPerformanceRows(instances), [instances]);
-  const stats = { ...workspace.stats, awaiting_verification: counts.verification };
+  const stats = { ...workspace.stats, awaiting_verification: byBucket.get("verification")?.length ?? 0, coverage_required: byBucket.get("coverage")?.length ?? 0 };
 
   if (!canManage) return <Notice tone="danger">Review is available to administrators.</Notice>;
   if (error) return <ErrorPanel message={error} onRetry={() => void load()} />;
@@ -186,7 +193,7 @@ export function ReviewTab({ filters, reloadKey, onOpenRecurringTasks }: {
               onClick={() => changeBucket(value)}
               type="button"
             >
-              {label}{value !== "performance" && !loading ? ` · ${counts[value]}` : ""}
+              {label}{value !== "performance" && !loading ? ` · ${byBucket.get(value)?.length ?? 0}` : ""}
             </button>
           ))}
         </nav>

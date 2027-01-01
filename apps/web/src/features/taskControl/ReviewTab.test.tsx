@@ -103,4 +103,19 @@ describe("Task Control Review tab", () => {
     render(<ReviewTab filters={{ ...defaultFilters("2026-10-21"), user_profile_id: "someone-else" }} onOpenRecurringTasks={vi.fn()} reloadKey={0} />);
     await screen.findByText("Nothing needs attention in this list.");
   });
+
+  it("shows coverage required for the selected original assignee even with no active doer", async () => {
+    window.history.replaceState({}, "", "/task-templates?tab=review&bucket=coverage");
+    const uncovered: Partial<RecurringInstance> = { status: "pending", verification_status: "not_required", coverage_status: "coverage_required", assignees: [], actual_datetime: null };
+    loadRecurringWorkspace.mockResolvedValue({ ...workspace, instances: [
+      occurrence({ ...uncovered, id: "selected", title: "Opening checks", coverage_original_assignee_id: "doer-1" }),
+      occurrence({ ...uncovered, id: "other", title: "Stock count", coverage_original_assignee_id: "doer-2" }),
+    ] });
+    render(<ReviewTab filters={{ ...defaultFilters("2026-10-21"), user_profile_id: "doer-1" }} onOpenRecurringTasks={vi.fn()} reloadKey={0} />);
+    expect(await screen.findByText("Opening checks")).toBeTruthy();
+    expect(screen.queryByText("Stock count")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Review lists" }).querySelector('[aria-current="page"]')?.textContent).toMatch(/Coverage Required.*1/);
+    fireEvent.click(screen.getByRole("button", { name: "Performance" }));
+    expect(screen.getByText("No recurring work in this date range.")).toBeTruthy();
+  });
 });
