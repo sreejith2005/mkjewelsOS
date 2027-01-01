@@ -206,7 +206,7 @@ the customer. Talk normally in Hindi, English or both, and say things the review
 > Staff: ask the budget. Customer: around four lakh, but your making charges are high. Staff: explain them. Customer:
 > another jeweller quoted less; do you take old gold? I will come back on Sunday with my husband.
 
-1. **Home > Start conversation**, tick the consent box, start. Lock the phone for a minute in the middle. **Finish**.
+1. **Home > Start conversation**, tick the consent box, start. Lock the phone for a minute in the middle. **Finish and save**.
    It must say **Saved**.
 2. **Home** or **Customer chats** shows it as being prepared, then ready. Note how long it takes: you need the number for step 9.
 3. Open it and check:
@@ -239,7 +239,7 @@ too expensive, only looking). With five or more chats the Analytics figures fill
 On the day:
 
 1. Laptop on the big screen with JewelOS open as Super Admin; phone charged, on mobile data as well as Wi-Fi.
-2. **Device tracking** on the screen while a colleague starts a conversation on the phone. Two minutes of role play in Hindi and English. **Finish**.
+2. **Device tracking** on the screen while a colleague starts a conversation on the phone. Two minutes of role play in Hindi and English. **Finish and save**.
 3. While it is prepared, open yesterday's best chat: the summary, **Transcript > Readable** and **English**, a note with its quote, and press
    the quote to hear that moment.
 4. **Next actions > Assign**, and show the task in Tasks. Then **Action items** and **Analytics**.
@@ -319,8 +319,9 @@ The prompts are `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a ch
 | No **Start conversation** | The person lacks **Record sales conversations** or is not ticked in step 7.2 |
 | "Recording is not connected to its server yet" on **Start conversation** | In Supabase, enter `RECORDER_UPLOAD_URL` (`https://rec.mkjewels.net`) and `RECORDER_STREAM_URL` (`wss://rec.mkjewels.net`) again |
 | In the app, "JewelOS may not use the microphone or show its recording notice" | Phone **Settings > Apps > JewelOS > Permissions**: allow **Microphone** and **Notifications** |
-| "Recording needs attention" at the top of every page | Open it. **Finish** saves what was recorded; **Resume** goes on with the same recording |
-| It stays on Saving | No internet, or `readyz` does not answer. Keep JewelOS open; **Retry upload** |
+| "Recording stopped" at the top of every page or in the notification | Open it: it says why. **Continue** goes on with the same chat; **Finish and save** ends it |
+| A chat says "Not finished" | The rest is still on the device that recorded it. Open JewelOS there, then **Finish and save** |
+| It stays on Saving | No internet, or `readyz` does not answer. Keep JewelOS open; **Try sending again** |
 | It stays in "Being prepared" | The check of step 6.5: usually no Sarvam credit or a refused key |
 | Transcript without Roman letters or English | The line "Readable text and English" of the check |
 | Text but no review | **Turn analysis on**; under 25 words there is none |

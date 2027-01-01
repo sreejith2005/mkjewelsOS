@@ -1,10 +1,12 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { formatAudioOffset } from "@jewelos/core";
 import { renewRecordingTicket } from "@jewelos/data";
 import { browserRecorder } from "./browserRecorder";
 import { nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
+import { recordingStatus, useRunning } from "./status";
 
 /** Always visible across routes; capture belongs to the signed-in shell, not a page mount. */
-export function RecordingBanner({ employeeId, onOpen }: { employeeId: string; onOpen: () => void }) {
+export function RecordingBanner({ employeeId, hidden, onOpen }: { employeeId: string; /** The recorder itself is open and says it all. */ hidden: boolean; onOpen: () => void }) {
   const recorder = browserRecorder(employeeId);
   const browser = useSyncExternalStore(recorder.subscribe, recorder.snapshot);
   const native = useNativeCapture();
@@ -41,10 +43,12 @@ export function RecordingBanner({ employeeId, onOpen }: { employeeId: string; on
     const timer = setInterval(() => { void renew(); }, 45_000); void renew();
     return () => { cancelled = true; clearInterval(timer); };
   }, [unfinished, needsTicket, native.state, session]);
-  const state = isNative ? native.state : browser.state;
-  if (!["recording", "paused", "saving", "needs_attention"].includes(state)) return null;
+  const capture = isNative ? native : browser; const state = capture.state;
+  const elapsed = useRunning(capture.elapsedMs, state === "recording");
+  if (hidden || !["recording", "paused", "saving", "needs_attention"].includes(state) || (isNative && !native.sessionId)) return null;
+  const now = recordingStatus(capture);
   return <button data-recording-active="true" className={`sticky top-0 z-30 flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-sm font-semibold ${state === "recording" ? "bg-danger text-white" : "border-b border-warning bg-task-muted text-task-text"}`} onClick={onOpen} type="button">
     {state === "recording" ? <span aria-hidden className="size-2 animate-pulse rounded-full bg-white" /> : null}
-    {state === "recording" ? "Recording" : state === "saving" ? "Saving recording" : state === "paused" ? "Recording paused" : "Recording needs attention"} · Open recorder
+    <span className="tabular-nums">{state === "saving" ? `Microphone off · ${formatAudioOffset(now.savedMs)} of ${formatAudioOffset(elapsed)} saved` : `${now.title} · ${formatAudioOffset(elapsed)}${state === "recording" ? "" : " · mic off"}`}</span><u className="shrink-0">Open</u>
   </button>;
 }

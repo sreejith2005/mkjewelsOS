@@ -19,7 +19,6 @@ export type ChatOutcome = (typeof CHAT_OUTCOMES)[number];
 export const CHAT_OUTCOME_LABEL: Readonly<Record<ChatOutcome, string>> = { converted: "Converted", follow_up: "Follow up", lost: "Lost" };
 /** Why a conversation needs attention, as recorded by the server (error_reason). */
 export const ATTENTION_REASON: Readonly<Record<string, string>> = {
-  capture_interrupted: "Recording stopped unexpectedly. Everything saved before that is kept.",
   processing_retries_exhausted: "We could not turn the audio into text after several tries. A manager can send it again.",
   retention_expired: "This recording was removed after the retention period.",
   worker_lease_expired: "Processing was interrupted and will retry on its own.",
@@ -171,17 +170,21 @@ export function formatRecordedTotal(ms: number): string {
 }
 
 // ---------------------------------------------------------------------------
+const arrived = (card: ConversationCard) => (card.duration_ms ? `${formatDuration(card.duration_ms)} has` : "nothing has");
 /** One plain status line for a conversation card. */
 export type ConversationStatusText = Readonly<{ label: string; tone: "neutral" | "progress" | "success" | "attention"; detail: string | null }>;
 export function conversationStatus(card: ConversationCard): ConversationStatusText {
   if (card.retention_expired) return { label: "Removed", tone: "neutral", detail: "Audio and transcript were removed after the retention period." };
   switch (card.stage) {
-    case "recording": return { label: card.status === "paused" ? "Paused" : "Recording", tone: "progress", detail: null };
-    case "saving": return { label: "Saving", tone: "progress", detail: "Audio is still uploading. Keep JewelOS open until it says Saved." };
+    case "recording": return { label: card.status === "paused" ? "Paused" : "Recording", tone: "progress", detail: `${card.status === "paused" ? "Paused" : "Being recorded now"}. The text and the review come after Finish and save.` };
+    case "saving": return { label: "Saving", tone: "progress", detail: `The recording is still being sent: ${arrived(card)} arrived so far.` };
     case "processing": return card.transcript_ready
-      ? { label: "Processing", tone: "progress", detail: "The summary and coaching are being prepared." }
-      : { label: "Processing", tone: "progress", detail: "Saved. Turning the audio into text." };
-    case "needs_attention": return { label: "Needs attention", tone: "attention", detail: ATTENTION_REASON[card.error_reason ?? ""] ?? "Something went wrong with this recording. Open it for details." };
+      ? { label: "Processing", tone: "progress", detail: "Saved completely. The review is being prepared." }
+      : { label: "Processing", tone: "progress", detail: "Saved completely. The audio is being turned into text; the review follows." };
+    case "needs_attention":
+      // Nobody pressed Finish, or its audio is still on the way: the device that recorded it has the rest.
+      if (!card.capture_ended_at && card.error_reason === "capture_interrupted") return { label: "Not finished", tone: "attention", detail: `This recording is not finished: ${arrived(card)} arrived so far. Open JewelOS on the device that recorded it. It sends the rest by itself; then press Finish and save there.` };
+      return { label: "Needs attention", tone: "attention", detail: ATTENTION_REASON[card.error_reason ?? ""] ?? "Something went wrong with this recording. Open it for details." };
     case "ready":
       if (card.awaiting_review) return { label: "Ready", tone: "success", detail: "Your manager is reviewing the summary." };
       if (!card.transcript_ready) return { label: "Ready", tone: "success", detail: "Saved. No speech was found to transcribe." };

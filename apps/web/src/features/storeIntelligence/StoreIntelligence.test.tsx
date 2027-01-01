@@ -39,8 +39,8 @@ vi.mock("@jewelos/data", () => {
 });
 
 const recorder = (patch: Record<string, unknown> = {}) => ({
-  state: "idle", elapsedMs: 0, level: 0, queuedBytes: 0, network: "connected", captureError: null, activeId: null, isNative: false, inAppWithoutNative: false,
-  supported: true, canControl: true, busy: false, error: null, linkNotice: null, start: vi.fn(async () => "s1"), control: vi.fn(), retry: vi.fn(), ...patch,
+  state: "idle", elapsedMs: 0, level: 0, queuedBytes: 0, network: "connected", captureError: null, activeId: null, isNative: false, starting: false, unreadable: false,
+  supported: true, canControl: true, busy: false, error: null, start: vi.fn(async () => "s1"), control: vi.fn(), retry: vi.fn(), ...patch,
 });
 const today = (patch: Record<string, unknown> = {}) => ({
   pilot_enabled: true, has_capture_permission: true, can_record: true, analysis_enabled: true, retention_days: 7, consent_version: "pilot-v1", is_reviewer: false,
@@ -146,32 +146,59 @@ describe("Recording flow", () => {
   it("refuses unsupported browsers without touching the microphone", () => {
     rec.value = recorder({ supported: false });
     render(<RecordFlow navigate={navigate} />);
-    expect(screen.getByText(/cannot safely record here/)).toBeTruthy();
+    expect(screen.getByText(/This browser cannot record/)).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox"));
     expect((screen.getByRole("button", { name: /Start recording/ }) as HTMLButtonElement).disabled).toBe(true);
   });
-  it("never shows Saved while audio is still uploading", () => {
-    rec.value = recorder({ state: "saving", activeId: "s1", queuedBytes: 3 * 1024 * 1024, elapsedMs: 65_000 });
+  it("says that the microphone is off and how much is saved while the rest is being sent", () => {
+    rec.value = recorder({ state: "saving", activeId: "s1", queuedBytes: 32 * 20_000, elapsedMs: 65_000 });
     render(<RecordFlow navigate={navigate} />);
-    expect(screen.getByText("Saving…")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Saving" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Saved" })).toBeNull();
-    expect(screen.getByText(/3.0 MB waiting to upload/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Retry upload" })).toBeTruthy();
+    expect(screen.getByText("The microphone is off. The rest is being sent.")).toBeTruthy();
+    expect(screen.getByText("0:45 of 1:05 saved")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try sending again" }));
+    expect(rec.value.retry).toHaveBeenCalled();
   });
-  it("shows Saved only once the server has the recording", () => {
-    rec.value = recorder({ state: "processing", activeId: "s1", elapsedMs: 65_000 });
-    render(<RecordFlow navigate={navigate} />);
+  it("shows Saved only once the server has the recording, and then lets the next one start", () => {
+    rec.value = recorder({ state: "saving", activeId: "s1", elapsedMs: 65_000 });
+    const page = render(<RecordFlow navigate={navigate} />);
+    rec.value = recorder({ state: "processing", activeId: "s1", elapsedMs: 65_000 }); page.rerender(<RecordFlow navigate={navigate} />);
     expect(screen.getByRole("heading", { name: "Saved" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Open conversation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open this chat" }));
     expect(navigate).toHaveBeenCalledWith("/sales-recording/conversations/s1");
+    fireEvent.click(screen.getByRole("button", { name: "Record another chat" }));
+    expect(screen.getByRole("button", { name: /Start recording/ })).toBeTruthy();
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  });
+  it("opens ready for a new chat when the phone still remembers its last one", () => {
+    rec.value = recorder({ state: "processing", activeId: "s1", elapsedMs: 378_000, isNative: true });
+    render(<RecordFlow navigate={navigate} />);
+    expect(screen.queryByRole("heading", { name: "Saved" })).toBeNull();
+    expect(screen.getByText(/Your last recording \(6:18\) is saved/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Start recording/ })).toBeTruthy();
+  });
+  it("does not call it recording before the microphone is on", () => {
+    rec.value = recorder({ starting: true });
+    render(<RecordFlow navigate={navigate} />);
+    expect(screen.getByRole("heading", { name: /Switching the microphone on/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Finish/ })).toBeNull();
   });
   it("offers Pause and Finish while recording and reports offline honestly", () => {
-    rec.value = recorder({ state: "recording", activeId: "s1", network: "offline", elapsedMs: 12_000 });
+    rec.value = recorder({ state: "recording", activeId: "s1", network: "offline", elapsedMs: 42_000, queuedBytes: 32 * 30_000 });
     render(<RecordFlow navigate={navigate} />);
+    expect(screen.getByRole("heading", { name: "Recording" })).toBeTruthy();
+    expect(screen.getByText(/The microphone is on. There is no connection: carry on/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Pause/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Finish and save/ }));
     expect(rec.value.control).toHaveBeenCalledWith("stop");
-    expect(screen.getByText(/uploads when you are back online/)).toBeTruthy();
+  });
+  it("says why it stopped, that the microphone is off, and what can be done", () => {
+    rec.value = recorder({ state: "needs_attention", activeId: "s1", elapsedMs: 42_000, captureError: "A call or another app took the microphone, or JewelOS was closed." });
+    render(<RecordFlow navigate={navigate} />);
+    expect(screen.getByRole("heading", { name: "Recording stopped" })).toBeTruthy();
+    expect(screen.getByText(/took the microphone/)).toBeTruthy(); expect(screen.getByText("All of it is saved")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ })); expect(rec.value.control).toHaveBeenCalledWith("resume");
   });
 });
 

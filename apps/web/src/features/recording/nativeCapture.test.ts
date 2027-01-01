@@ -52,3 +52,9 @@ it("keeps the reason for a refused start through the status that follows every s
   sendNativeRecorder("recorder.start"); expect(post).toHaveBeenCalled(); emit(idle);
   expect(hook.result.current.error).toBeNull();
 });
+it("says why the phone stopped, and only while it is stopped by it", () => {
+  const hook = renderHook(useNativeCapture);
+  emit({ ...status, state: "needs_attention", error: "interrupted" }); expect(hook.result.current.error).toContain("A call or another app took the microphone");
+  emit({ ...status, state: "needs_attention", error: "something_new" }); expect(hook.result.current.error).toContain("That did not work");
+  emit({ ...status, state: "saving", error: "interrupted" }); expect(hook.result.current.error).toBeNull();
+});

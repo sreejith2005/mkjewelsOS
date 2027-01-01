@@ -110,7 +110,7 @@ const TrainingPage = lazyPage("training", () => import("@/features/training/jour
 // The journey of a new installation (owner 2026-12-24): before the first sign-in, then the person's own sections.
 const WelcomeJourney = lazyPage("welcome-journey", () => import("@/features/training/journeys").then((module) => ({ default: module.WelcomeJourney })));
 const FeatureTour = lazyPage("feature-tour", () => import("@/features/training/journeys").then((module) => ({ default: module.FeatureTour })));
-const DashboardPage = lazyPage("dashboard", () => import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
+const DashboardPage = lazyPage("dashboard", () => import("@/features/analytics/DashboardView").then((module) => ({ default: module.DashboardView })));
 const DropdownMasterPage = lazyPage("dropdown-master", () => import("@/pages/DropdownMasterPage").then((module) => ({ default: module.DropdownMasterPage })));
 const FormsPage = lazyPage("forms", () => import("@/pages/FormsPage").then((module) => ({ default: module.FormsPage })));
 const FMSBuilderPage = lazyPage("fms", () => import("@/pages/FMSBuilderPage").then((module) => ({ default: module.FMSBuilderPage })));
@@ -612,7 +612,7 @@ function AppShell() {
     : !controlsReady || !gate.ready ? <PageLoading />
     : pageAccess === "denied" ? <div className="p-4"><Notice tone="danger">No sections are available to your account. Contact your Super Admin.</Notice></div>
     : pageAccess === "disabled" ? <SectionMaintenanceNotice section={currentPage === "checklist_tasks" ? "Tasks" : currentPage === "forms_library" ? "Forms Library" : currentPage === "fms_builder" ? "FMS" : currentPage === "dropdown_master" ? "Dropdown Master" : currentPage === "task_templates" ? "Task Control" : currentPage.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())} /> : (currentPage === "home" || (currentPage === "dashboard" && homeIncludesDashboard)) ? ui.applied === "focus" ? <FocusBoundary onFailure={ui.reportFocusFailure}><FocusHomePage canAddMember={nav.some((item) => item.id === "users") && (hasPermission(effectiveAccess, "users.manage") || hasPermission(effectiveAccess, "users.manage_scoped"))} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} /></FocusBoundary> : <HomePage apps={homeApps} attendance={nav.some((item) => item.id === "attendance") && hasPermission(effectiveAccess, "attendance.check_in") && featureOpen("home.check_in")} canManageOthers={hasPermission(effectiveAccess, "permissions.manage")} canQuickDelegate={canQuickDelegate} canReports={resolvePageAccess(effectiveAccess, sectionControls, "dashboard") === "allowed"} canVoice={canVoiceDelegate} crmV2={crmV2InMenu && featureOpen("crm.v2") && hasPermission(effectiveAccess, "crm.view") && resolvePageAccess(effectiveAccess, sectionControls, "crm") === "allowed"} focusReports={currentPage === "dashboard"} notificationsPath={nav.find((item) => item.id === "notifications")?.path} onNavigate={navigate} />
-    : currentPage === "dashboard" ? <DashboardPage />
+    : currentPage === "dashboard" ? <div className="text-task-text"><DashboardPage /></div>
     : currentPage === "reports" && path === QUERY_STUDIO_PATH ? canQueryStudio ? <QueryStudioPage onNavigate={navigate} sources={reportSources} /> : <div className="p-4"><Notice>Query Studio is not available to your account. Ask your Super Admin.</Notice></div>
     : currentPage === "reports" ? <ReportsPage navigate={navigate} sources={reportSources} />
     : currentPage === "sales_recording" ? <StoreIntelligencePage navigate={navigate} path={path} search={search} />
@@ -631,7 +631,7 @@ function AppShell() {
                 : currentPage === "notifications" ? <NotificationsPage onNavigate={navigate} />
                 : currentPage === "ask_kiara" ? <AskKiaraPage onNavigate={navigate} search={search} />
                 : currentPage === "crm" ? crmClosedTarget === null ? <PartUnavailable part={`crm.${crmStoreOfPath(path)}`} /> : crmClosedTarget ? <PageLoading /> : <CrmWorkspacePage navigate={navigate} path={path} search={search} />
-            : <DashboardPage />;
+            : <div className="text-task-text"><DashboardPage /></div>;
 
   // Create Task on Tasks takes the corner; Kiara moves up. New Walk-in is in the CRM page headings since 2026-12-17.
   const classic = ui.applied !== "focus";
@@ -668,7 +668,7 @@ function AppShell() {
     >
       {waitsForCheckIn ? <div className="mb-3 px-3 pt-3 md:px-0 md:pt-0"><Notice>Check in to open the rest of JewelOS.</Notice></div> : null}
       <PhotoHost canView={access?.effectiveRole === "super_admin"} />
-      <RecordingBanner employeeId={profile.id} onOpen={() => navigate("/sales-recording/record")} />
+      <RecordingBanner employeeId={profile.id} hidden={path === "/sales-recording/record"} onOpen={() => navigate("/sales-recording/record")} />
       <LazyPageErrorBoundary onNavigate={navigate} resetKey={path}><Suspense fallback={<PageLoading />}>{pageContent}</Suspense></LazyPageErrorBoundary>
     </ApplicationShell>
     {kiaraShown ? <KiaraWidget badge={kiaraBadge} inBar={classic} openSignal={kiaraSignal} onNavigate={navigate} raised={pageHasFloatingAction} /> : null}

@@ -91,7 +91,8 @@ export function ChatDetail({ sessionId, tab, navigate }: { sessionId: string; ta
         <div className={cn("min-w-0 space-y-4", tab === "transcript" && "hidden xl:block")}>
           {released ? null : review}
           {output && analysis ? <Review actions={actions.data?.rows ?? []} analysis={analysis} card={c} navigate={navigate} onChanged={(message) => { if (message) setFlash(message); reload(); }} onError={setError} onSeek={seek} output={output} segments={segments} />
-            : c.stage === "ready" && !c.awaiting_review && !c.retention_expired ? <Panel><p className="text-sm text-task-text-muted">{pending ? "The review is being prepared." : !snapshot.revisions.length ? "No speech was found." : "This chat could not be reviewed: there was not enough to go on."}</p></Panel> : null}
+            : c.stage === "ready" && !c.awaiting_review && !c.retention_expired ? <Panel><p className="text-sm text-task-text-muted">{pending ? "The review is being prepared." : !snapshot.revisions.length ? "No speech was found." : "This chat could not be reviewed: there was not enough to go on."}</p></Panel>
+              : c.stage !== "ready" && !c.retention_expired ? <Panel><p className="text-sm text-task-text-muted">Nothing to read yet. The text and the review appear here by themselves.</p></Panel> : null}
           {released ? review : null}
         </div>
         <aside aria-label="Recording" className={cn("ds-card min-w-0 p-4 xl:sticky xl:top-20", tab === "review" && "hidden xl:block")}>

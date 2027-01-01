@@ -30,8 +30,27 @@ it("in the app, Start turns into a running recording that its owner controls", a
   await emit(status);
   expect(hook.result.current).toMatchObject({ state: "recording", activeId: ids.id, canControl: true, error: null, captureError: null });
 });
+it("tells nobody that it records before the phone says so, and says when it never did", async () => {
+  const hook = renderHook(() => useRecorder(ids.employee_id));
+  await emit({ ...idle, kind: "recorder.error", state: "needs_attention", sessionId: undefined, error: "permission_denied" });
+  await act(async () => { await hook.result.current.start(); });
+  expect(hook.result.current).toMatchObject({ starting: true, state: "needs_attention", captureError: null });
+  await emit(idle); await act(async () => { await vi.advanceTimersByTimeAsync(31_000); });
+  expect(hook.result.current.starting).toBe(false); expect(hook.result.current.error).toMatch(/nothing is being recorded/);
+  await act(async () => { await hook.result.current.start(); }); await emit(status);
+  expect(hook.result.current).toMatchObject({ starting: false, state: "recording", error: null });
+});
+it("says on every page whether the microphone is on and how much is saved", async () => {
+  const page = render(<RecordingBanner hidden={false} employeeId={ids.employee_id} onOpen={() => undefined} />);
+  const bar = () => screen.getByRole("button").textContent;
+  await emit({ ...status, elapsedMs: 61_000 }); expect(bar()).toBe("Recording · 1:01Open");
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); }); expect(bar()).toBe("Recording · 1:02Open");
+  await emit({ ...status, state: "needs_attention", error: "interrupted", elapsedMs: 62_000 }); expect(bar()).toBe("Recording stopped · 1:02 · mic offOpen");
+  await emit({ ...status, state: "saving", elapsedMs: 62_000, queuedBytes: 32 * 10_000 }); expect(bar()).toBe("Microphone off · 0:52 of 1:02 savedOpen");
+  page.rerender(<RecordingBanner hidden employeeId={ids.employee_id} onOpen={() => undefined} />); expect(screen.queryByRole("button")).toBeNull();
+});
 it("shows the recording on every page and asks for no further ticket while it runs", async () => {
-  render(<RecordingBanner employeeId={ids.employee_id} onOpen={() => undefined} />);
+  render(<RecordingBanner hidden={false} employeeId={ids.employee_id} onOpen={() => undefined} />);
   await emit(status);
   expect(screen.getByRole("button").textContent).toContain("Recording");
   await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
@@ -39,21 +58,21 @@ it("shows the recording on every page and asks for no further ticket while it ru
   expect(starts()).toHaveLength(0);
 });
 it("fetches a ticket when the app needs one, and again until it has one", async () => {
-  render(<RecordingBanner employeeId={ids.employee_id} onOpen={() => undefined} />);
+  render(<RecordingBanner hidden={false} employeeId={ids.employee_id} onOpen={() => undefined} />);
   await emit(status); data.renewRecordingTicket.mockRejectedValueOnce(new Error("offline"));
   await emit({ ...status, network: "ticket_required" }); expect(starts()).toHaveLength(0);
   await act(async () => { await vi.advanceTimersByTimeAsync(45_000); }); expect(starts()).toHaveLength(1);
   await emit(status); await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); }); expect(starts()).toHaveLength(1);
 });
 it("wakes an unfinished recording once after the phone closed the app, so its audio goes on uploading", async () => {
-  render(<RecordingBanner employeeId={ids.employee_id} onOpen={() => undefined} />);
+  render(<RecordingBanner hidden={false} employeeId={ids.employee_id} onOpen={() => undefined} />);
   await emit({ ...status, state: "needs_attention", network: undefined, error: "interrupted" });
   expect(starts()).toHaveLength(1);
   await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); }); await emit({ ...status, state: "saving" });
   expect(starts()).toHaveLength(1);
 });
 it("does nothing for a recording of another person on this phone", async () => {
-  render(<RecordingBanner employeeId={ids.tenant_id} onOpen={() => undefined} />);
+  render(<RecordingBanner hidden={false} employeeId={ids.tenant_id} onOpen={() => undefined} />);
   await emit({ ...status, state: "needs_attention", network: "ticket_required" });
   await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
   expect(data.renewRecordingTicket).not.toHaveBeenCalled();
