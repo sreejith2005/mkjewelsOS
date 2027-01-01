@@ -39,6 +39,8 @@ const MESSAGES: Readonly<Record<string, [string, WorkspaceErrorKind]>> = {
   recording_note_not_found: ["That note is no longer available.", "invalid"],
   recording_delete_denied: ["You are not allowed to delete this conversation.", "denied"],
   recording_download_denied: ["You are not allowed to download audio.", "denied"],
+  recording_live_denied: ["Following chats live is for managers and Directors.", "denied"], // 0683.
+  recorder_config_denied: ["Only a Super Admin can change this.", "denied"],
   recording_invalid_label: ["Use up to 40 characters for the name.", "invalid"],
 };
 /** Maps a server error to a WorkspaceError (shared with recordingAnalytics). */

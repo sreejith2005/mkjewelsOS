@@ -154,6 +154,18 @@ export function Drawer({ title, onClose, children, footer }: { title: string; on
   </div>;
 }
 
+export function Tick({ checked, onChange, children }: { checked: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+  return <label className="flex min-h-11 items-center gap-3 text-sm text-task-text"><input checked={checked} className="size-5 shrink-0 accent-gold" onChange={(event) => onChange(event.target.checked)} type="checkbox" />{children}</label>;
+}
+/** Several of a list, with a search for a long one. */
+export function TickList({ label, items, chosen, onChange, find = false }: { label: string; items: readonly Readonly<{ id: string; name: string }>[]; chosen: readonly string[]; onChange: (ids: string[]) => void; find?: boolean }) {
+  const [filter, setFilter] = useState("");
+  return <fieldset><legend className="label">{label} ({chosen.length})</legend>
+    {find ? <input aria-label="Find a person" className="field mb-2" onChange={(event) => setFilter(event.target.value)} placeholder="Find a person" type="search" value={filter} /> : null}
+    <div className="space-y-1">{items.filter((item) => item.name.toLowerCase().includes(filter.trim().toLowerCase())).map((item) => <Tick checked={chosen.includes(item.id)} key={item.id} onChange={(on) => onChange(on ? [...chosen, item.id] : chosen.filter((id) => id !== item.id))}>{item.name}</Tick>)}</div>
+  </fieldset>;
+}
+
 /** Progressive disclosure that works with Expand all / Collapse all. */
 export function Disclosure({ summary, children, open, onToggle, meta }: { summary: ReactNode; children: ReactNode; open: boolean; onToggle: (open: boolean) => void; meta?: ReactNode }) {
   const id = useId();

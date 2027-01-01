@@ -183,6 +183,13 @@ for new notifications itself.
   `specialUse`, quiet notification "JewelOS is on" since app 6, which also hands over calls: `docs/CALLING.md`) pulls every minute; an inexact alarm every 15 minutes, a
   phone restart and an app update (`AlertsReceiver`) pull and start it again. Each notification shows in the
   channel *JewelOS alerts* (high); tapping it opens its page through `jewelos://`.
+- **Live sale alerts** (`live_sale_alert`, migration 0683, Store Intelligence). Sent to phones and browsers at any hour, because they
+  are only useful while the customer is there, and never later than 15 minutes (`notification_live_items`, with a cursor of its own,
+  `live_until`, so that an alert at night does not skip what waits for the morning). Browsers get them at once:
+  `recording_live_notify` calls `notification-sender` itself (`notification_sender_kick`). The Android app asks with
+  `pull_push_notifications_v2`, whose answer says when to ask again: every 10 seconds while a chat this person would be told
+  about goes on, else every minute. Meanwhile the app keeps the processor awake; the alert has its own channel, *Live sale alerts*. Apps before that release get them
+  with their next question, within a minute.
 - **Limits.** Without Google push, a sleeping phone (Doze) delays checks to Android's maintenance windows; some phone
   makers stop background apps unless JewelOS is allowed to run without battery limits (asked when the app starts:
   **Keep JewelOS running**; app 6 also opens the maker's own list, **One more switch**). Typical delay: about a minute while the phone is in use.

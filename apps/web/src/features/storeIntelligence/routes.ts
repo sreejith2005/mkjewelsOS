@@ -1,8 +1,8 @@
 /** Store Intelligence lives under the existing Sales Recording page id and path. */
 export const SI_BASE = "/sales-recording";
-export type SiView = "today" | "record" | "conversations" | "conversation" | "actions" | "coaching" | "insights" | "devices" | "settings";
+export type SiView = "today" | "record" | "conversations" | "conversation" | "live" | "actions" | "coaching" | "insights" | "devices" | "settings";
 /** Developer Mode parts (sales_recording.<part>). Coaching is a page of Analytics; the others are tabs. */
-export const SI_TABS = ["today", "conversations", "actions", "coaching", "insights", "devices", "settings"] as const satisfies readonly SiView[];
+export const SI_TABS = ["today", "conversations", "live", "actions", "coaching", "insights", "devices", "settings"] as const satisfies readonly SiView[];
 export const DETAIL_TABS = ["review", "transcript"] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 export const INSIGHT_VIEWS = ["sales", "coaching", "customers", "leadership", "rankings"] as const;
@@ -10,7 +10,7 @@ export type InsightView = (typeof INSIGHT_VIEWS)[number];
 
 export type SiRoute = Readonly<{ view: SiView; sessionId?: string; tab: DetailTab; insight: InsightView }>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PAGES = ["record", "conversations", "actions", "insights", "devices", "settings"] as const satisfies readonly SiView[];
+const PAGES = ["record", "conversations", "live", "actions", "insights", "devices", "settings"] as const satisfies readonly SiView[];
 
 export function parseSiRoute(path: string, search: string): SiRoute {
   const params = new URLSearchParams(search);
@@ -19,6 +19,7 @@ export function parseSiRoute(path: string, search: string): SiRoute {
   // The old Coaching page is now a page of Analytics; its links still open it.
   const insight = first === "coaching" ? "coaching" : INSIGHT_VIEWS.find((value) => value === params.get("view")) ?? "sales";
   if (first === "conversations" && second && UUID.test(second)) return { view: "conversation", sessionId: second, tab, insight };
+  if (first === "live" && second && UUID.test(second)) return { view: "live", sessionId: second, tab, insight };
   return { view: first === "coaching" ? "insights" : PAGES.find((value) => value === first) ?? "today", tab, insight };
 }
 
@@ -27,6 +28,8 @@ export const siPath = {
   record: () => `${SI_BASE}/record`,
   conversations: (query = "") => `${SI_BASE}/conversations${query}`,
   conversation: (id: string, tab?: DetailTab) => `${SI_BASE}/conversations/${id}${tab === "transcript" ? "?tab=transcript" : ""}`,
+  /** One running chat (also the link in a live alert), or all of them. */
+  live: (id?: string) => `${SI_BASE}/live${id ? `/${id}` : ""}`,
   actions: () => `${SI_BASE}/actions`,
   /** Analytics filters (siFiltersToQuery) ride along so a filtered view can be shared. */
   insights: (view: InsightView = "sales", filters: URLSearchParams | string = "") => { const query = String(filters); return `${SI_BASE}/insights?view=${view}${query ? `&${query}` : ""}`; },

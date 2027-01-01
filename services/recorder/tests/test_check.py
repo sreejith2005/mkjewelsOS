@@ -135,3 +135,27 @@ def test_silence_that_sarvam_cannot_transcribe_still_proves_the_key(server, caps
     assert asyncio.run(check.main()) == 0 and 'accepts the key' in capsys.readouterr().out
     GPU.code = 'speech_key_refused'
     assert asyncio.run(check.main()) == 1 and 'Sarvam does not know the key' in capsys.readouterr().out
+
+
+def test_the_live_part_is_tried_with_its_own_service_and_its_reasons(server, capsys, monkeypatch):
+    from hearing import Deaf
+    monkeypatch.setenv('RECORDER_LIVE_ENGINE', 'soniox')
+
+    class Ear:
+        provider, model, url, ended, refuse = 'soniox', 'stt-rt-v6', 'wss://stt-rt.in.soniox.com/x', 'finished', None
+        async def hear(self, pcm, at, speaking):
+            if self.refuse: raise Deaf(self.refuse)
+        async def close(self): pass
+
+    class Watching(Model):
+        async def complete(self, system, user):
+            if 'going on right now' not in system: return await super().complete(system, user)
+            return json.dumps({'voices': {'1-1': 'salesperson', '1-2': 'customer'}, 'who': {}, 'unclear': False, 'alerts': [{'kind': 'leaving', 'n': 2, 'do': 'Show a lighter set now.'}],
+                               'lines': [{'n': n, 'lang': 'hi', 'english': f'Line {n}'} for n in (1, 2, 3)]})
+    monkeypatch.setattr(check, 'ear', lambda say: Ear())
+    monkeypatch.setattr(check, '_analyzer', lambda prefix: Watching())
+    assert asyncio.run(check.main()) == 0
+    said = capsys.readouterr().out
+    assert 'Live text' in said and 'in India' in said and 'alert “leaving”: Show a lighter set now.' in said
+    Ear.refuse = 'speech_key_refused'
+    assert asyncio.run(check.main()) == 1 and 'NOT OK  Live text: Soniox does not know the key' in capsys.readouterr().out

@@ -29,7 +29,7 @@ export function daysOf(data: SiAnalytics) {
 }
 
 /** How this month is going, what needs you, and the latest chats. */
-export function HomeView({ canRecordUi, navigate }: { canRecordUi: boolean; navigate: (path: string) => void }) {
+export function HomeView({ canLive = false, canRecordUi, navigate }: { canLive?: boolean; canRecordUi: boolean; navigate: (path: string) => void }) {
   const today = useLoad(fetchToday, [], 20_000);
   const t = today.data;
   if (today.error && !t) return <ErrorState message={today.error} onRetry={today.reload} />;
@@ -38,6 +38,7 @@ export function HomeView({ canRecordUi, navigate }: { canRecordUi: boolean; navi
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <PageTitle>Store Intelligence</PageTitle>
+      {canLive && t.today.recording ? <Button className="min-h-12 w-full sm:w-auto" onClick={() => navigate(siPath.live())} type="button" variant="secondary"><span aria-hidden className="size-2.5 animate-pulse rounded-full bg-danger motion-reduce:animate-none" />{t.today.recording} live now</Button> : null}
       {canRecordUi && t.can_record ? <Button className="min-h-12 w-full px-6 text-base sm:w-auto" onClick={() => navigate(siPath.record())} type="button"><Mic aria-hidden className="size-5" />Start conversation</Button> : null}
     </div>
     {!t.pilot_enabled ? <Notice>Recording is switched off for the business.</Notice> : null}

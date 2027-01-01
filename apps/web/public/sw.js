@@ -6,7 +6,10 @@ self.addEventListener("activate", (event) => { event.waitUntil(self.clients.clai
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* shown with the general text below */ }
+  // An alert about a sale that is going on stays on the screen until somebody presses it.
+  const urgent = typeof data.link === "string" && data.link.startsWith("/sales-recording/live");
   event.waitUntil(self.registration.showNotification(data.title || "JewelOS", {
+    requireInteraction: urgent, ...(urgent ? { vibrate: [300, 150, 300, 150, 300] } : {}),
     body: data.message || "You have a new notification.",
     icon: "/icon-192.png", badge: "/icon-192.png", tag: data.id || undefined, data: { link: data.link },
   }));

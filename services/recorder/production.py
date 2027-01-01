@@ -1,8 +1,10 @@
 """Production entry points. No local/test backend or plaintext mode can be selected here."""
 import asyncio
 import os
-from adapters import EdgeBoundary,S3Objects,PrivateGPU,PrivateAnalyzer,BedrockAnalyzer,OllamaAnalyzer
+from adapters import EdgeBoundary,LiveLine,S3Objects,PrivateGPU,PrivateAnalyzer,BedrockAnalyzer,OllamaAnalyzer
 from analysis import AnalysisWorker
+from hearing import SarvamEar,SonioxEar,TERMS
+from live import Desk,create_live
 from readable import Reader
 from recorder import Settings,create_app
 from worker import Worker
@@ -18,7 +20,30 @@ def app():
     origins=tuple(v.strip() for v in os.environ['RECORDER_ORIGINS'].split(',') if v.strip())
     if not origins or any(not v.startswith('https://') for v in origins):
         raise ValueError('Exact HTTPS web origins required')
-    return create_app(Settings(origins=origins),*dependencies())
+    follow=LiveLine(os.environ['RECORDER_LIVE_URL'],os.environ['RECORDER_GPU_TOKEN']) if live_engine()!='off' else None
+    return create_app(Settings(origins=origins),*dependencies(),follow)
+
+
+def live_engine() -> str:
+    engine=os.environ.get('RECORDER_LIVE_ENGINE') or 'off'
+    if engine not in ('off','sarvam','soniox'):
+        raise ValueError('RECORDER_LIVE_ENGINE must be soniox, sarvam or off')
+    return engine
+
+
+def ear(say):
+    """The service that hears running conversations."""
+    terms=tuple(t.strip() for t in os.environ.get('PROCESSOR_KEYTERMS','').split(',') if t.strip()) or TERMS
+    if live_engine()=='soniox':
+        return SonioxEar(os.environ['PROCESSOR_SONIOX_KEY'],say,os.environ.get('RECORDER_SONIOX_HOST') or 'stt-rt.in.soniox.com',os.environ.get('RECORDER_SONIOX_MODEL') or 'stt-rt-v6',
+                         tuple(v.strip() for v in (os.environ.get('RECORDER_LIVE_LANGUAGES') or 'en,hi,mr,gu').split(',') if v.strip()),terms)
+    return SarvamEar(os.environ['PROCESSOR_SARVAM_KEY'],say,os.environ.get('PROCESSOR_SARVAM_MODEL') or 'saaras:v4',os.environ.get('PROCESSOR_SARVAM_LANGUAGE') or 'unknown',terms)
+
+
+def live():
+    """Text and alerts while a conversation is going on."""
+    edge=EdgeBoundary(os.environ['RECORDER_EDGE_URL'],os.environ['RECORDER_BACKEND_SECRET'])
+    return create_live(os.environ['RECORDER_GPU_TOKEN'],Desk(edge,ear,_analyzer('RECORDER_WATCHER'),_analyzer('RECORDER_WATCHER','flex')))
 
 
 async def worker_main():
@@ -35,12 +60,12 @@ def _hosts(prefix: str) -> tuple[str,...]:
     return tuple(v.strip() for v in os.environ[prefix+'_HOSTS'].split(',') if v.strip())
 
 
-def _analyzer(prefix: str):
+def _analyzer(prefix: str, tier: str = ''):
     """The model that reads transcripts. Changing it is configuration only: <prefix>_KIND and <prefix>_MODEL."""
     kind=os.environ.get(prefix+'_KIND','gateway')
     if kind=='bedrock':
         read,_,written=os.environ.get(prefix+'_PRICE','').partition(',')
-        return BedrockAnalyzer(os.environ[prefix+'_REGION'],os.environ[prefix+'_MODEL'],os.environ.get(prefix+'_EFFORT',''),tier=os.environ.get(prefix+'_TIER',''),
+        return BedrockAnalyzer(os.environ[prefix+'_REGION'],os.environ[prefix+'_MODEL'],os.environ.get(prefix+'_EFFORT',''),tier=tier or os.environ.get(prefix+'_TIER',''),
                                price=(float(read),float(written)) if read and written else None)
     if kind=='ollama':
         think={'true':True,'false':False}.get(os.environ.get(prefix+'_THINK',''))

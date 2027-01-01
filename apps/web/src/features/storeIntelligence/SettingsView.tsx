@@ -7,7 +7,8 @@ import { LinkButton } from "@/components/kit";
 import { PageTitle } from "@/components/shell/sectionChrome";
 import { Button, Notice } from "@/components/ui";
 import { ScoreSettings } from "@/features/recording/ScoreSettings";
-import { Drawer, ErrorState, Panel, SkeletonRows, StatStrip, useFlash } from "./ui";
+import { LiveSettingsPanel } from "./LiveSettings";
+import { Drawer, ErrorState, Panel, SkeletonRows, StatStrip, Tick, TickList, useFlash } from "./ui";
 import { useLoad } from "./useLoad";
 
 export function SettingsView({ navigate }: { navigate: (path: string) => void }) {
@@ -32,6 +33,7 @@ export function SettingsView({ navigate }: { navigate: (path: string) => void })
       </dl>
       {hasPermission(access, "permissions.manage") ? <LinkButton className="mt-2" onClick={() => navigate("/settings/permissions")}>Manage permissions</LinkButton> : null}
     </Panel>
+    <LiveSettingsPanel onSaved={setFlash} />
     <AverageSale onSaved={() => { setFlash("Average sale saved."); settings.reload(); }} settings={s} />
     <ScoreSettings />
     <Panel info={`Hidden before the AI reads a transcript: ${REDACTION_RULES.join(", ").toLowerCase()}.`} title="Processing">
@@ -62,33 +64,27 @@ function AverageSale({ settings, onSaved }: { settings: WorkspaceSettings; onSav
 function AccessDrawer({ settings, onClose, onSaved }: { settings: WorkspaceSettings; onClose: () => void; onSaved: () => void }) {
   const choices = settings.choices!; // Only opened when the server sent choices.
   const [enabled, setEnabled] = useState(settings.config.enabled);
-  const [people, setPeople] = useState(() => new Set(settings.config.employees.map((e) => e.id)));
-  const [branches, setBranches] = useState(() => new Set(settings.config.branches.map((b) => b.id)));
+  const [people, setPeople] = useState(() => settings.config.employees.map((e) => e.id));
+  const [branches, setBranches] = useState(() => settings.config.branches.map((b) => b.id));
   const [days, setDays] = useState(String(settings.config.retention_days));
   const [alerts, setAlerts] = useState(settings.config.coaching_enabled);
-  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const toggle = (set: Set<string>, id: string) => { const next = new Set(set); if (next.has(id)) next.delete(id); else next.add(id); return next; };
   const save = async () => {
     const retention = Number(days);
     if (!Number.isInteger(retention) || retention < 1 || retention > 90) { setError("Keep audio for 1 to 90 days."); return; }
     setBusy(true); setError(null);
-    try { await saveRecordingAccess({ enabled, employeeIds: [...people], branchIds: [...branches], retentionDays: retention, coachingEnabled: alerts }); onSaved(); }
+    try { await saveRecordingAccess({ enabled, employeeIds: people, branchIds: branches, retentionDays: retention, coachingEnabled: alerts }); onSaved(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Not saved."); } finally { setBusy(false); }
   };
-  const shown = choices.employees.filter((e) => e.name.toLowerCase().includes(filter.trim().toLowerCase()));
   return <Drawer footer={<><Button className="flex-1" onClick={onClose} type="button" variant="ghost">Cancel</Button><Button className="flex-1" disabled={busy} onClick={() => void save()} type="button">{busy ? "Saving…" : "Save"}</Button></>} onClose={onClose} title="Recording">
     <div className="space-y-5">
       {error ? <Notice tone="danger">{error}</Notice> : null}
-      <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-task-text"><input checked={enabled} className="size-5 accent-gold" data-autofocus onChange={(e) => setEnabled(e.target.checked)} type="checkbox" />Recording on</label>
+      <Tick checked={enabled} onChange={setEnabled}>Recording on</Tick>
       <label className="block"><span className="label">Keep audio for (days)</span><input className="field" inputMode="numeric" max={90} min={1} onChange={(e) => setDays(e.target.value)} type="number" value={days} /></label>
-      <label className="flex min-h-11 items-center gap-3 text-sm text-task-text"><input checked={alerts} className="size-5 accent-gold" onChange={(e) => setAlerts(e.target.checked)} type="checkbox" />Tell managers about serious SOP issues</label>
-      <fieldset><legend className="label">Stores ({branches.size})</legend>
-        <div className="space-y-1">{choices.branches.map((b) => <label className="flex min-h-11 items-center gap-3 text-sm text-task-text" key={b.id}><input checked={branches.has(b.id)} className="size-5 accent-gold" onChange={() => setBranches(toggle(branches, b.id))} type="checkbox" />{b.name}</label>)}</div></fieldset>
-      <fieldset><legend className="label">People ({people.size})</legend>
-        <input aria-label="Find a person" className="field mb-2" onChange={(e) => setFilter(e.target.value)} placeholder="Find a person" type="search" value={filter} />
-        <div className="space-y-1">{shown.map((e) => <label className="flex min-h-11 items-center gap-3 text-sm text-task-text" key={e.id}><input checked={people.has(e.id)} className="size-5 accent-gold" onChange={() => setPeople(toggle(people, e.id))} type="checkbox" />{e.name}</label>)}</div></fieldset>
+      <Tick checked={alerts} onChange={setAlerts}>Tell managers about serious SOP issues after a chat</Tick>
+      <TickList chosen={branches} items={choices.branches} label="Stores" onChange={setBranches} />
+      <TickList chosen={people} find items={choices.employees} label="People" onChange={setPeople} />
     </div>
   </Drawer>;
 }

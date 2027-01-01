@@ -6,7 +6,7 @@ x-logging: &logging
   driver: json-file
   options: { max-size: 10m, max-file: "3" }
 
-# Three services run this image. Only `ingest` builds it: three builds of one name at once can end in "already exists".
+# Four services run this image. Only `ingest` builds it: three builds of one name at once can end in "already exists".
 x-recorder: &recorder
   image: jewelos-recorder
   pull_policy: never
@@ -16,7 +16,9 @@ x-recorder: &recorder
     RECORDER_GPU_URL: http://processor:8443/v1/transcribe
     RECORDER_GPU_HOSTS: processor
     RECORDER_FINALIZE_TRANSCRIPTS: "true"
-    PROCESSOR_SARVAM_KEY: "" # Only the speech service gets these two.
+    RECORDER_LIVE_URL: http://live:8090/v1/live
+    PROCESSOR_SARVAM_KEY: "" # Only the services that turn speech into text get these three.
+    PROCESSOR_SONIOX_KEY: ""
     PROCESSOR_HF_TOKEN: ""
   read_only: true
   tmpfs: [/tmp]
@@ -56,6 +58,19 @@ services:
   analysis:
     <<: *recorder
     command: ["python", "production.py", "analysis"]
+
+  # Follows conversations while they are going on: live text and alerts (RECORDER_LIVE_ENGINE). Gets the audio from `ingest`.
+  live:
+    <<: *recorder
+    profiles: [live]
+    command: ["uvicorn", "production:live", "--factory", "--host", "0.0.0.0", "--port", "8090", "--no-access-log", "--timeout-graceful-shutdown", "5"]
+    stop_grace_period: 40s # Time to write the last lines.
+    environment:
+      RECORDER_GPU_URL: http://processor:8443/v1/transcribe
+      RECORDER_GPU_HOSTS: processor
+      PROCESSOR_SARVAM_KEY: ${PROCESSOR_SARVAM_KEY:-}
+      PROCESSOR_SONIOX_KEY: ${PROCESSOR_SONIOX_KEY:-}
+      PROCESSOR_HF_TOKEN: ""
 
   # Speech to text and speakers. One of the next two runs, and answers to the name "processor". Audio reaches it as
   # short-lived signed links; it is given no JewelOS secret.

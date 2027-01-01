@@ -13,6 +13,7 @@ recording are in `docs/RECORDING_PILOT.md`, every server setting in `services/re
 | 6 | Start the programs and connect Supabase | The server, Supabase |
 | 7 | Switch recording on | JewelOS > Store Intelligence > Settings |
 | 8 | First recording and what to check on each tab | Your phone, JewelOS |
+| 8a | Follow chats live and get alerts | The server, JewelOS, the managers' phones |
 | 9 | Show it | A laptop and a phone |
 | 10 | Set up the salespeople's phones | Each phone |
 | 11 | Change the models | The server |
@@ -22,7 +23,9 @@ Phone (JewelOS app)  --audio, 2 seconds at a time-->  ingest  -->  S3 (private, 
                                                         |  receipts
                                                         v
                                                  Supabase (jewelos-prod)  <--  JewelOS web pages
-                                                        ^
+                                                        ^                 -->  alerts on phones and browsers
+             live ----> Sarvam or Soniox: text while the chat goes on
+                    --> Bedrock (Mumbai): English, names, and whether a manager should come now
              worker --> speech --> Sarvam (India): text and speakers
                     --> Bedrock (Mumbai): Roman letters, English, who is the salesperson
              analysis --> Bedrock (Mumbai): review and score
@@ -171,10 +174,11 @@ nslookup rec.mkjewels.net
    OK      Review and score: openai.gpt-oss-120b-1:0
    ```
 
+   With live text (step 8a) two more lines follow: **Live text** and **Live English and alerts**, with the alert the model made of three test lines.
    A line with NOT OK says what to do. Check again at any time:
 
    ```bash
-   sudo docker compose run --rm analysis python check.py
+   sudo docker compose run --rm live python check.py      # "analysis" instead of "live" when live text is off
    ```
 
    If speech to text fails only with **No retention**, set Sarvam's Data policy to **1 day** and check again.
@@ -232,6 +236,44 @@ the customer. Talk normally in Hindi, English or both, and say things the review
 Then one short chat each in Marathi, Gujarati and Sindhi, and one that changes between Hindi and Gujarati. Compare **Original** with what was said, and
 **English** with what was meant. Which script Sarvam writes Sindhi in, and how it handles a change of language within one chat, is not documented.
 
+## 8a. Follow chats live and get alerts
+
+Managers and Directors read a chat a few seconds after it is said, and their phone tells them when a sale is about to be lost, so that somebody
+can go over while the customer is still there. Everything is off until it is switched on here.
+
+**How it works.** The server turns the audio into text while it arrives. A language model puts it into English, says who is speaking, and looks
+for eight things: the customer may leave without buying, a price worry is not answered, the customer wants the manager, the customer is not treated
+well, a wrong or risky promise, a chance to sell more is missed, the customer compares with another shop, a high-value customer. Words that sound
+like trouble are looked at within seconds, everything else within a minute (within 15 seconds while somebody is watching). At most one alert in ten seconds,
+one of a kind in ten minutes and eight in an hour.
+
+1. **The speech service.** On the server, as in step 12 "Newer code"; `setup.sh` asks once: **Live text while a chat goes on**. Later: `sudo bash setup.sh live`.
+
+   | Answer | What it is | Price of an hour of talk |
+   | --- | --- | --- |
+   | `sarvam` | The Sarvam key you have. Knows Sindhi. Cannot tell voices apart: who is speaking is decided from the words | ₹29.40 |
+   | `soniox` | Needs an account at console.soniox.com. Tells the voices apart. Hindi, Marathi, Gujarati, English, Urdu, Punjabi; **no Sindhi** | ₹11.40 |
+   | `off` | No live text | 0 |
+
+   For Soniox: make an account, ask for **India** under **Security & compliance > Region access**, wait for the approval, make a project in India, and a
+   key in it. Type the key only on the server. A key of another country is refused unless you answer `yes`, because the audio would leave India.
+   Until India is approved, take `sarvam`.
+2. **JewelOS, as Super Admin: Store Intelligence > Settings > Live > Change.** **Live text while a chat goes on**, **Live alerts**, which alerts, and who is told:
+   **The manager and the Directors of the store** (the store's manager in **Users > Branches & departments**, people with the role Manager in that store, and the Directors who were
+   given the store or its franchise), and under **Also tell** anybody else who may review recordings. The page then names the people for each store; **Nobody** in red means that
+   no one would hear of it. For a first test, untick the store's people and choose only yourself. Nobody is ever told about their own chat.
+3. **Send me a test alert** on the same page. It should reach your phone within a minute. If not: the JewelOS app needs notifications allowed and **Keep JewelOS running**;
+   an iPhone or a computer needs browser alerts allowed.
+4. **The Android app** after this change asks for alerts every 10 seconds while a chat you would be told about goes on (the older one: every minute). Publish it with `scripts/release-mobile.ps1`.
+5. **Try it:** one phone records, a manager has **Live** open on another device. Say: "यह तो बहुत महंगा है, हम बाद में सोचेंगे". The alert shows the words and what to do; **I'm on it** tells the others.
+6. **Finished transcript** decides the cost (step 13). **Listen again after the chat** keeps the transcript as it is today. **Use the live text** saves that second listening; when a part was
+   missed, was garbled, or Sindhi was spoken with Soniox, the chat is listened to again by itself. Before choosing it, record five chats with **Listen again**, and compare **Live** with the finished transcript.
+
+Who may see it: **Follow chats live and get live alerts** and **Review branch recordings** in Permission management (Super Admin, Admin and Manager have both), for their own stores. The salesperson has no
+live screen. Live text and alerts are erased with the chat.
+
+Tell the staff that managers can follow chats live, and make sure that the notice to customers covers it, and Soniox if you use it.
+
 ## 9. Show it
 
 The day before: do step 8, then record six to eight role plays of two to four minutes with different people and endings (sold, comes back,
@@ -282,6 +324,8 @@ sudo bash setup.sh        # starts the change and checks it
 | --- | --- |
 | Claude for the reviews (works in the owner's account, about six times the price) | `RECORDER_ANALYZER_MODEL=in.anthropic.claude-haiku-4-5-20251001-v1:0` |
 | The newest Claude, once AWS has opened it for the account | `RECORDER_ANALYZER_MODEL=in.anthropic.claude-haiku-5-5` or `in.anthropic.claude-sonnet-5-6` |
+| Another service for the live text | `sudo bash setup.sh live` (step 8a) |
+| Another model for the live English and alerts | `RECORDER_WATCHER_MODEL=`. It must answer within a few seconds |
 | Back to the standard | `RECORDER_ANALYZER_MODEL=openai.gpt-oss-120b-1:0`, `RECORDER_ANALYZER_EFFORT=` empty |
 | Another Bedrock model | `RECORDER_ANALYZER_MODEL=` its model id in Mumbai, or a profile id that starts with `in.`. Others are refused on purpose, so that chats stay in India |
 | A second model when the first fails | the three `RECORDER_ANALYZER_FALLBACK_` lines. Its reviews always wait for a manager |
@@ -308,7 +352,7 @@ The prompts are `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a ch
   cd /opt/jewelos/app && sudo git pull && cd services/recorder/deploy && sudo bash setup.sh
   ```
 
-- **Logs:** `sudo docker compose ps` and `sudo docker compose logs --tail 50 worker` (or `ingest`, `analysis`, `speech`, `caddy`).
+- **Logs:** `sudo docker compose ps` and `sudo docker compose logs --tail 50 worker` (or `ingest`, `live`, `analysis`, `speech`, `caddy`).
   They hold codes, never words or audio.
 - **Changing the stack** (size, days): **CloudFormation > Update**, same template. AWS may put a new server in place of the
   old one. Connect again and run `setup.sh`: it restores the settings from AWS Parameter Store. Audio and texts are not on the server.
@@ -326,6 +370,9 @@ The prompts are `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a ch
 | It stays in "Being prepared" | The check of step 6.5: usually no Sarvam credit or a refused key |
 | Lines in another language without English | The line "English and who is who" of the check |
 | No **Cost of this chat** | The chat is from before the server had this update, or the person lacks "See Store Intelligence analytics for every branch". "?" means the model has no price in `.env` |
+| "There is no live text for this chat" | Live text was off when it began, or the server was just restarted. The finished transcript is not affected. Otherwise run the check |
+| Live text, but nobody gets an alert | **Settings > Live**: is somebody named for the store? Then **Send me a test alert** |
+| Too many alerts | Untick kinds in **Settings > Live > Change**, and press **Not useful** on the wrong ones: they show what to change in `services/recorder/watch.py` |
 | Text but no review | **Turn analysis on**; under 25 words there is none |
 | `readyz` answers `unavailable` | Run the check. Afterwards look at "Failed, 7 days" in Settings |
 | No certificate for the address | Step 5; then `sudo docker compose restart caddy` |
@@ -352,7 +399,19 @@ that step, so an hour with quiet stretches costs less. JewelOS shows the real fi
 | Amazon Bedrock, gpt-oss-120b: English, names and review*, at the half-price tier. Twice that when the tier is not free; almost nothing for a chat in English, apart from the review (about ₹0.15) | ₹2.30 |
 | Storing the audio, with 7 days kept* | ₹0.90 |
 
-**Whole months, with 18% GST on everything***
+**With live text (step 8a), for each hour of conversation***. English, names and alerts cost about ₹4, or ₹10 while somebody watches.
+
+| Live text by | Finished transcript | Cost an hour |
+| --- | --- | --- |
+| Soniox | The live text | ₹17 to ₹23 |
+| Sarvam | The live text | ₹35 to ₹41 |
+| No live text | as above | ₹39 |
+| Soniox | Listened to again by Sarvam | ₹54 to ₹60 |
+| Sarvam | Listened to again by Sarvam | ₹72 to ₹78 |
+
+A stream at Soniox is paid for as long as it is open, so it is closed when nobody has spoken for a minute. One recording can last 4 hours; for a longer day press **Record another chat**.
+
+**Whole months without live text, with 18% GST on everything***
 
 | Use | Hours | Before tax | With GST |
 | --- | --- | --- | --- |
@@ -389,6 +448,8 @@ record `store`, then the old tokens (Telegram, Hugging Face, Gemini) and the old
 
 ## 16. Not built, not proven
 
+- Live text and alerts (8a) have been tried only with stand-ins for Soniox, Sarvam's short clips and the model. Which of Soniox and Sarvam understands your customers better is not known: no
+  independent test compares them in Hindi, Marathi or Gujarati. Step 8a.6 is that test.
 - Sarvam, Bedrock and a real phone have not been tried with this code: the tests use stand-ins with the same interface. Steps 6 and 8 are that test.
 - The link from a chat to the client's profile. It needs a decision first: chats are erased after at most 90 days, so a
   profile can keep the summary, products, budget and outcome longer only if the consent says so.

@@ -18,10 +18,12 @@ from uuid import uuid4
 from adapters import EdgeBoundary, PrivateGPU
 from analysis import analyze_job
 from costs import speech as speech_cost, taken
-from production import _analyzer, _hosts, dependencies
+from hearing import Deaf
+from production import _analyzer, _hosts, dependencies, ear, live_engine
 from readable import Reader
 from recorder import Fault
 from transcript import build_revision_segments
+from watch import KINDS, Watcher, prompt
 
 CHUNK = 64000
 HELP = {
@@ -39,6 +41,10 @@ HELP = {
     'speech_job_failed': 'Sarvam could not transcribe the recording. Try again.',
     'speech_timeout': 'Sarvam took too long. Try again later.',
     'speech_unavailable': 'Sarvam could not be reached or had a problem. Try again in a few minutes.',
+    'soniox_key_refused': 'Soniox does not know the key, or it belongs to another region. Run  sudo bash setup.sh live  and paste a key of your project in India (console.soniox.com).',
+    'soniox_no_credit': 'The Soniox account has no credit left. Add some at console.soniox.com. Until then chats are only turned into text when they are finished.',
+    'soniox_request_refused': 'Soniox did not accept the request. Check RECORDER_SONIOX_MODEL and RECORDER_LIVE_LANGUAGES.',
+    'soniox_unavailable': 'Soniox could not be reached or had a problem. Try again in a few minutes.',
     'analyzer_access_denied': 'Amazon Bedrock refused this model for this account. AWS opens the newest Claude models account by account (ask AWS Sales); older ones need the first-use form. openai.gpt-oss-120b-1:0 needs neither. Use a model in Mumbai or an id that starts with in.',
     'analyzer_model_not_found': 'No model with that name, or the first-use form for an older Claude model was not sent yet (it takes up to 15 minutes to count). Check RECORDER_ANALYZER_MODEL. For Ollama run setup.sh, which downloads the model.',
     'analyzer_request_invalid': 'The model did not accept the request. Check RECORDER_ANALYZER_MODEL and leave RECORDER_ANALYZER_EFFORT empty.',
@@ -68,6 +74,12 @@ RUBRIC = [
     {'key': 'needs_discovery', 'label': 'Needs Discovery', 'weight': 30, 'description': 'Occasion, budget and taste.', 'checks': [{'key': 'budget_asked', 'label': 'Asked the budget'}]},
     {'key': 'closing_follow_up', 'label': 'Closing & Follow-up', 'weight': 30, 'description': 'Asked for the decision or a next step.', 'checks': [{'key': 'next_step', 'label': 'Agreed a next step'}]},
 ]
+# A customer who is about to go, and nobody who does anything about it.
+TROUBLE = [
+    ('1-1', 'यह set पाँच लाख का है, making charges अलग से।'),
+    ('1-2', 'बहुत महंगा है। रहने दो, हम बाद में सोचेंगे।'),
+    ('1-1', 'ठीक है, जैसी आपकी मर्ज़ी।'),
+]
 failed = False
 spent: list[dict] = []
 
@@ -77,7 +89,7 @@ async def step(name: str, work):
     started = time.monotonic()
     try:
         note = await work
-    except Fault as exc:
+    except (Fault, Deaf) as exc:
         failed = True
         print(f'  NOT OK  {name}: {HELP.get(exc.code, exc.code)}')
         if getattr(exc, 'details', None):   # Places in the form, never words.
@@ -185,6 +197,34 @@ async def main() -> int:
         return ('salesperson and customer told apart\n' + '\n'.join(f"            {line['language'][:2]}  {line['text']}  =  {line['translation_en']}" for line in lines[:-1]),)
     if os.environ.get('RECORDER_READABLE') == 'true':
         await step('English and who is who', readable())
+
+    async def listening():
+        heard = ear(lambda *_: None)
+        try:
+            if heard.provider == 'sarvam':
+                await heard._ask(bytes(CHUNK // 2))
+            else:
+                await heard.hear(bytes(CHUNK // 2), 0, [True] * 10)
+                await heard.close()
+                if heard.ended != 'finished':
+                    raise Deaf(heard.ended or 'speech_unavailable')
+        except Deaf as exc:
+            raise Deaf(exc.code.replace('speech_', 'soniox_') if heard.provider == 'soniox' else exc.code) from None
+        return (f"{heard.provider}, {heard.model}{', in India' if '.in.' in getattr(heard, 'url', '') else ''}",)
+
+    async def watching():
+        watcher, model = Watcher(), _analyzer('RECORDER_WATCHER')
+        for n, (voice, text) in enumerate(TROUBLE):
+            watcher.add(n * 4000, n * 4000 + 3000, text, voice, 'hi', -30)
+        ask, question = watcher.question()
+        alert = watcher.answer(ask, await model.complete(prompt(list(KINDS)), question), list(KINDS))
+        spent.extend(taken('watch', model))
+        if not all(line['translation_en'] for line in watcher.lines.values()):
+            raise ValueError(f'{model.model} answered, but not in the form that was asked for')
+        return (f"alert “{alert['kind']}”: {alert['advice']}" if alert else 'no alert for the test lines; the real ones may differ',)
+    if live_engine() != 'off':
+        await step('Live text', listening())
+        await step('Live English and alerts', watching())
 
     async def review():
         analyzer = _analyzer('RECORDER_ANALYZER')

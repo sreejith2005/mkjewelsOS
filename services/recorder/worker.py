@@ -10,6 +10,7 @@ from costs import speech, taken
 from lease import idle_pause, keep_lease
 from recorder import Boundary, Objects, Fault, integer, object_key, scope_from_session
 from transcript import SEGMENT_NAMESPACE, build_revision_segments, processor_metadata
+from watch import live_segments
 
 
 def critical_signal(segment: dict[str, Any]) -> str | None:
@@ -99,11 +100,13 @@ class Worker:
                     if job['kind']=='provisional' and seq not in (job['sequence']-1,job['sequence']):
                         continue
                     manifest.append({**chunk,'url':await self.objects.signed_read(chunk['object_key'])})
-                raw = await self.processor.transcribe(job,manifest)
+                # Followed live from the first to the last second, and the owner chose to use that text: nothing is listened to again.
+                live = job.get('live') if final and isinstance(job.get('live'),dict) and manifest else None
+                raw = {'segments':live_segments(live['lines'],[c['sequence'] for c in manifest]),'provider':live.get('provider'),'model':live.get('model')} if live else await self.processor.transcribe(job,manifest)
                 result, stt_meta = processor_metadata(raw)
                 if not isinstance(result,list) or len(result)>7200:
                     raise Fault(422,'invalid_processor_response')
-                if final and self.reader and self.finalize_transcripts:
+                if final and not live and self.reader and self.finalize_transcripts:
                     taken('read', self.reader.model)  # What an earlier, broken-off conversation left behind.
                     await self.reader.prepare(result)
                 seen=set()
@@ -134,7 +137,7 @@ class Worker:
                     # Immutable machine revision with speakers, offsets and confidence;
                     # idempotent on identical content, so a retried job is safe.
                     usage = speech(stt_meta['stt_provider'],stt_meta['stt_model'],raw.get('billed_seconds') if isinstance(raw,dict) else None)
-                    await self.boundary.call('transcript_finalize',{**claims,**lease,**stt_meta,'usage':usage+(taken('read',self.reader.model) if self.reader else []),
+                    await self.boundary.call('transcript_finalize',{**claims,**lease,**stt_meta,'usage':usage+(taken('read',self.reader.model) if self.reader and not live else []),
                         'segments':await self._with_voices(build_revision_segments(claims['session_id'],result))})
                 # No alerts until the complete final result and canonical event writes
                 # have succeeded. SQL independently checks opt-in, final evidence,

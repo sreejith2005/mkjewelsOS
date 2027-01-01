@@ -48,6 +48,12 @@ class Objects(Protocol):
     async def health(self) -> bool: ...
 
 
+class Live(Protocol):
+    """Hears a conversation while it is going on (live.py). Takes what it is given at once and never fails."""
+    def piece(self, claims: dict[str, str], sequence: int, data: bytes) -> None: ...
+    def end(self, claims: dict[str, str], last: int) -> None: ...
+
+
 @dataclass(frozen=True)
 class Settings:
     allow_loopback_http: bool = False  # Test injection only; never enabled by environment factory.
@@ -103,8 +109,8 @@ class BodyLimit:
 
 
 class Ingestion:
-    def __init__(self, settings: Settings, boundary: Boundary, objects: Objects):
-        self.settings, self.boundary, self.objects = settings, boundary, objects
+    def __init__(self, settings: Settings, boundary: Boundary, objects: Objects, live: Live | None = None):
+        self.settings, self.boundary, self.objects, self.live = settings, boundary, objects, live
         self.leases: dict[str, tuple[float, dict[str, str]]] = {}
         self.lease_lock = asyncio.Lock()
         self.inflight = 0
@@ -212,7 +218,10 @@ class Ingestion:
             async with asyncio.timeout(self.settings.request_timeout):
                 if kind == 'commit':
                     last = integer(body.get('last_sequence'), -1, 7199)
-                    return await self.boundary.call('commit', {**claims, 'last_sequence': last})
+                    result = await self.boundary.call('commit', {**claims, 'last_sequence': last})
+                    if self.live:
+                        self.live.end(claims, last)
+                    return result
                 if kind != 'chunk':
                     raise Fault(422, 'unknown_message')
                 if any(body.get(key) != value for key, value in claims.items()):
@@ -236,14 +245,17 @@ class Ingestion:
                 await self.boundary.call('check_chunk', receipt)
                 await self.objects.put(key, data, digest)
                 # ACK only follows both durable object and canonical transaction (including job enqueue).
-                return await self.boundary.call('chunk', receipt)
+                result = await self.boundary.call('chunk', receipt)
+                if self.live:
+                    self.live.piece(claims, sequence, data)
+                return result
         finally:
             self.inflight -= 1
 
 
-def create_app(settings: Settings, boundary: Boundary, objects: Objects) -> FastAPI:
+def create_app(settings: Settings, boundary: Boundary, objects: Objects, live: Live | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    service = Ingestion(settings, boundary, objects)
+    service = Ingestion(settings, boundary, objects, live)
     app.state.ingestion = service
     app.add_middleware(BodyLimit)
     app.add_middleware(CORSMiddleware, allow_origins=list(settings.origins), allow_methods=['POST','GET'], allow_headers=['Authorization','Content-Type'], allow_credentials=False)
