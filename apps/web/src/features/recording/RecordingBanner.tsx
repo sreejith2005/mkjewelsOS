@@ -19,20 +19,30 @@ export function RecordingBanner({ employeeId, onOpen }: { employeeId: string; on
   }, [isNative, recorder]);
   // Native capture also stops on logout, while its encrypted upload queue remains recoverable.
   useEffect(() => () => { const last = latestNative.current; if (isNative && last.sessionId && last.state === "recording") sendNativeRecorder("recorder.pause", last.sessionId); }, [employeeId, isNative]);
+  // The app needs a ticket when it says so, and once when the page finds a recording it did not see start: after the phone
+  // closed the app, the waiting audio goes on only when it is woken. A running recording keeps the ticket it began with.
+  const session = native.session;
+  const unfinished = isNative && session?.employee_id === employeeId && session.id === native.sessionId && !["idle", "processing"].includes(native.state);
+  const needsTicket = native.network === "ticket_required";
+  const awake = useRef<string | null>(null);
   useEffect(() => {
-    if (!isNative || !native.sessionId || ["idle", "processing"].includes(native.state)) return;
-    const session = native.session;
-    if (!session || session.employee_id !== employeeId || session.id !== native.sessionId) return;
+    if (!unfinished || !session) return;
+    if (native.state === "recording") awake.current = session.id;
+    if (!needsTicket && awake.current === session.id) return;
     let cancelled = false; let pending = false;
     const renew = async () => {
       if (pending) return; pending = true;
-      try { const ticket = await renewRecordingTicket(session); if (!cancelled) sendNativeRecorder("recorder.start", undefined, ticket); }
-      catch { /* Native exposes ticket_required and retains the encrypted queue. */ }
+      try {
+        const ticket = await renewRecordingTicket(session);
+        if (cancelled) return;
+        sendNativeRecorder("recorder.start", undefined, ticket); awake.current = session.id;
+        if (!needsTicket) clearInterval(timer);
+      } catch { /* Native exposes ticket_required and retains the encrypted queue. */ }
       finally { pending = false; }
     };
-    void renew(); const timer = setInterval(() => { void renew(); }, 45_000);
+    const timer = setInterval(() => { void renew(); }, 45_000); void renew();
     return () => { cancelled = true; clearInterval(timer); };
-  }, [employeeId, isNative, native.sessionId, native.state]);
+  }, [unfinished, needsTicket, native.state, session]);
   const state = isNative ? native.state : browser.state;
   if (!["recording", "paused", "saving", "needs_attention"].includes(state)) return null;
   return <button data-recording-active="true" className={`sticky top-0 z-30 flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-sm font-semibold ${state === "recording" ? "bg-danger text-white" : "border-b border-warning bg-task-muted text-task-text"}`} onClick={onOpen} type="button">

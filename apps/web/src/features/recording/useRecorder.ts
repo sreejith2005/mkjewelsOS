@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { RecordingSession } from "@jewelos/core";
+import type { RecordingOwner } from "@jewelos/core";
 import { controlRecordingSession, listRecordingSessions, RecordingStartError, recordingSnapshot, renewRecordingTicket, reportDeviceBattery, startRecordingSession } from "@jewelos/data";
 import { useBatteryReport } from "./battery";
 import { browserRecorder, webCaptureSupported } from "./browserRecorder";
@@ -49,7 +49,7 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
     void load(); return () => { cancelled = true; clearTimeout(timer); };
   }, [activeId, capture.state]);
 
-  const [ownNative, setOwnNative] = useState<RecordingSession | null>(null);
+  const [ownNative, setOwnNative] = useState<RecordingOwner | null>(null);
   useEffect(() => {
     if (!isNative || !native.sessionId) { setOwnNative(null); return; }
     if (native.session?.employee_id === profileId) { setOwnNative(native.session); return; }

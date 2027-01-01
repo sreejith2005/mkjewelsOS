@@ -21,8 +21,10 @@ from fastapi.responses import JSONResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from starlette.websockets import WebSocketDisconnect
 
-MAX_FRAME = 90000
 MAX_CHUNK = 64000
+# One chunk as JSON. Base64 makes it 85,336 characters, and Android writes each "/" in it as "\/": a quiet room is full
+# of "/", so the text can almost double. Caddyfile, Dockerfile and deploy/docker-compose.yml repeat this number.
+MAX_FRAME = 180000
 SCOPE = ('session_id', 'device_id', 'employee_id', 'branch_id', 'tenant_id')
 PLAYBACK_MAX_CHUNKS = 31  # Matches recording_playback_grants (at most a 60-second window).
 PLAYBACK_PER_MINUTE = 60

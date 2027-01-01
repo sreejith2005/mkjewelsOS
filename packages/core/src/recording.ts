@@ -10,6 +10,8 @@ export type RecordingScope = Readonly<{ session_id: string; tenant_id: string; b
 export type RecordingSession = Readonly<Omit<RecordingScope, "session_id"> & {
   id: string; status: RecordingState; next_sequence: number; created_at: string; error_reason: string | null; capture_ended_at?: string | null;
 }>;
+/** Whose recording it is, and on which device. The Android app keeps only this of a session. */
+export type RecordingOwner = Pick<RecordingSession, "id" | "tenant_id" | "branch_id" | "employee_id" | "device_id">;
 export type RecordingTicket = Readonly<{ session: RecordingSession; ticket: string; expires_at: string; upload_url: string; stream_url: string }>;
 export type TranscriptSegment = Readonly<{ segment_id: string; sequence: number; revision: number; text: string; is_final: boolean; started_ms: number; ended_ms: number }>;
 export type CoachingAlert = Readonly<{ id: string; segment_id: string; message: string; created_at: string }>;
@@ -34,6 +36,11 @@ export function parseRecordingSession(raw: unknown): RecordingSession {
       || !(value.capture_ended_at === undefined || value.capture_ended_at === null || (typeof value.capture_ended_at === "string" && Number.isFinite(Date.parse(value.capture_ended_at))))
       || !(value.error_reason === null || typeof value.error_reason === "string")) throw new Error("invalid_session");
   return value as RecordingSession; // Required fields checked; additional server fields ignored.
+}
+export function parseRecordingOwner(raw: unknown): RecordingOwner {
+  const { id, tenant_id, branch_id, employee_id, device_id } = recordingObject(raw);
+  if (!isRecordingUuid(id) || !isRecordingUuid(tenant_id) || !isRecordingUuid(branch_id) || !isRecordingUuid(employee_id) || !isRecordingUuid(device_id)) throw new Error("invalid_session");
+  return { id, tenant_id, branch_id, employee_id, device_id };
 }
 /** Config is an origin, never a URL carrying identity or credentials. */
 export function validateRecordingEndpoint(raw: unknown, protocol: "https:" | "wss:"): string {

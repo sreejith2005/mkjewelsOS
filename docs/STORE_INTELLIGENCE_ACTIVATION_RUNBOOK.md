@@ -317,6 +317,8 @@ The prompts are `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a ch
 | "Recording is switched off for the business." | Step 7.2 |
 | No **Start conversation** | The person lacks **Record sales conversations** or is not ticked in step 7.2 |
 | "Recording is not connected to its server yet" on **Start conversation** | In Supabase, enter `RECORDER_UPLOAD_URL` (`https://rec.mkjewels.net`) and `RECORDER_STREAM_URL` (`wss://rec.mkjewels.net`) again |
+| In the app, "JewelOS may not use the microphone or show its recording notice" | Phone **Settings > Apps > JewelOS > Permissions**: allow **Microphone** and **Notifications** |
+| "Recording needs attention" at the top of every page | Open it. **Finish** saves what was recorded; **Resume** goes on with the same recording |
 | It stays on Saving | No internet, or `readyz` does not answer. Keep JewelOS open; **Retry upload** |
 | It stays in "Being prepared" | The check of step 6.5: usually no Sarvam credit or a refused key |
 | Transcript without Roman letters or English | The line "Readable text and English" of the check |
@@ -326,21 +328,41 @@ The prompts are `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a ch
 
 ## 13. What it costs
 
-List prices checked in December 2026, without tax. Confirm them before you decide.
+List prices checked in December 2026 and on 1 January 2027, without tax; $1 is taken as ₹95. Lines marked * are estimates. Confirm them before you decide.
 
-| Item | Cost |
+**Every month, also when nobody records: about $24 (₹2,300)**
+
+| Item | Cost a month |
 | --- | --- |
-| `t3.small`, always on ($0.0224 an hour) | about $16 a month |
-| Disk, address, key, alarm, storage of the audio | about $10 a month |
-| Sarvam, text and speakers | ₹0.59 a minute = ₹35 an hour of conversation, plus GST |
-| Roman letters, English and review with gpt-oss-120b | about $20 for 1,000 half-hour chats |
-| The same with Claude Haiku 4.5 / Haiku 5.5 | about $123 / $12 |
-| Reviews with Claude Sonnet 5.6 | about $66 more for 1,000 half-hour chats |
-| Instead of Sarvam: `g4dn.xlarge` always on / 13 hours a day | about $423 / $229 a month |
+| Server `t3.small`, always on ($0.0224 an hour) | $16.35 |
+| Its disk, 30 GB* | $2.75 |
+| Its fixed public address* | $3.65 |
+| Encryption key and alarm* | $1.10 |
 
-Example: three salespeople, two hours of conversation a day each, 26 days = 156 hours: about ₹5,500 + GST for Sarvam and about $30 for AWS.
-Your own GPU server becomes cheaper only above roughly 1,000 recorded hours a month. The model figures are estimates from the length of a
-half-hour chat; the bill of the first week tells you the real ones.
+**For each hour of conversation: about ₹40, so about ₹20 for a half-hour chat**
+
+| Item | Cost an hour |
+| --- | --- |
+| Sarvam: speech to text and who spoke (₹0.59 a minute) | ₹35.40 |
+| Amazon Bedrock, gpt-oss-120b: Roman letters, English and review* | ₹3.80 |
+| Storing the audio, with 7 days kept* | ₹0.90 |
+
+**Whole months, with 18% GST on everything***
+
+| Use | Hours | Before tax | With GST |
+| --- | --- | --- | --- |
+| Testing | 10 | ₹2,700 | ₹3,150 |
+| 3 salespeople, 2 hours a day, 26 days | 156 | ₹8,500 | ₹10,100 |
+| 10 salespeople, 2 hours a day, 26 days | 520 | ₹23,100 | ₹27,300 |
+
+- **Already paid for:** Supabase, the web hosting, the domain and the Android app. Supabase Pro includes 2 million function calls a month and
+  takes $2 for each further million. Waiting uses about 0.75 million a month*, each recorded hour about 3,600.
+- **Other models, for 1,000 half-hour chats*:** gpt-oss-120b $20, Claude Haiku 4.5 $123, Claude Haiku 5.5 $12; reviews with Claude Sonnet 5.6 $66 more.
+- **Your own speech model instead of Sarvam:** a `g4dn.xlarge` is about $423 a month always on, $229 for 13 hours a day. It becomes cheaper only
+  above roughly 1,000 recorded hours a month.
+- **The earlier test servers** cost about $8 to $10 a month* until step 15 is done.
+
+The model figures come from the length of a half-hour chat; the bill of the first week tells you the real ones.
 
 ## 14. Switch off or go back
 

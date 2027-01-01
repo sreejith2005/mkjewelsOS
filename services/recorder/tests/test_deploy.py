@@ -1,4 +1,6 @@
 """What a real start of deploy/ taught (2026-12-31): faults that no unit of the programs shows."""
+import base64
+import re
 import subprocess
 from ipaddress import ip_address, ip_network
 from pathlib import Path
@@ -56,3 +58,25 @@ def test_the_key_is_tried_before_anything_is_built_and_stays_out_of_the_command_
     done = subprocess.run(['bash', '-c', 'PATH="$PWD:$PATH"\n' + functions + '\nvalid PROCESSOR_SARVAM_KEY "$1" || { echo "$hint"; exit 1; }', 'bash', key], cwd=tmp_path, capture_output=True, text=True)
     assert (done.returncode == 0) is good and key not in done.stdout
     assert key not in (tmp_path / 'args').read_text() and (tmp_path / 'header').read_text() == 'api-subscription-key: ' + key
+
+
+def test_the_size_limit_is_the_same_at_every_door_and_fits_the_largest_chunk():
+    from recorder import MAX_CHUNK, MAX_FRAME
+    worst = len(base64.b64encode(b'\xff' * MAX_CHUNK).decode().replace('/', '\\/'))
+    assert worst + 1000 < MAX_FRAME
+    assert re.search(r'max_size (\d+)KB', (DEPLOY.parent / 'Caddyfile').read_text())[1] == str(MAX_FRAME // 1000)
+    for place in (DEPLOY.parent / 'Dockerfile', DEPLOY / 'docker-compose.yml'):
+        assert re.findall(r'"--ws-max-size", "(\d+)"', place.read_text()) == [str(MAX_FRAME)], place.name
+
+
+@pytest.mark.parametrize('running,restarts', [('same', False), ('older', True)])
+def test_an_updated_web_server_file_is_taken_over(tmp_path, running, restarts):
+    script = (DEPLOY / 'setup.sh').read_text()
+    line = next(l for l in script.splitlines() if 'cmp -s' in l)
+    (tmp_path / 'deploy').mkdir()
+    (tmp_path / 'Caddyfile').write_text('same')
+    docker = tmp_path / 'docker'
+    docker.write_text(f'#!/bin/bash\n[ "$2" = exec ] && printf {running}\n[ "$2" = restart ] && echo "$3" > ../restarted\ntrue\n')
+    docker.chmod(0o755)
+    subprocess.run(['bash', '-euo', 'pipefail', '-c', 'PATH="$PWD/..:$PATH"\n' + line], cwd=tmp_path / 'deploy', check=True)
+    assert (tmp_path / 'restarted').exists() is restarts

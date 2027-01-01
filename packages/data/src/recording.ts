@@ -1,6 +1,6 @@
 import { supabase } from "@jewelos/api-client";
 import { parseRecordingSession, parseRecordingTicket, parseTranscriptSegment, recordingObject,
-  type RecordingSession, type RecordingSnapshot, type RecordingTicket, type CoachingAlert } from "@jewelos/core";
+  type RecordingOwner, type RecordingSession, type RecordingSnapshot, type RecordingTicket, type CoachingAlert } from "@jewelos/core";
 
 /** Fixed public messages: never render function/server bodies that might contain sensitive data. */
 function refused(): never { throw new Error("Recording is unavailable or access was refused. Your session and queued audio have been kept."); }
@@ -24,7 +24,7 @@ export async function startRecordingSession(deviceId: string, requestId: string)
   const { data, error } = await supabase.functions.invoke("recorder-session", { body: { action: "start", device_id: deviceId, request_id: requestId, consent: true, consent_version: "pilot-v1" } });
   if (error) return startRefused(error); return parseRecordingTicket(data);
 }
-export async function renewRecordingTicket(session: RecordingSession): Promise<RecordingTicket> {
+export async function renewRecordingTicket(session: RecordingOwner): Promise<RecordingTicket> {
   const { data, error } = await supabase.functions.invoke("recorder-session", { body: { action: "ticket", session_id: session.id, device_id: session.device_id } });
   if (error) return startRefused(error); const ticket = parseRecordingTicket(data);
   if (ticket.session.id !== session.id || ticket.session.employee_id !== session.employee_id || ticket.session.device_id !== session.device_id || ticket.session.tenant_id !== session.tenant_id || ticket.session.branch_id !== session.branch_id) throw new Error("Recording scope changed. Ask your administrator to review this session.");
