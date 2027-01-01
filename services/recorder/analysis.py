@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from contracts import ModelResponse
 from prompts import PROMPT_VERSION, REPAIR_PROMPT, SYSTEM_PROMPT, build_user_prompt
-from lease import keep_lease
+from lease import idle_pause, keep_lease
 from recorder import Boundary, Fault
 from redact import quote_in
 
@@ -209,7 +209,7 @@ class AnalysisWorker:
         return True
 
     async def run(self) -> None:
-        next_reconcile = 0.0
+        next_reconcile, empty = 0.0, 0
         while True:
             try:
                 if time.monotonic() >= next_reconcile:
@@ -218,5 +218,6 @@ class AnalysisWorker:
                 worked = await self.once()
             except Exception:
                 worked = False  # Lease expiry recovers the job; no sensitive logging.
-            if not worked:
-                await asyncio.sleep(2)
+            empty = 0 if worked else empty + 1
+            if empty:
+                await asyncio.sleep(idle_pause(empty))

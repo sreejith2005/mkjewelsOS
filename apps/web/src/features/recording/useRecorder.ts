@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RecordingSession } from "@jewelos/core";
-import { controlRecordingSession, listRecordingSessions, recordingSnapshot, renewRecordingTicket, reportDeviceBattery, startRecordingSession } from "@jewelos/data";
+import { controlRecordingSession, listRecordingSessions, RecordingStartError, recordingSnapshot, renewRecordingTicket, reportDeviceBattery, startRecordingSession } from "@jewelos/data";
 import { useBatteryReport } from "./battery";
 import { browserRecorder, webCaptureSupported } from "./browserRecorder";
 import { isJewelOSWebShell, nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
@@ -67,7 +67,7 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
   const run = useCallback(async (action: () => Promise<void>) => {
     if (busy) return; setBusy(true); setError(null);
     try { await action(); }
-    catch { setError("That did not finish. Your recording and any audio waiting to upload are kept. Check your connection and microphone permission, then try again."); }
+    catch (reason) { setError(reason instanceof RecordingStartError ? reason.message : "That did not finish. Your recording and any audio waiting to upload are kept. Check your connection and microphone permission, then try again."); }
     finally { setBusy(false); }
   }, [busy]);
 
