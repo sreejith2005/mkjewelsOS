@@ -44,7 +44,7 @@ services:
     <<: *recorder
     build: ..
     command: ["uvicorn", "production:app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--forwarded-allow-ips", "172.30.77.2",
-              "--no-access-log", "--ws-max-size", "90000", "--ws-max-queue", "2", "--limit-concurrency", "128", "--timeout-keep-alive", "5"]
+              "--no-access-log", "--ws-max-size", "180000", "--ws-max-queue", "2", "--limit-concurrency", "128", "--timeout-keep-alive", "5"]
 
   # Turns finished conversations into text, and erases the audio of deleted ones.
   worker:

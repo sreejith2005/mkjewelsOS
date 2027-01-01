@@ -2,7 +2,7 @@
 # Access logs deliberately disabled; no request/response body logging in proxy/APM.
 {$RECORDER_DOMAIN} {
     request_body {
-        max_size 90KB
+        max_size 180KB # MAX_FRAME in recorder.py
     }
     reverse_proxy {$RECORDER_UPSTREAM:127.0.0.1:8080} {
         header_up X-Forwarded-Proto https

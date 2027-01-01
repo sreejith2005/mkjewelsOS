@@ -98,7 +98,18 @@ def test_no_ack_on_storage_failure_and_bounded_payloads(stack):
     with c.db() as db: assert db.execute('SELECT count(*) FROM chunks').fetchone()[0]==0
     assert http.post('/v1/chunks',headers=h,json=chunk(c,data=b'x'*64002)).status_code==413
     assert http.post('/v1/chunks',headers=h,json=chunk(c,data=b'x')).status_code==422
-    assert http.post('/v1/connect',json={'ticket':'x'*100000}).status_code==413
+    assert http.post('/v1/connect',json={'ticket':'x'*200000}).status_code==413
+
+
+
+@pytest.mark.parametrize('pcm',[b'\xff\xff'*32000,bytes(64000),b'\xfb\xff'*32000],ids=['almost silent','silent','quiet'])
+def test_two_seconds_as_the_android_app_writes_them_are_accepted(stack,pcm):
+    """org.json on Android escapes every "/" of the base64 text; the browser does not. 2027-01-01: refused as too large."""
+    c,o,http,url=stack
+    sent=json.dumps(chunk(c,data=pcm)).replace('/','\\/')
+    response=http.post('/v1/chunks',headers={**auth(c,http),'Content-Type':'application/json'},content=sent)
+    assert response.status_code==200 and response.json()['sequence']==0,response.text
+    assert http.post('/v1/chunks',headers=auth(c,http),content=b' '*180001).status_code==413
 
 
 def test_plaintext_fail_closed_ws_initial_auth_and_health(stack):

@@ -80,7 +80,6 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
     const saving = rec.state === "saving";
     return <div className="mx-auto max-w-lg space-y-4">
       {rec.error || rec.captureError ? <Notice tone="danger">{rec.error ?? rec.captureError}</Notice> : null}
-      {rec.linkNotice ? <Notice tone="task">{rec.linkNotice}</Notice> : null}
       <Panel>
         <div className="flex flex-col items-center gap-4 py-4 text-center">
           <h1 aria-live="polite" className={cn("flex items-center gap-2 text-lg font-semibold", rec.state === "recording" ? "text-danger" : "text-task-text")}>
@@ -125,7 +124,7 @@ export function RecordFlow({ navigate }: { navigate: (path: string) => void }) {
   const blocked = !rec.supported || !canRecord || !online || mic === "denied";
   return <div className="mx-auto max-w-lg space-y-4">
     <div><PageTitle>New conversation</PageTitle></div>
-    {rec.error ? <Notice tone="danger">{rec.error}</Notice> : null}
+    {rec.error || rec.captureError ? <Notice tone="danger">{rec.error ?? rec.captureError}</Notice> : null}
     {!rec.supported ? <Notice tone="neutral">This device or browser cannot safely record here. Open JewelOS in Chrome over HTTPS, or use the updated Android app. No microphone was started.</Notice> : null}
     {rec.inAppWithoutNative ? <Notice tone="neutral">This app version can record only while this page stays open. Update JewelOS to keep recording with the screen off.</Notice> : null}
     {!online ? <Notice tone="neutral">You are offline. Connect to the internet to start a conversation.</Notice> : null}

@@ -90,7 +90,7 @@ const AttendancePage = lazyPage("attendance", () => import("@/features/attendanc
 const CallsSection = lazyPage("calls", () => import("@/features/calling/CallsSection").then((module) => ({ default: module.CallsSection })));
 const MarketingPage = lazyPage("marketing", () => import("@/features/marketing/MarketingWorkspace").then((module) => ({ default: module.MarketingWorkspace })));
 const StoreIntelligencePage = lazyPage("sales-recording", () => import("@/pages/StoreIntelligencePage").then((module) => ({ default: module.StoreIntelligencePage })));
-const HomePage = lazyPage("home", () => import("@/pages/HomePage").then((module) => ({ default: module.HomePage })));
+const HomePage = lazyPage("home", () => import("@/features/home/HomeView").then((module) => ({ default: module.HomeView })));
 // Focus' Today (company interface "Focus"). Downloaded only when Focus is shown,
 // before it replaces Classic on screen (InterfaceProvider), never for Classic.
 // The page inside the after-call card that floats over other apps (app 4, 0600).

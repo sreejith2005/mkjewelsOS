@@ -64,7 +64,7 @@ export class BrowserRecorder {
     return this.initialization.then(async () => {
       if (!this.enabled || generation !== this.generation || !this.queue) return;
       try { await this.lock(); this.assertActive(generation); void this.pump(); }
-      catch { this.set({ state: "needs_attention", error: "Another tab may own this recording. Close its recorder before resuming here." }); }
+      catch { this.set({ state: "needs_attention", error: "This recording may be open in another tab. Close that tab first." }); }
     });
   }
   private assertActive(generation: number) {
@@ -77,9 +77,9 @@ export class BrowserRecorder {
       const saved = await this.queue.manifest(); this.elapsedBase = saved.elapsedMs;
       this.transport = new RecordingTransport(saved.session, () => renewRecordingTicket(saved.session));
       this.set({ session: saved.session, state: saved.stopped ? "saving" : "needs_attention", elapsedMs: saved.elapsedMs, queuedBytes: saved.queuedBytes,
-        error: saved.stopped ? null : "Recording was interrupted. Resume or Stop this same session; microphone capture has not restarted." });
+        error: saved.stopped ? null : "The recording was interrupted and the microphone is off. Press Resume or Finish." });
       void this.pump();
-    } catch { this.set({ state: "needs_attention", error: "Local recording recovery is unavailable. Keep this browser's site data and ask your administrator for help." }); }
+    } catch { this.set({ state: "needs_attention", error: "An earlier recording could not be opened. Do not clear this browser's data; ask your administrator." }); }
   }
   async start(ticket: RecordingTicket): Promise<void> {
     if (this.operation || this.queue) throw new Error("session_already_open");
@@ -99,7 +99,7 @@ export class BrowserRecorder {
       this.set({ ...initial, session: ticket.session });
       await this.beginCapture(generation);
     } catch (error) {
-      this.set({ state: "needs_attention", error: "Microphone capture could not start. Allow microphone access, then Resume; the session has been kept." });
+      this.set({ state: "needs_attention", error: "The microphone could not start. Allow it, then press Resume." });
       await this.releaseAudio();
       throw error;
     } finally { this.operation = false; }
@@ -138,7 +138,7 @@ export class BrowserRecorder {
     this.set({ state: "recording", error: null });
     this.clock = setInterval(() => {
       this.set({ elapsedMs: this.elapsedBase + performance.now() - this.started });
-      if (this.view.elapsedMs >= RECORDING_MAX_DURATION_MS) void this.pause().then(() => this.set({ state: "needs_attention", error: "The four-hour pilot capture limit was reached. Stop to save this session." }));
+      if (this.view.elapsedMs >= RECORDING_MAX_DURATION_MS) void this.pauseFor("Four hours is the longest recording. Press Finish to save it.");
     }, 500);
     void this.pump();
   }
@@ -153,11 +153,11 @@ export class BrowserRecorder {
       }
       const saved = await this.queue.manifest(); this.set({ queuedBytes: saved.queuedBytes });
       // Reserve capacity for a final partial buffer; do not evict unacknowledged bytes.
-      if (saved.queuedBytes >= RECORDING_QUEUE_BYTES - 128_000 && this.view.state === "recording") void this.pause().then(() => this.set({ state: "needs_attention", error: "The local audio queue is full. Capture paused; reconnect and Retry saving." }));
+      if (saved.queuedBytes >= RECORDING_QUEUE_BYTES - 128_000 && this.view.state === "recording") void this.pauseFor("Too much audio is waiting to upload, so recording paused. Reconnect, then press Retry upload.");
       void this.pump();
     }).catch(() => {
       // Flush the worklet tail into the retained in-memory retry list before stopping capture.
-      void this.pause().then(() => this.set({ state: "needs_attention", error: "Audio could not be saved locally. Keep this tab open, free device storage, then Retry saving." }));
+      void this.pauseFor("Audio could not be saved on this device. Keep this page open, free some storage, then press Retry upload.");
     });
   }
   private async releaseAudio() {
@@ -197,7 +197,7 @@ export class BrowserRecorder {
     if (this.operation) return; this.operation = true;
     try { await this.flush(); this.set({ state: "paused", elapsedMs: this.elapsedBase });
       if (this.view.session) await controlRecordingSession(this.view.session.id, "pause");
-    } catch { this.set({ state: "needs_attention", error: "Capture paused with a recovery issue. Keep this tab open and Retry saving." }); }
+    } catch { this.set({ state: "needs_attention", error: "The last seconds are not saved yet. Keep this page open and press Retry upload." }); }
     finally { this.operation = false; }
   }
   async resume(): Promise<void> {
@@ -209,14 +209,14 @@ export class BrowserRecorder {
       if (this.unsaved.length) { await this.retry(); if (this.unsaved.length) throw new Error("unsaved"); }
       await controlRecordingSession(this.view.session.id, "resume");
       await this.beginCapture(generation);
-    } catch { await this.releaseAudio(); this.set({ state: "needs_attention", error: "Resume was refused or interrupted. Reconnect, allow microphone permission and retry this session." }); }
+    } catch { await this.releaseAudio(); this.set({ state: "needs_attention", error: "Recording could not go on. Check the connection and the microphone, then press Resume." }); }
     finally { this.operation = false; }
   }
   async stop(): Promise<void> {
     if (this.operation || !this.queue) return; this.operation = true;
     const generation = this.generation;
     try { await this.lock(); this.assertActive(generation); await this.flush(); await this.queue.update({ stopped: true }); this.set({ state: "saving", error: null }); void this.pump(); }
-    catch { this.set({ state: "needs_attention", error: "Final audio could not be flushed. Keep this tab open and Retry saving before leaving." }); }
+    catch { this.set({ state: "needs_attention", error: "The last seconds are not saved yet. Keep this page open and press Retry upload." }); }
     finally { this.operation = false; }
   }
   async retry(): Promise<void> {
@@ -232,8 +232,9 @@ export class BrowserRecorder {
   }
   private async interrupt() {
     if (this.view.state !== "recording") return;
-    await this.pause(); this.set({ state: "needs_attention", error: "Microphone capture was interrupted. Resume deliberately to continue the same conversation." });
+    await this.pauseFor("The microphone was interrupted. Press Resume to go on with this conversation.");
   }
+  private async pauseFor(error: string) { await this.pause(); this.set({ state: "needs_attention", error }); }
   async suspend(): Promise<void> {
     this.enabled = false;
     this.generation++;
@@ -260,7 +261,7 @@ export class BrowserRecorder {
         this.unlock?.(); this.unlock = null; this.set({ state: "processing", queuedBytes: 0, error: null });
       }
     } catch {
-      this.set({ network: navigator.onLine ? "retrying" : "offline", error: "Upload is waiting for a verified connection. Audio is kept for this session; retry uses the same sequence numbers." });
+      this.set({ network: navigator.onLine ? "retrying" : "offline", error: "Waiting for a connection. The audio is kept and uploads by itself." });
     } finally {
       this.pumping = false;
       if (this.queue && this.enabled) { if (this.timer) clearTimeout(this.timer); this.timer = setTimeout(() => { void this.pump(); }, this.view.network === "connected" ? 2000 : 5000); }

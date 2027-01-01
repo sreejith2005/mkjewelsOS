@@ -93,6 +93,8 @@ echo "== 3. Build and start (the first time takes a few minutes; with a GPU it d
 docker compose build --pull
 docker compose --profile '*' rm -sf $unused >/dev/null 2>&1 || true # What an earlier choice left running.
 docker compose up -d --remove-orphans
+# The web server keeps the Caddyfile it started with, even after an update replaced the file.
+docker compose exec -T caddy cat /etc/caddy/Caddyfile 2>/dev/null </dev/null | cmp -s - ../Caddyfile || docker compose restart caddy
 docker image prune -f >/dev/null
 if [ "$(value RECORDER_ANALYZER_KIND)" = ollama ]; then docker compose exec -T ollama ollama pull "$(value RECORDER_ANALYZER_MODEL)"; fi
 

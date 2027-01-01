@@ -69,7 +69,7 @@ fail. Clients retain encrypted unacknowledged chunks, retry in sequence, obey
 Pause flushes partial audio and retains the session. Stop flushes every pending
 chunk before commit (Saving -> Processing -> Ready/Needs attention).
 
-Limits: 90000-byte JSON frames/body; 64000 decoded PCM bytes; 7200 sequences;
+Limits: 180000-byte JSON frames/body; 64000 decoded PCM bytes; 7200 sequences;
 2048 leases, 32 in-flight ingestion operations, 128 sockets, 20 connection
 attempts/minute/IP with a bounded 1024-address window. Uvicorn bounds its receive
 queue to two frames and total concurrency to 128. Reverse proxy/WAF must enforce
@@ -118,7 +118,7 @@ storage alone.
 Run ingestion behind TLS using `Caddyfile` and the Dockerfile command, or:
 
 ```text
-python -m uvicorn production:app --factory --host 127.0.0.1 --port 8080 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log --ws-max-size 90000 --ws-max-queue 2 --limit-concurrency 128
+python -m uvicorn production:app --factory --host 127.0.0.1 --port 8080 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log --ws-max-size 180000 --ws-max-queue 2 --limit-concurrency 128
 ```
 
 Caddy must be in the same network namespace for the supplied loopback binding.
