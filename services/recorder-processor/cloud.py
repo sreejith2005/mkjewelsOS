@@ -171,6 +171,9 @@ class SarvamEngine:
         except httpx.HTTPError:
             raise Fault(503, 'speech_unavailable') from None
         if not 200 <= response.status_code < 300:
+            # Sarvam's 403 is an unknown key or a known key that may not use this service; only its error code tells them apart.
+            if response.status_code == 403 and b'"code"' in response.content and b'invalid_api_key' not in response.content:
+                raise Fault(503, 'speech_not_allowed')
             raise Fault(503, REFUSALS.get(response.status_code, 'speech_unavailable' if response.status_code >= 500 else 'speech_request_refused'))
         return response
 
