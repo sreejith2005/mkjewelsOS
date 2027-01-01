@@ -67,7 +67,7 @@ def test_the_key_is_tried_before_anything_is_built_and_stays_out_of_the_command_
     key = 'a-key-that-is-not-real'
     done = subprocess.run(['bash', '-c', functions + '\nvalid PROCESSOR_SARVAM_KEY "$1" || { echo "$hint"; exit 1; }', 'bash', key], cwd=tmp_path, capture_output=True, text=True)
     assert (done.returncode == 0) is good and key not in done.stdout + done.stderr
-    assert good or '22 characters arrived, and they do not begin with sk_' in done.stdout
+    assert good or 'those begin with sk_. 22 characters arrived' in done.stdout
     assert key not in (tmp_path / 'args').read_text() and (tmp_path / 'header').read_text() == 'api-subscription-key: ' + key
 
 
@@ -85,6 +85,19 @@ def test_a_key_that_sarvam_does_not_know_never_holds_up_an_update(tmp_path, type
     assert done.returncode == 0 and done.stdout.rstrip().endswith('went on'), done.stdout + done.stderr
     assert sorted((tmp_path / '.env').read_text().split()) == ['PROCESSOR_SARVAM_KEY=' + kept, 'RECORDER_WORKERS=2']
     assert 'saved-key' not in done.stdout and 'pasted' not in done.stdout
+
+
+def test_a_key_of_the_other_sarvam_product_is_named(tmp_path):
+    functions = setup_functions(tmp_path, '{} 400')
+    (tmp_path / '.env').write_text('')
+    done = subprocess.run(['bash', '-c', functions + '\nvalid PROCESSOR_SARVAM_KEY sk_samvaad_not-a-real-key-at-all || echo "$hint"'], cwd=tmp_path, capture_output=True, text=True)
+    assert 'Voice Agents' in done.stdout and not (tmp_path / 'args').exists()
+
+
+def test_every_program_file_is_in_the_image():
+    folder = DEPLOY.parent
+    copied = (folder / 'Dockerfile').read_text()
+    assert [f.name for f in folder.glob('*.py') if f' {f.name} ' not in copied] == []
 
 
 def test_the_size_limit_is_the_same_at_every_door_and_fits_the_largest_chunk():

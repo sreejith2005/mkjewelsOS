@@ -18,7 +18,8 @@ from contracts import ModelResponse
 from prompts import PROMPT_VERSION, REPAIR_PROMPT, SYSTEM_PROMPT, build_user_prompt
 from lease import idle_pause, keep_lease
 from recorder import Boundary, Fault
-from redact import quote_in
+from redact import plain_spaces, quote_in
+from salvage import salvage
 
 MIN_WORDS = 25
 MIN_SPOKEN_SEGMENTS = 2
@@ -76,7 +77,7 @@ def _refs(response: ModelResponse) -> list[tuple[str, Any]]:
 
 def validate_response(raw: str, job: dict[str, Any]) -> ModelResponse:
     try:
-        response = ModelResponse.model_validate_json(_strip_fences(raw))
+        response = ModelResponse.model_validate_json(plain_spaces(_strip_fences(raw)))
     except ValidationError as exc:
         # Field locations only; values may contain transcript text.
         raise InvalidOutput(sorted({'schema:' + '.'.join(str(p) for p in err['loc'][:3]) for err in exc.errors()})[:10]) from None
@@ -105,14 +106,32 @@ def validate_response(raw: str, job: dict[str, Any]) -> ModelResponse:
 
 async def run_analyzer(analyzer: Analyzer, job: dict[str, Any], repair_attempts: int) -> ModelResponse:
     user = build_user_prompt(job)
-    errors: list[str] = []
-    for attempt in range(repair_attempts + 1):
-        prompt = user if attempt == 0 else user + '\n\n' + REPAIR_PROMPT.format(errors=', '.join(errors))
+    prompt, errors = user, []
+    best: tuple[int, ModelResponse] | None = None
+    for _ in range(repair_attempts + 1):
+        raw = await analyzer.complete(SYSTEM_PROMPT, prompt)
         try:
-            return validate_response(await analyzer.complete(SYSTEM_PROMPT, prompt), job)
+            return validate_response(raw, job)
         except InvalidOutput as exc:
             errors = exc.errors
-    raise Fault(422, 'invalid_model_output')
+        kept = salvage(raw, job)
+        if kept:
+            try:
+                response = validate_response(kept[0], job)
+            except InvalidOutput:
+                pass
+            else:
+                if not kept[1]:
+                    return response
+                if any(d.status == 'assessed' for d in response.dimensions) and (best is None or len(kept[1]) < best[0]):
+                    best = len(kept[1]), response
+        # A rating or a signal lost its quote: worth another try, with the answer at hand.
+        prompt = user + '\n\n' + REPAIR_PROMPT.format(errors=', '.join(errors), answer=raw[:60_000])
+    if best:
+        return best[1]
+    fault = Fault(422, 'invalid_model_output')
+    fault.details = errors  # Places in the form, never words.
+    raise fault
 
 
 def complete_output(response: ModelResponse, job: dict[str, Any]) -> dict[str, Any]:

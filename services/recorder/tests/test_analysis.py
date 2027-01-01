@@ -86,7 +86,7 @@ class Scripted:
 def test_valid_response_becomes_a_schema_valid_submission():
     result = asyncio.run(analyze_job(job(), Scripted([response()])))
     AnalysisSubmission.model_validate_json(json.dumps(result))
-    assert result['analyzer'] == {'provider': 'private-llm', 'model': 'm1', 'prompt_version': 'mk-sales-prompt-v2', 'fallback_used': False, 'fallback_reason': None}
+    assert result['analyzer'] == {'provider': 'private-llm', 'model': 'm1', 'prompt_version': 'mk-sales-prompt-v3', 'fallback_used': False, 'fallback_reason': None}
     assert 'total' not in json.dumps(result), 'the worker never computes the score'
 
 
@@ -214,3 +214,51 @@ def test_lease_is_kept_while_a_slow_model_works():
         assert len(boundary.calls) == kept
     asyncio.run(run())
     assert len(boundary.calls) >= 2 and boundary.calls[0] == ('lease_extend', {'job_id': 'j', 'queue': 'analysis'})
+
+
+# What gpt-oss-120b and other models get wrong now and then (the owner's check, 2027-01-01: three refused answers in a row).
+@pytest.mark.parametrize('patch,look', [
+    ({'output.key_points.0.evidence.0.segment_id': S[4]}, lambda r: r['output']['key_points'][0]['evidence'] == [ev(1, 'bridal necklace chahiye')]),                 # Right words, wrong segment.
+    ({'output.key_points.0.evidence.0.quote': 'budget\u202faround 3\u202flakh'}, lambda r: r['output']['key_points'][0]['evidence'][0]['quote'] == 'budget around 3 lakh'),
+    ({'output.key_points.1.evidence.0.quote': '22 carat hallmark \u2026 12 se 18 percent hain'}, lambda r: r['output']['key_points'][1]['evidence'][0]['quote'] in ('22 carat hallmark', '12 se 18 percent hain')),
+    ({'output.product_interests': [{'text': 'Ring', 'evidence': [ev(1, 'diamond ring')]}]}, lambda r: r['output']['product_interests'] == []),                       # Nobody said it.
+    ({'output.customer.occasion.value': 'marriage'}, lambda r: r['output']['customer']['occasion'] is None),
+    ({'output.customer_requirements.budget.evidence': []}, lambda r: r['output']['customer_requirements']['budget'] is None),
+    ({'output.title': 'B' * 200}, lambda r: len(r['output']['title']) == 80),
+    ({'output.mood': 'happy'}, lambda r: 'mood' not in r['output']),
+    ({'dimensions.0.rating': 7.0, 'output.checks.0.rating': '9'}, lambda r: r['dimensions'][0]['rating'] == 7 and r['output']['checks'][0]['rating'] == 9),
+    ({'dimensions.3.rating': 0}, lambda r: r['dimensions'][3]['rating'] is None),
+    ({'output.policy_findings': [{'severity': 'low', 'clause_id': 'NOPE-1', 'statement': 'x', 'evidence': [ev(2, '22 carat')]}]}, lambda r: r['output']['policy_findings'] == []),
+    ({'output.policy_findings': [{'severity': 'high', 'clause_id': 'MC-1', 'statement': 'x', 'evidence': [ev(3, 'thoda zyada')]}]}, lambda r: r['output']['policy_findings'] == []),
+])
+def test_a_small_fault_is_settled_without_asking_again(patch, look):
+    analyzer = Scripted([response(**patch)])
+    result = asyncio.run(analyze_job(job(), analyzer))
+    AnalysisSubmission.model_validate_json(json.dumps(result))
+    assert result['status_hint'] == 'scored' and len(analyzer.prompts) == 1 and look(result)
+
+
+def test_a_missing_field_and_words_around_the_json_are_settled_too():
+    value = json.loads(response())
+    del value['output']['customer_questions'], value['output']['customer']['how_found'], value['output']['signals']['stock_gap'], value['output']['signals']['drop_off']['evidence']
+    result = asyncio.run(analyze_job(job(), Scripted(['Here is the review:\n```json\n' + json.dumps(value) + '\n```\nDone.'])))
+    assert result['output']['customer_questions'] == [] and result['output']['signals']['stock_gap']['detected'] is False
+
+
+def test_a_rating_or_a_signal_without_its_quote_is_asked_again_and_then_left_out():
+    broken = response(**{'dimensions.1.evidence.0.quote': 'nobody said this', 'output.signals.next_step': {'detected': True, 'confidence': .9, 'reason': 'x', 'evidence': [ev(1, 'not said either')]}})
+    analyzer = Scripted([broken, response()])
+    assert asyncio.run(analyze_job(job(), analyzer))['dimensions'][1]['rating'] == 7
+    assert 'quote_not_in_segment:dimension:product_knowledge' in analyzer.prompts[1] and 'nobody said this' in analyzer.prompts[1], 'the model sees what it wrote'
+
+    result = asyncio.run(analyze_job(job(), Scripted([broken, 'not json', broken])))
+    assert (result['dimensions'][1]['status'], result['dimensions'][1]['rating']) == ('insufficient_evidence', None)
+    assert result['output']['signals']['next_step']['detected'] is False and result['dimensions'][0]['rating'] == 7
+
+
+@pytest.mark.parametrize('bad', ['[]', '{}', '{"status_hint":"scored","output":[],"dimensions":{}}', '{"status_hint":"scored","output":{"signals":7},"dimensions":[3]}',
+                                 response(**{'output.key_points': []}), response(**{'dimensions': []}), response(**{'output.summary': None})])
+def test_an_answer_without_its_main_parts_stays_refused(bad):
+    with pytest.raises(Fault) as exc:
+        asyncio.run(analyze_job(job(), Scripted([bad] * 3)))
+    assert exc.value.code == 'invalid_model_output' and exc.value.details

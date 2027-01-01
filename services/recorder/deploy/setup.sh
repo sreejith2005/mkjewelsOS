@@ -30,7 +30,12 @@ valid() { # name answer: catches an answer that belongs to another question
       [[ $2 =~ ^https://[a-z0-9.-]+/[^[:space:]]+$ ]] ;;
     PROCESSOR_ENGINE) hint="sarvam, indic_conformer or whisper"
       [[ $2 =~ ^(sarvam|indic_conformer|whisper)$ ]] ;;
-    PROCESSOR_SARVAM_KEY) hint="Sarvam does not know this key. ${#2} characters arrived, and they $([[ $2 == sk_* ]] || printf 'do not ')begin with sk_, as Sarvam's keys do. Paste it once only; it stays invisible"
+    PROCESSOR_SARVAM_KEY)
+      case $2 in
+        sk_samvaad*) hint="This is a key of Sarvam's Voice Agents, which works only there. Make one at dashboard.sarvam.ai/key-management"; return 1 ;;
+        sk_*) hint="Sarvam does not know this key. ${#2} characters arrived. Make a new one at dashboard.sarvam.ai/key-management, not under Voice Agents, and paste it once only; it stays invisible" ;;
+        *) hint="This is not a Sarvam key: those begin with sk_. ${#2} characters arrived. Paste it once only; it stays invisible" ;;
+      esac
       [ "${#2}" -ge 16 ] && known_to_sarvam "$2" ;;
     PROCESSOR_HF_TOKEN) hint="That is too short for a key. Copy it again"
       [ "${#2}" -ge 16 ] ;;
