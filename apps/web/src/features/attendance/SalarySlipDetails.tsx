@@ -4,6 +4,7 @@ import { loadSalarySettings, saveSalarySettings } from "@jewelos/data/attendance
 import { toast } from "sonner";
 import { Button, Notice } from "@/components/ui";
 import { SectionCard } from "@/components/ds";
+import { ByFranchise } from "@/components/ByFranchise";
 import { ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { errorMessage } from "@/lib/format";
 import { LetterheadLogo } from "./LetterheadLogo";
@@ -28,19 +29,23 @@ async function logoFile(file: File): Promise<string> {
 }
 
 export function SalarySlipDetails() {
-  const state = useAttendanceLoad(() => loadSalarySettings(), "slip-details");
-  if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.reload()} />;
-  if (!state.data) return <SkeletonRows rows={4} />;
-  return <Details start={state.data} />;
+  return <ByFranchise section="attendance.salary">{(franchise) => <SlipDetails franchise={franchise?.id ?? null} />}</ByFranchise>;
 }
 
-function Details({ start }: Readonly<{ start: SalarySettings }>) {
+function SlipDetails({ franchise }: Readonly<{ franchise: string | null }>) {
+  const state = useAttendanceLoad(() => loadSalarySettings(franchise), franchise ?? "slip-details");
+  if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.reload()} />;
+  if (!state.data) return <SkeletonRows rows={4} />;
+  return <Details franchise={franchise} start={state.data} />;
+}
+
+function Details({ start, franchise }: Readonly<{ start: SalarySettings; franchise: string | null }>) {
   const [value, setValue] = useState(start);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const line = (key: keyof SalaryLetterhead, text: string) => setValue((current) => ({ ...current, letterhead: { ...current.letterhead, [key]: text } }));
   const number = (key: "basic_percent" | "hra_percent" | "leave_credit" | "late_count" | "late_days", label: string, max: number, step = 1) => <label className="block"><span className="label">{label}</span><input className="field" max={max} min={0} onChange={(event) => setValue({ ...value, [key]: key === "late_count" ? Math.round(Number(event.target.value)) : Number(event.target.value) })} step={step} type="number" value={value[key]} /></label>;
-  const save = () => { setBusy(true); setFailure(null); saveSalarySettings(value).then(() => toast.success("Saved")).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false)); };
+  const save = () => { setBusy(true); setFailure(null); saveSalarySettings(value, franchise).then(() => toast.success("Saved")).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false)); };
   return <SectionCard title="Slip details">
     <div className="space-y-5">
       <section className="space-y-3"><h3 className="text-sm font-semibold text-task-text">Salary</h3>

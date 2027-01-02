@@ -19,7 +19,7 @@ export function Holidays({ setup, onChanged }: Readonly<{ setup: AttendanceSetup
   const [open, setOpen] = useState<Holiday | "new" | null>(null);
   const forWhom = (holiday: Holiday) => {
     const scope = scopeOf(holiday);
-    if (!isSome(scope)) return holiday.branch ?? "All stores";
+    if (!isSome(scope)) return holiday.branch ?? holiday.franchise ?? "All stores";
     return [...scope.department_ids.map((id) => setup.departments.find((item) => item.id === id)?.name ?? "A department"), scope.person_ids.length ? `${scope.person_ids.length} ${scope.person_ids.length === 1 ? "person" : "people"}` : null].filter(Boolean).join(", ")
       + (scope.except_ids.length ? ` (without ${scope.except_ids.length})` : "");
   };
@@ -36,21 +36,22 @@ function HolidayDialog({ holiday, setup, onClose, onSaved }: Readonly<{ holiday:
   const [day, setDay] = useState(holiday?.day ?? indiaToday());
   const [name, setName] = useState(holiday?.name ?? "");
   const [scope, setScope] = useState<HolidayScope>(() => scopeOf(holiday));
-  // "" everyone, "some" chosen departments and people, or a store's id.
-  const [who, setWho] = useState(isSome(scope) ? "some" : holiday?.branch_id ?? "");
+  // "" everyone, "some" chosen departments and people, or the id of a franchise or store.
+  const [who, setWho] = useState(isSome(scope) ? "some" : holiday?.branch_id ?? holiday?.franchise_id ?? "");
+  const franchise = setup.franchises?.some((item) => item.id === who) ?? false;
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const some = who === "some";
   const save = () => {
     if (some && !isSome(scope)) { setFailure("Choose at least one department or person."); return; }
     setBusy(true); setFailure(null);
-    saveHoliday({ id: holiday?.id ?? null, day, name: name.trim(), branch_id: some ? null : who || null, some, ...(some ? scope : NOBODY) }).then(() => { toast.success("Holiday saved"); onSaved(); }).catch((cause: unknown) => { setFailure(errorMessage(cause)); setBusy(false); });
+    saveHoliday({ id: holiday?.id ?? null, day, name: name.trim(), branch_id: some || franchise ? null : who || null, ...(setup.franchises ? { franchise_id: franchise ? who : null } : {}), some, ...(some ? scope : NOBODY) }).then(() => { toast.success("Holiday saved"); onSaved(); }).catch((cause: unknown) => { setFailure(errorMessage(cause)); setBusy(false); });
   };
   return <Modal onClose={onClose} title={holiday ? "Change holiday" : "Add holiday"} tone="light" wide><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save(); }}>
     <div className="grid gap-3 sm:grid-cols-3">
       <label className="block"><span className="label">Date</span><input className="field" onChange={(event) => setDay(event.target.value)} required type="date" value={day} /></label>
       <label className="block"><span className="label">Name</span><input className="field" maxLength={80} minLength={2} onChange={(event) => setName(event.target.value)} placeholder="e.g. Jain New Year" required value={name} /></label>
-      <label className="block"><span className="label">For</span><select className="field" onChange={(event) => setWho(event.target.value)} value={who}><option value="">Everyone</option><option value="some">Departments or people</option>{setup.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label className="block"><span className="label">For</span><select className="field" onChange={(event) => setWho(event.target.value)} value={who}><option value="">Everyone</option><option value="some">Departments or people</option>{setup.franchises?.map((item) => <option key={item.id} value={item.id}>{item.name} (every store)</option>)}{setup.branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     </div>
     {some ? <WhoHasIt onChange={setScope} scope={scope} setup={setup} /> : null}
     {failure ? <Notice tone="danger">{failure}</Notice> : null}

@@ -34,7 +34,7 @@ function PayList({ data, onSaved }: Readonly<{ data: SalaryPeople; onSaved: () =
   const [failure, setFailure] = useState<string | null>(null);
   const [history, setHistory] = useState<SalaryPerson | null>(null);
   const today = indiaToday();
-  const monthDays = data.month_days === "fixed_30" ? 30 : new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate();
+  const monthDays = (rate: SalaryPeople["month_days"]) => rate === "fixed_30" ? 30 : new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate();
   const stores = [...new Set(data.people.map((person) => person.branch).filter((name): name is string => Boolean(name)))].sort();
   const shown = data.people.filter((person) => (!store || person.branch === store) && (!missing || person.gross === null) && `${person.name} ${person.code ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
   const changed = data.people.filter((person) => { const draft = drafts[person.id]; return draft && !same(draft, draftOf(person)); });
@@ -55,7 +55,7 @@ function PayList({ data, onSaved }: Readonly<{ data: SalaryPeople; onSaved: () =
       const draft = drafts[person.id] ?? draftOf(person);
       const set = (patch: Partial<Draft>) => setDrafts((current) => ({ ...current, [person.id]: { ...draft, ...patch } }));
       const gross = amount(draft.gross);
-      const rates = salaryRates(gross ?? 0, monthDays, person.shift ? person.shift.full_day_minutes / 60 : data.full_day_hours);
+      const rates = salaryRates(gross ?? 0, monthDays(person.month_days ?? data.month_days), person.shift ? person.shift.full_day_minutes / 60 : person.full_day_hours ?? data.full_day_hours);
       return <li className="grid gap-x-3 gap-y-2 py-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1.5fr)_7rem_10rem_9rem_minmax(8rem,1fr)_9.5rem_2.75rem] xl:items-end" key={person.id}>
         <div className="flex min-w-0 items-center gap-3 sm:col-span-2 xl:col-span-1 xl:self-center"><PersonAvatar id={person.id} name={person.name} size={38} viewable /><span className="min-w-0"><span className="block break-words font-semibold text-task-text">{person.name}</span><span className="block break-words text-xs text-task-text-muted">{[person.designation, person.branch].filter(Boolean).join(" · ")}</span></span></div>
         <fieldset className="contents" disabled={!person.can_change}>

@@ -859,3 +859,4 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] **Use this checklist**: the next chat is checked with it, older chats keep their steps. **SOP** shows it to a salesperson, without buttons.
 - [ ] Change a document in Ask Kiara: **In use** names it; the checklist stays until it is made again.
 - [ ] Chats: a converted chat says "What worried them", never "Why they left".
+- [ ] Setup by franchise (0694): with everything on **Same for all**, walk-ins, check-in, slips and Forms Library are as before. **Different**: both franchises start with today's setup; a change for one does not reach the other; a walk-in opens its store's form; **Same for all** brings the common setup back.

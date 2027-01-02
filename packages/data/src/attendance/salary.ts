@@ -1,6 +1,6 @@
 import { getSupabase as db } from "@jewelos/api-client/client";
 import type { Json } from "@jewelos/api-client";
-import { oneSalary, type OldSalarySlip, type SalaryAccess, type SalaryAccessKind, type SalaryAdjust, type SalaryDay, type SalaryGroup, type SalaryLetterhead, type SalaryPeople, type SalarySettings, type SalarySlip, type SalaryUnit, type SplitSalarySlip, type StoredSalarySlip } from "@jewelos/core/attendance";
+import { oneSalary, type OldSalarySlip, type SalaryAccess, type SalaryAccessKind, type SalaryAdjust, type SalaryDay, type SalaryGroup, type SalaryLetterhead, type SalaryLetterheads, type SalaryPeople, type SalarySettings, type SalarySlip, type SalaryUnit, type SplitSalarySlip, type StoredSalarySlip } from "@jewelos/core/attendance";
 import type { AttendanceFunctions } from "@jewelos/core/attendance/rpc";
 
 // Salary (0625). The database decides whose amounts each person may read and change; nothing reads the tables.
@@ -17,11 +17,12 @@ export const publishSalary = (month: string, users: readonly string[]) => call<n
 /** Takes published slips back; answers how many there were. */
 export const unpublishSalary = (month: string, users: readonly string[]) => call<number>("attendance_salary_unpublish", { p_month: month, p_users: [...users] });
 export const loadPayslips = async (): Promise<readonly (SalarySlip | OldSalarySlip)[]> => (await call<readonly StoredSalarySlip[]>("attendance_payslips", {})).map(one<SalarySlip | OldSalarySlip>);
-/** Without it (before 0625) the slip has no letterhead. */
-export async function loadLetterhead(): Promise<SalaryLetterhead> {
-  const { data, error } = await db().rpc("salary_letterhead");
-  if (error) return {};
-  return data as unknown as SalaryLetterhead;
+/** Every letterhead; before 0694 only the common one. */
+export async function loadLetterheads(): Promise<SalaryLetterheads> {
+  const { data, error } = await db().rpc("salary_letterheads");
+  if (!error) return data as unknown as SalaryLetterheads;
+  const common = await db().rpc("salary_letterhead");
+  return common.error ? {} : { common: common.data as unknown as SalaryLetterhead };
 }
 export const loadSalaryPeople = () => call<SalaryPeople>("salary_people");
 export type SalaryPayRow = Readonly<{ user_id: string; unit: SalaryUnit; gross: number | null; joined_on: string | null; group_id: string | null }>;
@@ -32,8 +33,10 @@ export const saveSalaryAdjust = (user: string, month: string, changes: SalaryAdj
 export const loadSalaryGroups = () => call<readonly SalaryGroup[]>("salary_groups");
 export const saveSalaryGroup = (group: SalaryGroup) => call<string>("salary_group_save", { p: group as unknown as Json });
 export const removeSalaryGroup = (id: string) => call<null>("salary_group_remove", { p_id: id });
-export const loadSalarySettings = () => call<SalarySettings>("salary_settings");
-export const saveSalarySettings = ({ month_days: _shown, ...settings }: SalarySettings) => call<null>("salary_settings_save", { p: settings as unknown as Json });
+/** The common slip details, or a franchise's own (0694). */
+export const loadSalarySettings = (franchise: string | null = null) => franchise ? call<SalarySettings>("salary_franchise_settings", { p_franchise: franchise }) : call<SalarySettings>("salary_settings");
+export const saveSalarySettings = ({ month_days: _shown, ...settings }: SalarySettings, franchise: string | null = null) =>
+  franchise ? call<null>("salary_franchise_settings_save", { p_franchise: franchise, p: settings as unknown as Json }) : call<null>("salary_settings_save", { p: settings as unknown as Json });
 export const loadSalaryAccess = () => call<SalaryAccess>("salary_access_list");
 export const saveSalaryAccess = (rule: Readonly<{ kind: SalaryAccessKind; id: string; branch_id?: string | null; can_change: boolean; is_master?: boolean }>) => call<null>("salary_access_save", { p: rule as unknown as Json });
 export const removeSalaryAccess = (id: string) => call<null>("salary_access_remove", { p_id: id });

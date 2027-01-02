@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ loadAttendanceSetup: vi.fn(), loadAttendancePeople: vi.fn(), loadAttendanceFaceState: vi.fn(), loadCheckInRule: vi.fn(), saveAttendanceLock: vi.fn(), saveCheckInSkip: vi.fn(), removeCheckInSkip: vi.fn(), saveCoordinatorRule: vi.fn() }));
 vi.mock("@jewelos/data/attendance/api", () => ({ ...api, ATTENDANCE_PUNCHED: "jewelos-attendance-punched" }));
+vi.mock("@jewelos/data/users/franchiseSetup", () => ({ loadFranchiseSetup: () => Promise.resolve({ can_switch: false, separate: [], franchises: [] }) }));
 import { Setup } from "./Setup";
 
 const setup = { branches: [], departments: [], locations: [], holidays: [], approvers: [], started_on: "2026-12-01", settings: { shift_start: "10:00", shift_end: "19:00", grace_minutes: 15, half_day_minutes: 240, full_day_minutes: 480, max_accuracy_m: 150, auto_absent: false, absent_after: "13:00", month_days: "calendar", paid_leave: true, pay_off_day_work: false } };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   BRANCH_LOCATION_KINDS,
   BRANCH_LOCATION_KIND_LABELS,
@@ -30,6 +30,9 @@ import {
   type OrgLocations,
 } from "@jewelos/data/users/franchise";
 import { Button, Field, Modal, Notice } from "@/components/ui";
+import { useFeature } from "@/lib/features";
+
+const FranchiseSetupPanel = lazy(() => import("./FranchiseSetupPanel").then((module) => ({ default: module.FranchiseSetupPanel })));
 
 type Person = Readonly<{ id: string; employee_name: string; account_status: string | null }>;
 type Insights = Readonly<{ branchCounts: ReadonlyMap<string, number>; coverage: FranchiseModuleCoverage[] }>;
@@ -286,6 +289,7 @@ export function FranchiseManager({ people, onChanged }: { people: readonly Perso
     try { await revokeScope(grantId, reason.trim()); await saved(); } catch (caught) { setError(errorText(caught, "Unable to revoke scope.")); }
   };
   const context = state?.context;
+  const setupOpen = useFeature("users.franchise_setup");
   const readiness = state?.readiness;
   // Mirrors the server's checks so the button explains itself; the server still decides.
   const canSwitchOn = Boolean(readiness?.mappingsComplete && readiness.enforcementSupported);
@@ -347,6 +351,8 @@ export function FranchiseManager({ people, onChanged }: { people: readonly Perso
           <p className="mt-2 text-xs text-soft-grey">Every employee belongs to their store&apos;s franchise automatically: putting a store in a franchise moves all its employees with it, and changing someone&apos;s store in Users moves them too.</p>
           <p className="mt-1 text-xs text-soft-grey">Change a store manager in Branches &amp; departments. A store manager covers their own store once isolation is on.</p>
         </div>
+
+        {setupOpen ? <Suspense fallback={null}><FranchiseSetupPanel /></Suspense> : null}
 
         <div>
           <h3 className="text-sm font-semibold text-champagne">Scope</h3>

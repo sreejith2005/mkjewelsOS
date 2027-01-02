@@ -5,11 +5,12 @@ import { weekOffText } from "@jewelos/core";
 import type { FaceMode } from "@jewelos/core/attendance";
 import {
   enrolAttendanceBranch, loadAttendancePeople, removeAttendanceApprover, saveAttendanceApprover, saveAttendanceStart, loadAttendanceSetup, removeAttendanceLocation,
-  ATTENDANCE_PUNCHED, loadAttendanceFaceState, loadCheckInRule, removeCheckInSkip, saveCheckInSkip, saveCoordinatorRule, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
+  ATTENDANCE_PUNCHED, loadAttendanceFaceState, loadCheckInRule, loadFranchiseRules, saveFranchiseRules, removeCheckInSkip, saveCheckInSkip, saveCoordinatorRule, saveAttendanceFaceMode, saveAttendanceLock, saveAttendanceLocation, saveAttendancePerson, saveAttendanceSettings, setAttendanceDay, type AttendancePerson, type AttendanceSettings, type AttendanceSetup,
 } from "@jewelos/data/attendance/api";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
 import { SectionCard } from "@/components/ds";
+import { ByFranchise } from "@/components/ByFranchise";
 import { Drawer, EmptyState, ErrorPanel, SkeletonRows } from "@/features/customers/crmUi";
 import { errorMessage } from "@/lib/format";
 import { dayLabel, indiaToday, Segmented, useAttendanceLoad } from "./parts";
@@ -36,7 +37,9 @@ export function Setup({ payroll, rules = true }: Readonly<{ payroll: boolean; ru
         : part === "approvers" ? <Approvers onChanged={() => void state.reload()} setup={setup} />
         : part === "locations" ? <Locations onChanged={() => void state.reload()} setup={setup} />
         : part === "holidays" ? <Holidays onChanged={() => void state.reload()} setup={setup} />
-        : <><FaceRule /><CheckInRuleCard />{setup.coordinators ? <CoordinatorRuleCard onChanged={() => void state.reload()} rule={setup.coordinators} /> : null}<Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}
+        : <>{setup.coordinators ? <CoordinatorRuleCard onChanged={() => void state.reload()} rule={setup.coordinators} /> : null}
+          <ByFranchise section="attendance.rules">{(franchise) => franchise ? <FranchiseRulesCards id={franchise.id} />
+            : <><FaceRule /><CheckInRuleCard /><Rules onSaved={() => void state.reload()} settings={setup.settings} startedOn={setup.started_on} /></>}</ByFranchise></>}
     </div>
   );
 }
@@ -262,16 +265,16 @@ const FACE_CHOICES: readonly Readonly<{ id: FaceMode; label: string; hint: strin
   { id: "record", label: "Selfie, and flag", hint: "Everyone takes a selfie. A face that does not match is accepted and shown under Audit." },
   { id: "require", label: "Selfie must match", hint: "A face that does not match cannot check in or out." },
 ];
-function FaceRule() {
+function FaceRule({ own }: Readonly<{ own?: Readonly<{ mode: FaceMode; save: (mode: FaceMode) => Promise<void> }> }>) {
   const state = useAttendanceLoad(() => loadAttendanceFaceState(), "face-rule");
   const [busy, setBusy] = useState(false);
   if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.reload()} />;
   if (!state.data) return <SkeletonRows rows={2} />;
-  const mode = state.data.mode;
+  const mode = own?.mode ?? state.data.mode;
   const choose = async (next: FaceMode) => {
     if (next === mode || busy) return;
     setBusy(true);
-    try { await saveAttendanceFaceMode(next); toast.success("Face check saved"); await state.reload(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
+    try { await (own ? own.save(next) : saveAttendanceFaceMode(next)); toast.success("Face check saved"); await state.reload(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
   };
   return <SectionCard title="Face check">
     <fieldset className="grid gap-2 lg:grid-cols-3" disabled={busy}><legend className="sr-only">Face check at check-in and check-out</legend>
@@ -282,6 +285,18 @@ function FaceRule() {
     </fieldset>
     <p className="mt-3 text-xs text-task-text-muted">Each person registers their face at their next check-in; approve them under Team. Selfies are deleted after 30 days.</p>
   </SectionCard>;
+}
+
+/** The same cards on one franchise's own rules (0694). */
+function FranchiseRulesCards({ id }: Readonly<{ id: string }>) {
+  const state = useAttendanceLoad(() => loadFranchiseRules(id), id);
+  if (state.error) return <ErrorPanel message={state.error} onRetry={() => void state.reload()} />;
+  if (!state.data) return <SkeletonRows rows={4} />;
+  const own = state.data;
+  const save = (changes: Parameters<typeof saveFranchiseRules>[1]) => saveFranchiseRules(id, changes);
+  return <><FaceRule own={{ mode: own.face_mode, save: async (mode) => { await save({ face_mode: mode }); await state.reload(); } }} />
+    <CheckInRuleCard own={{ on: own.check_in_first, save: async (on) => { await save({ check_in_first: on }); await state.reload(); } }} />
+    <Rules key={own.settings.version} onSaved={() => void state.reload()} save={save} settings={own.settings} startedOn={own.started_on} /></>;
 }
 
 // ------------------------------------------------------------------ Rules with a switch of their own
@@ -311,7 +326,7 @@ function CoordinatorRuleCard({ rule, onChanged }: Readonly<{ rule: NonNullable<A
 
 // ------------------------------------------------------------------ Check in first
 /** The switch (off until someone turns it on), and the people and designations left out of check-in (0620, 0621). */
-function CheckInRuleCard() {
+function CheckInRuleCard({ own }: Readonly<{ own?: Readonly<{ on: boolean; save: (on: boolean) => Promise<void> }> }>) {
   const state = useAttendanceLoad(() => loadCheckInRule(), "check-in-rule");
   const people = useAttendanceLoad(() => loadAttendancePeople(null), "skip-people");
   const [chosen, setChosen] = useState("");
@@ -320,6 +335,7 @@ function CheckInRuleCard() {
   // Null: the database does not have the rule yet.
   if (state.data === null) return state.loading ? <SkeletonRows rows={2} /> : null;
   const rule = state.data;
+  const on = own?.on ?? rule.on;
   const run = async (work: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try { await work(); toast.success(done); window.dispatchEvent(new Event(ATTENDANCE_PUNCHED)); await state.reload(); } catch (cause) { toast.error(errorMessage(cause)); } finally { setBusy(false); }
@@ -331,8 +347,8 @@ function CheckInRuleCard() {
   return <SectionCard title="Check in first">
     <div className="flex items-center gap-4">
       <div className="min-w-0 flex-1 text-sm"><p className="font-medium text-task-text">Open only Attendance, Leave and Training Videos until the person checks in</p>
-        <p className="text-xs text-task-text-muted">{rule.on ? `On: ${rule.covers} ${rule.covers === 1 ? "person has" : "people have"} to check in first today` : "Off: everything is open without a check-in"}</p></div>
-      <RuleSwitch busy={busy} label="Check in first" on={rule.on} onPress={() => void run(() => saveAttendanceLock(!rule.on), rule.on ? "Check in first is off" : "Check in first is on")} />
+        <p className="text-xs text-task-text-muted">{on ? own ? "On" : `On: ${rule.covers} ${rule.covers === 1 ? "person has" : "people have"} to check in first today` : "Off: everything is open without a check-in"}</p></div>
+      <RuleSwitch busy={busy} label="Check in first" on={on} onPress={() => void run(() => own ? own.save(!on) : saveAttendanceLock(!on), on ? "Check in first is off" : "Check in first is on")} />
     </div>
     <h3 className="mt-5 text-sm font-semibold text-task-text">Does not check in</h3>
     <p className="mb-3 text-xs text-task-text-muted">They see no check-in and are never marked absent for it, also while the switch is off.</p>
@@ -354,7 +370,7 @@ function CheckInRuleCard() {
 }
 
 // ------------------------------------------------------------------ Rules
-function Rules({ settings, onSaved, startedOn }: Readonly<{ settings: AttendanceSettings; onSaved: () => void; startedOn: string }>) {
+function Rules({ settings, onSaved, startedOn, save }: Readonly<{ settings: AttendanceSettings; onSaved: () => void; startedOn: string; /** A franchise's own rules (0694). */ save?: (changes: Parameters<typeof saveFranchiseRules>[1]) => Promise<unknown> }>) {
   const [start, setStart] = useState(startedOn);
   const [value, setValue] = useState(settings);
   const [busy, setBusy] = useState(false);
@@ -370,7 +386,7 @@ function Rules({ settings, onSaved, startedOn }: Readonly<{ settings: Attendance
     <SectionCard title="Rules">
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault(); setBusy(true); setFailure(null);
-        saveAttendanceSettings(value).then(() => { toast.success("Saved"); onSaved(); }).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false));
+        (save ?? saveAttendanceSettings)(value).then(() => { toast.success("Saved"); onSaved(); }).catch((cause: unknown) => setFailure(errorMessage(cause))).finally(() => setBusy(false));
       }}>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block"><span className="label">Shift start</span><input className="field" onChange={(event) => set("shift_start", event.target.value)} required type="time" value={value.shift_start} /></label>
@@ -383,7 +399,7 @@ function Rules({ settings, onSaved, startedOn }: Readonly<{ settings: Attendance
         </div>
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-task-border p-3">
           <label className="block"><span className="label">Attendance started on</span><input className="field" onChange={(event) => setStart(event.target.value)} type="date" value={start} /></label>
-          <Button disabled={start === startedOn} onClick={() => saveAttendanceStart(start).then(() => { toast.success("Start date saved"); onSaved(); }).catch((cause: unknown) => toast.error(errorMessage(cause)))} type="button" variant="secondary">Save start date</Button>
+          <Button disabled={start === startedOn} onClick={() => (save ? save({ started_on: start }) : saveAttendanceStart(start)).then(() => { toast.success("Start date saved"); onSaved(); }).catch((cause: unknown) => toast.error(errorMessage(cause)))} type="button" variant="secondary">Save start date</Button>
           <p className="basis-full text-xs text-task-text-muted">Days before it show as “Not started”, never absent. They are not paid.</p>
         </div>
         <div className="space-y-2">

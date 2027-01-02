@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { PersonAvatar } from "@/features/profile/PersonAvatar";
 import { Printer, Send, Undo2 } from "@/components/icons";
-import { shiftMonths, type OldSalarySlip, type SalaryAdjust, type SalaryLetterhead, type SalarySlip } from "@jewelos/core/attendance";
-import { loadLetterhead, loadPayslips, loadSalary, publishSalary, saveSalaryAdjust, unpublishSalary } from "@jewelos/data/attendance/salary";
+import { letterheadOf, shiftMonths, type OldSalarySlip, type SalaryAdjust, type SalaryLetterhead, type SalarySlip } from "@jewelos/core/attendance";
+import { loadLetterheads, loadPayslips, loadSalary, publishSalary, saveSalaryAdjust, unpublishSalary } from "@jewelos/data/attendance/salary";
 import { toast } from "sonner";
 import { Button, Modal, Notice } from "@/components/ui";
 import { SectionCard } from "@/components/ds";
@@ -42,9 +42,9 @@ export function Salary({ level, all, search, navigate }: Readonly<{ level: numbe
 }
 
 function MySlips() {
-  const state = useAttendanceLoad(() => Promise.all([loadPayslips(), loadLetterhead()]), "mine");
+  const state = useAttendanceLoad(() => Promise.all([loadPayslips(), loadLetterheads()]), "mine");
   const [open, setOpen] = useState<SalarySlip | OldSalarySlip | null>(null);
-  const [slips, letterhead] = state.data ?? [null, {}];
+  const [slips, heads] = state.data ?? [null, {}];
   return (
     <SectionCard title="My salary slips">
       {state.error ? <ErrorPanel message={state.error} onRetry={() => void state.reload()} /> : !slips ? <SkeletonRows rows={3} /> : !slips.length ? <EmptyState title="No salary slips yet">Slips appear here after they are published for a month.</EmptyState> : (
@@ -57,7 +57,7 @@ function MySlips() {
           ))}
         </ul>
       )}
-      {open ? <SlipDialog letterhead={letterhead} onClose={() => setOpen(null)} slip={open} /> : null}
+      {open ? <SlipDialog letterhead={letterheadOf(heads, open)} onClose={() => setOpen(null)} slip={open} /> : null}
     </SectionCard>
   );
 }
@@ -73,8 +73,8 @@ function Payroll() {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const pages = useRef<HTMLDivElement>(null);
   const state = useAttendanceLoad(() => loadSalary(month), month);
-  const head = useAttendanceLoad(() => loadLetterhead(), "letterhead");
-  const letterhead = head.data ?? {};
+  const head = useAttendanceLoad(() => loadLetterheads(), "letterhead");
+  const heads = head.data ?? {};
   const stores = useMemo(() => [...new Set((state.data ?? []).map((slip) => slip.branch).filter((name): name is string => Boolean(name)))].sort(), [state.data]);
   const slips = (state.data ?? []).filter((slip) => (!store || slip.branch === store) && slip.name.toLowerCase().includes(query.trim().toLowerCase()));
   const ready = slips.filter((slip) => slip.ready);
@@ -140,8 +140,8 @@ function Payroll() {
           </table>
         </div>
       )}
-      {printing ? <div aria-hidden className="hidden"><div ref={pages}>{ready.map((slip) => <SalarySheetView format={format} key={slip.user_id} letterhead={letterhead} sheet={slip} />)}</div></div> : null}
-      {shown ? <SlipDialog format={format} letterhead={letterhead} onChanged={() => state.reload()} onClose={() => setOpen(null)} slip={shown} /> : null}
+      {printing ? <div aria-hidden className="hidden"><div ref={pages}>{ready.map((slip) => <SalarySheetView format={format} key={slip.user_id} letterhead={letterheadOf(heads, slip)} sheet={slip} />)}</div></div> : null}
+      {shown ? <SlipDialog format={format} letterhead={letterheadOf(heads, shown)} onChanged={() => state.reload()} onClose={() => setOpen(null)} slip={shown} /> : null}
     </SectionCard>
   );
 }
