@@ -3,6 +3,7 @@ import type { CustomerMasterFunctions } from "./customerMaster/rpc";
 import type { MarketingFunctions } from "./marketing/rpc";
 import type { AttendanceFunctions } from "./attendance/rpc";
 import type { UsersFunctions } from "./users/rpc";
+import type { FmsMigrationFunctions } from "./fms/migrationRpc";
 export type Json =
   | string
   | number
@@ -4595,6 +4596,7 @@ export type Database = {
           fms_stage_id: string
           form_submission_id: string | null
           id: string
+          imported: boolean
           last_escalated_at: string | null
           leave_coverage_buddy_id: string | null
           leave_coverage_buddy_preexisting: boolean | null
@@ -4630,6 +4632,7 @@ export type Database = {
           fms_stage_id: string
           form_submission_id?: string | null
           id?: string
+          imported?: boolean
           last_escalated_at?: string | null
           leave_coverage_buddy_id?: string | null
           leave_coverage_buddy_preexisting?: boolean | null
@@ -4665,6 +4668,7 @@ export type Database = {
           fms_stage_id?: string
           form_submission_id?: string | null
           id?: string
+          imported?: boolean
           last_escalated_at?: string | null
           leave_coverage_buddy_id?: string | null
           leave_coverage_buddy_preexisting?: boolean | null
@@ -11107,7 +11111,7 @@ export type Database = {
         ]
       }
     }
-    Functions: CustomerMasterFunctions & MarketingFunctions & AttendanceFunctions & CallingFunctions & UsersFunctions & {
+    Functions: CustomerMasterFunctions & MarketingFunctions & AttendanceFunctions & CallingFunctions & UsersFunctions & FmsMigrationFunctions & {
       append_fms_upload_rows: {
         Args: { p_batch_id: string; p_first_row: number; p_rows: Json }
         Returns: number
