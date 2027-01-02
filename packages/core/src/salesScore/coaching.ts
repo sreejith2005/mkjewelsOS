@@ -1,3 +1,4 @@
+import { speakerName, type Naming } from "./people";
 import type { AnalysisTranscriptSegment, EvidenceRef, SalesAnalysisOutput, SpeakerRole, VisitFact } from "./analysis";
 
 /** How a stored analysis reads on screen: stars, coaching notes, visit facts and who spoke. */
@@ -37,18 +38,15 @@ export const VISIT_LABEL: Readonly<Record<VisitFact, Readonly<Record<string, str
 export const visitLabel = (fact: VisitFact, value: string | null | undefined): string | null => (value ? VISIT_LABEL[fact][value] ?? null : null);
 
 export const SPEAKER_LABEL: Readonly<Record<SpeakerRole, string>> = { employee: "Salesperson", customer: "Customer", unknown: "Not sure who" };
-type Spoken = Pick<AnalysisTranscriptSegment, "speaker" | "voice">;
-/** Who said a line: a role, or at least which voice it was. */
-export const speakerName = (segment: Spoken): string => (segment.speaker === "unknown" && segment.voice ? `Voice ${segment.voice}` : SPEAKER_LABEL[segment.speaker]);
 
 export type SpeakerShare = Readonly<{ name: string; speaker: SpeakerRole; ms: number; turns: number }>;
 /** Speaking time and turns of each person or unnamed voice, the salesperson first. A turn ends when someone else speaks. */
-export function speakerShare(segments: readonly AnalysisTranscriptSegment[]): readonly SpeakerShare[] {
+export function speakerShare(segments: readonly AnalysisTranscriptSegment[], naming?: Naming): readonly SpeakerShare[] {
   const found = new Map<string, { name: string; speaker: SpeakerRole; ms: number; turns: number }>();
   let previous = "";
   for (const segment of segments) {
     if (!segment.raw_text.trim()) continue;
-    const name = speakerName(segment); const share = found.get(name) ?? { name, speaker: segment.speaker, ms: 0, turns: 0 };
+    const name = speakerName(segment, naming); const share = found.get(name) ?? { name, speaker: segment.speaker, ms: 0, turns: 0 };
     share.ms += Math.max(0, segment.end_ms - segment.start_ms); if (name !== previous) share.turns += 1;
     found.set(name, share); previous = name;
   }

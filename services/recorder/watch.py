@@ -12,7 +12,8 @@ from collections import defaultdict
 from collections.abc import Sequence
 from typing import Any
 
-from readable import LINE_CHARS, _OTHER_LETTER, _foreign, _good, _masked, _object, _script_language, name_voices
+from people import number_people
+from readable import LINE_CHARS, _BUYER, _OTHER_LETTER, _SHOP, _foreign, _good, _masked, _object, _script_language, name_voices
 from transcript import SPEAKER_CONFIDENCE_MIN, voice_numbers
 
 BEFORE = 12             # Earlier lines sent along, in English, so the new ones make sense.
@@ -35,11 +36,13 @@ PROMPT = '''You listen to a sale that is going on right now in an Indian jewelle
 "who": only for new lines without v, or whose v is "both": {"12":"s","13":"c"}. Leave out a line that could be either.
 "lines": one entry for every new line that is not plain English, also when it is written in English letters. "lang" is the two-letter code of its main language (hi, mr, gu, sd, pa, ur ...). "english" is a natural, faithful translation: keep names, amounts, weights and purities exactly, never invent.%s
 "unclear": true only when most of the new lines make no sense as sentences.
+"names": only when a customer says their own name, or is called by it, in a new line: {"1-2":{"n":14,"name":"Ramesh"}}, by their v, in English letters. Never the salesperson, never somebody who is only talked about.
+"decides": only when a new line shows who settles this purchase, otherwise null: {"who":"1-2","n":14}. "who" is the v of a customer who settles the price or the budget, gives the final yes or no, or is asked by the others; "absent" when somebody who is not there has to agree ("my husband will decide"); "shared" when they decide together. Never because somebody is a man, a husband or older.
 "alerts": nearly always []. At most one, only when a manager who comes now could still change how this ends:
 %s
 Ordinary bargaining, questions, small talk, jokes and unclear words are no alert. In doubt, no alert. "told" lists what the manager already knows: never again, unless it became much worse. An alert is {"kind":"price","n":14,"do":"..."}: n is the line that shows it, and "do" tells the manager in at most 15 plain words what to do for this customer now.%s
 
-Answer with JSON only, on one line: {"voices":{"1-2":"customer"},"who":{},"lines":[{"n":14,"lang":"hi","english":"..."%s}],"unclear":false,"alerts":[]}'''
+Answer with JSON only, on one line: {"voices":{"1-2":"customer"},"who":{},"lines":[{"n":14,"lang":"hi","english":"..."%s}],"unclear":false,"names":{},"decides":null,"alerts":[]}'''
 ROMAN = ' "roman" is the same words in the everyday Roman spelling people use in messages, only when the line has other letters than English ones, otherwise null.'
 
 # Words worth looking at right away, because the next minute decides. They only ask the question sooner; the model decides. Words of every
@@ -48,6 +51,11 @@ _HOT = re.compile(r"""too\ (expensive|costly|high)|very\ expensive|think\ (about
  |meh[ea]n?ga|mahaa?g|soch(te|enge|ke|na)|baad\ me|dusr[ie]\ (shop|dukaan)|chalte\ hai|jaate\ hai|rehne\ do|nahi\ chahiye|pasand\ nahi
  |tanishq|kalyan|malabar|joyalukkas|\btbz\b|tribhovandas|waman\ hari|caratlane|bluestone
  |महंग|महाग|મોંઘ|सोच(ते|ेंगे|के|ना)|विचार\ कर|વિચાર|बाद\ में|नंतर|પછી|मैनेजर|मॅनेजर|મેનેજર|मालिक|शिकायत|तक्रार|ફરિયાદ|दूसरी\ (दुकान|shop)|दुसऱ्या|બીજી\ દુકાન|चलते\ ह|जाते\ ह|रहने\ दो|नहीं\ चाहिए|नको|નથી\ જોઈ""", re.I | re.X)
+
+
+_NAME = re.compile(r"[A-Z][A-Za-z'.-]+(?: [A-Z][A-Za-z'.-]+){0,2}")
+# Ways to address anybody: not a name.
+_NO_NAME = re.compile(r'\b(sir|madam|maam|mam|bhai|bhaiya|ben|behen|didi|ji|uncle|aunty|auntie|sahab|saheb|sheth|seth|customer|client|mk|jewels|manager|owner|beta)\b', re.I)
 
 
 def prompt(kinds: Sequence[str], rules: Sequence[str] = (), roman: bool = False) -> str:
@@ -79,6 +87,10 @@ class Watcher:
         self.loud: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])     # voice -> [ms of talk, loudness x ms]
         self.told: list[str] = []
         self.roles: dict[str, str] = {}     # voice -> who it turned out to be, so that the next line has its name at once.
+        self.people: dict[str, int] = {}    # voice -> which customer, or the salesperson (people.py).
+        self.names: dict[str, dict[str, Any]] = {}      # voice -> {'name', 'n'}: a suggestion, until a person confirms it.
+        self.decides: dict[str, Any] | None = None      # {'who': a voice, 'absent' or 'shared', 'n'}
+        self.news = False                   # names or decides changed since the database was told.
         self.asked = self.unclear = 0
         self.last_hot = False               # The last question was asked early.
 
@@ -86,7 +98,7 @@ class Watcher:
         n, self.next = self.next, self.next + 1
         start, end = max(0, start), max(0, start, end)
         language = language.split('-')[0].lower() if language else None
-        self.lines[n] = {'n': n, 'start_ms': start, 'end_ms': end, 'voice': voice, 'speaker': self.roles.get(voice or '', 'unknown'), 'raw_text': text[:4000], 'display_text': None, 'translation_en': None,
+        self.lines[n] = {'n': n, 'start_ms': start, 'end_ms': end, 'voice': voice, 'speaker': self.roles.get(voice or '', 'unknown'), 'person': self.people.get(voice or ''), 'raw_text': text[:4000], 'display_text': None, 'translation_en': None,
                          'language': language + '-IN' if language and re.fullmatch('[a-z]{2,3}', language) else None}
         self.unread.append(n)
         self.dirty.add(n)
@@ -143,9 +155,15 @@ class Watcher:
         mixed = {voice for voice, role in voices.items() if role == 'both'}
         for key, side in (found.get('who') if isinstance(found.get('who'), dict) else {}).items():
             n = int(key) if str(key).isdigit() else 0
+            side = {'salesperson': 's', 'customer': 'c'}.get(side, side) if isinstance(side, str) else None
             if n in ask and side in ('s', 'c') and (self.lines[n]['voice'] is None or self.lines[n]['voice'] in mixed):
                 self.who[n] = 'employee' if side == 's' else 'customer'
+        for n in ask:                       # No voice and no answer: a sentence that only one side says still tells.
+            text = self.lines[n]['raw_text']
+            if self.lines[n]['voice'] is None and n not in self.who and bool(_SHOP.search(text)) != bool(_BUYER.search(text)):
+                self.who[n] = 'employee' if _SHOP.search(text) else 'customer'
         self.name()
+        self._notice(ask, found)
         for item in found.get('alerts') or []:
             if isinstance(item, dict) and item.get('kind') in kinds and item['kind'] in KINDS and item.get('n') in self.lines and item['n'] >= ask[0] - BEFORE and isinstance(item.get('do'), str):
                 advice = ' '.join(item['do'].split())[:280]
@@ -153,6 +171,27 @@ class Watcher:
                     self.told.append(f"{item['kind']} (line {item['n']})")
                     return {'kind': item['kind'], 'n': item['n'], 'advice': advice}
         return None
+
+    def _notice(self, ask: list[int], found: dict[str, Any]) -> None:
+        """A name that was said and who decides, each only with the line that shows it."""
+        names = found.get('names')
+        for voice, item in (names if isinstance(names, dict) else {}).items():
+            if not isinstance(item, dict) or type(item.get('n')) is not int or item['n'] not in ask or not isinstance(item.get('name'), str) or self.roles.get(voice) != 'customer':
+                continue
+            name, line = ' '.join(item['name'].split()), self.lines[item['n']]
+            words = ' '.join(filter(None, (line['raw_text'], line['display_text'], line['translation_en']))).casefold()
+            if len(name) <= 40 and _NAME.fullmatch(name) and not _NO_NAME.search(name) and re.search(r'\b' + re.escape(name.casefold()) + r'\b', words) and self.names.get(voice, {}).get('name') != name:
+                self.names[voice] = {'name': name, 'n': item['n']}
+                self.news = True
+        item = found.get('decides')
+        if isinstance(item, dict) and type(item.get('n')) is int and item['n'] in ask and isinstance(item.get('who'), str) \
+                and (item['who'] in ('absent', 'shared') or self.roles.get(item['who']) == 'customer') and (self.decides or {}).get('who') != item['who']:
+            self.decides = {'who': item['who'], 'n': item['n']}
+            self.news = True
+
+    def seen(self) -> dict[str, Any]:
+        """What the database is told about the people, always complete."""
+        return {'names': [{'voice': voice, **item} for voice, item in self.names.items()], 'decides': self.decides}
 
     def name(self) -> None:
         """Who each voice is, from everything known by now. Earlier lines are named again when it becomes clear later."""
@@ -173,6 +212,12 @@ class Watcher:
             if role != line['speaker']:
                 line['speaker'] = role
                 self.dirty.add(n)
+        self.people = number_people(self.lines.values(), self.people, {voice: level for voice, (_, level) in heard.items()})
+        for n, line in self.lines.items():
+            person = self.people.get(line['voice'] or '')
+            if person != line['person']:
+                line['person'] = person
+                self.dirty.add(n)
 
     def trustworthy(self, sindhi: bool) -> bool:
         """Whether the live text may stand in for the finished transcript: nothing much was garbled, and no language was spoken that the service does not know."""
@@ -192,5 +237,5 @@ def live_segments(lines: Sequence[dict[str, Any]], sequences: Sequence[int]) -> 
         role = line.get('speaker') if line.get('speaker') in ('employee', 'customer') else None
         held[owner].append({'offset_ms': min(start - owner * 2000, 120000), 'end_offset_ms': min(max(line['end_ms'], start) - owner * 2000, 120000), 'text': line['raw_text'], 'language': line.get('language'),
                             'display_text': line.get('display_text'), 'translation_en': line.get('translation_en'), 'confidence': None, 'voice': line.get('voice'),
-                            'speaker_role': role, 'speaker_confidence': SPEAKER_CONFIDENCE_MIN if role else None})
+                            'speaker_role': role, 'speaker_confidence': SPEAKER_CONFIDENCE_MIN if role else None, 'person': line.get('person') if role else None})
     return [{'sequence': s, 'text': ' '.join(u['text'] for u in held[s])[:12000], 'started_ms': s * 2000, 'ended_ms': s * 2000 + max((u['end_offset_ms'] for u in held[s]), default=2000), 'utterances': held[s][:50]} for s in known]

@@ -11856,6 +11856,21 @@ export type Database = {
         Returns: Json
       }
       recorder_list_sessions: { Args: never; Returns: Json }
+      recorder_report_events: {
+        Args: { p_device_id: string; p_events: Json }
+        Returns: undefined
+      }
+      recording_chat_people: { Args: { p_session_id: string }; Returns: Json }
+      recording_confirm_person: {
+        Args: {
+          p_name: string
+          p_ok: boolean
+          p_person: number
+          p_session_id: string
+        }
+        Returns: undefined
+      }
+      recording_device_events: { Args: { p_device_id: string }; Returns: Json }
       recorder_issue_ticket: {
         Args: {
           p_consent?: boolean

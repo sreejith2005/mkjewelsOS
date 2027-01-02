@@ -251,6 +251,7 @@ class FinalizeSegment(Strict):
     translation_en: Annotated[str, Field(max_length=16000)] | None
     stt_confidence: Confidence | None
     voice: Annotated[str, Field(pattern=r'^[1-9][0-9]?$', description='Which voice the speech service heard, whether or not it has a name.')] | None
+    person: Annotated[StrictInt, Field(ge=1, le=9, description='Which customer, or for the shop 1 the salesperson and 2 a colleague. Null: not certain.')] | None
 
 
 class TranscriptFinalize(Strict):
@@ -272,6 +273,7 @@ class Utterance(Strict):
     speaker_role: Literal['employee', 'customer', 'unknown'] | None = None
     speaker_confidence: Confidence | None = None
     voice: str | None = Field(default=None, description='The speech service\'s own label of the voice.')
+    person: Annotated[StrictInt, Field(ge=1, le=9)] | None = Field(default=None, description='Given when the chat was followed live: the same number as on the live page.')
     includes_context: StrictBool | None = Field(default=None, description='True when text may repeat the previous chunk tail (context audio).')
 
 

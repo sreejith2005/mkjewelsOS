@@ -122,6 +122,21 @@
           "title": "Offset Ms",
           "type": "integer"
         },
+        "person": {
+          "anyOf": [
+            {
+              "maximum": 9,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Given when the chat was followed live: the same number as on the live page.",
+          "title": "Person"
+        },
         "speaker_confidence": {
           "anyOf": [
             {

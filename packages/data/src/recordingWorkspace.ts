@@ -1,7 +1,7 @@
 import { supabase, type Json } from "@jewelos/api-client";
 import {
   followUpPayload, parseActionPage, parseChatPage, parseConversationCard, parseDevicePage, parseFollowUpOptions, parseToday, parseWorkspaceSettings,
-  type ActionPage, type ActionState, type ChatFilters, type ChatOutcome, type ChatPage, type ConversationCard, type DevicePage, type FollowUpInput, type FollowUpOptions,
+  type ActionPage, type ActionState, type ChatFilters, type ChatOutcome, type ChatPage, type ConversationCard, type DevicePage, type FollowUpInput, type FollowUpOptions, type RecorderEvent,
   type TodayView, type WorkspaceSettings,
 } from "@jewelos/core";
 
@@ -40,6 +40,7 @@ const MESSAGES: Readonly<Record<string, [string, WorkspaceErrorKind]>> = {
   recording_delete_denied: ["You are not allowed to delete this conversation.", "denied"],
   recording_download_denied: ["You are not allowed to download audio.", "denied"],
   recording_live_denied: ["Following chats live is for managers and Directors.", "denied"], // 0683.
+  recording_person_changed: ["The name has changed. Look again.", "invalid"], // 0684.
   recorder_config_denied: ["Only a Super Admin can change this.", "denied"],
   recording_invalid_label: ["Use up to 40 characters for the name.", "invalid"],
 };
@@ -101,6 +102,10 @@ export const nameRecordingDevice = (deviceId: string, label: string) => write(su
 /** The phone's own battery, sent while the recorder is open. Never blocks or fails a recording. */
 export async function reportDeviceBattery(deviceId: string, percent: number, charging: boolean): Promise<void> {
   await supabase.rpc("recorder_report_device", { p_device_id: deviceId, p_battery: Math.round(percent), p_charging: charging });
+}
+/** What the recorder of this phone did last; the server takes codes and times only. A report that fails is sent again with the next one. */
+export async function reportRecorderEvents(deviceId: string, events: readonly RecorderEvent[]): Promise<void> {
+  await supabase.rpc("recorder_report_events", { p_device_id: deviceId, p_events: events.map(({ at, code }) => ({ at, code })) });
 }
 export async function fetchWorkspaceSettings(): Promise<WorkspaceSettings> {
   const { data, error } = await supabase.rpc("recording_workspace_settings");
