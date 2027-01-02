@@ -1,33 +1,34 @@
 import { useEffect, useRef, useState } from "react";
-import { formatAudioOffset, istTime, mergeLive, speakerName, type LiveAlert, type LiveChat, type LiveFeed } from "@jewelos/core";
+import { formatAudioOffset, istTime, mergeLive, speakerName, type LiveChat, type LiveFeed, type LiveNow } from "@jewelos/core";
 import type { WorkspaceError } from "@jewelos/data";
-import { answerLiveAlert, fetchLiveChat, fetchLiveNow } from "@jewelos/data/recordingLive";
-import { ChevronLeft, TriangleAlert } from "@/components/icons";
+import { fetchLiveChat } from "@jewelos/data/recordingLive";
+import { ChevronLeft } from "@/components/icons";
 import { Chip } from "@/components/kit";
 import { PageTitle } from "@/components/shell/sectionChrome";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { Dot, Spoken, TextChoice, Words, type TextView } from "./ChatSide";
+import { AlertGroups } from "./AlertGroups";
 import { PeopleBar } from "./PeopleBar";
 import { siPath } from "./routes";
 import { EmptyState, ErrorState, Panel, SkeletonRows } from "./ui";
-import { useLoad } from "./useLoad";
+import type { LoadState } from "./useLoad";
 
 const STATE = { live: ["Live", "rose"], paused: ["Paused", "amber"], ended: ["Ended", "slate"] } as const;
 const State = ({ of }: { of: LiveChat["state"] }) => <Chip tone={STATE[of][1]}>{of === "live" ? <span aria-hidden className="size-2 animate-pulse rounded-full bg-danger motion-reduce:animate-none" /> : null}{STATE[of][0]}</Chip>;
 
-/** The chats that are going on in the stores of this person. */
-export function LiveView({ navigate }: { navigate: (path: string) => void }) {
-  const { data, error, reload } = useLoad(fetchLiveNow, [], 5000);
+/** Who needs somebody now, then every chat that is going on in the stores of this person. */
+export function LiveView({ live: { data, error, reload }, navigate }: { live: LoadState<LiveNow | null>; navigate: (path: string) => void }) {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return <SkeletonRows label="Loading" rows={2} />;
   return <div className="space-y-4">
     <PageTitle>Live</PageTitle>
     {data.live_on ? null : <Notice>Live text is switched off in Settings.</Notice>}
-    {data.chats.length ? <Panel><ul className="divide-y divide-task-border">{data.chats.map((chat) => <li key={chat.id}><button className="flex min-h-16 w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-task-muted" onClick={() => navigate(siPath.live(chat.id))} type="button">
-      <span className="min-w-0 flex-1"><span className="block truncate font-bold text-task-text">{chat.employee_name}</span><span className="block truncate text-[13px] text-task-text-muted">{chat.branch_name}, since {istTime(chat.started_at)}</span>{chat.last_line ? <span className="mt-1 line-clamp-2 text-sm text-task-text">{chat.last_line.text}</span> : null}</span>
-      {chat.alerts ? <Chip icon={TriangleAlert} tone="amber">{chat.alerts}<span className="sr-only"> alerts</span></Chip> : null}<State of={chat.state} />
-    </button></li>)}</ul></Panel> : <EmptyState title="No chat is going on" />}
+    {data.chats.length ? <><AlertGroups chats={data.chats} onChanged={reload} onOpen={(id) => navigate(siPath.live(id))} />
+      <Panel><ul className="divide-y divide-task-border">{data.chats.map((chat) => <li key={chat.id}><button className="flex min-h-16 w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-task-muted" onClick={() => navigate(siPath.live(chat.id))} type="button">
+        <span className="min-w-0 flex-1"><span className="block truncate font-bold text-task-text">{chat.employee_name}</span><span className="block truncate text-[13px] text-task-text-muted">{chat.branch_name}, since {istTime(chat.started_at)}</span>{chat.last_line ? <span className="mt-1 line-clamp-2 text-sm text-task-text">{chat.last_line.text}</span> : null}</span>
+        <State of={chat.state} />
+      </button></li>)}</ul></Panel></> : <EmptyState title="No chat is going on" />}
   </div>;
 }
 
@@ -70,7 +71,7 @@ export function LiveChatView({ sessionId, navigate }: { sessionId: string; navig
     {ended ? <Notice><div className="flex flex-wrap items-center justify-between gap-2">This chat has ended.<Button onClick={() => navigate(siPath.conversation(sessionId))} type="button">Open chat</Button></div></Notice>
       : chat.text !== "on" ? <Notice>{chat.text === "speech_no_credit" ? "The speech service has no credit left, so there is no live text." : "There is no live text for this chat."} It is still being recorded.</Notice> : null}
     <div className={cn("grid gap-4", alerts.length && "lg:grid-cols-[2fr_1fr]")}>
-      {alerts.length ? <ul aria-label="Alerts" aria-live="polite" className="space-y-3 lg:order-2">{alerts.map((alert) => <Alert alert={alert} key={alert.id} onAnswered={reload} />)}</ul> : null}
+      {alerts.length ? <div className="lg:order-2"><AlertGroups chats={[chat]} onChanged={reload} /></div> : null}
       <Panel action={<TextChoice onChange={setView} value={view} />} title="What is being said">
         <PeopleBar decides={feed.decides ?? null} onChanged={reload} people={feed.people ?? []} sessionId={sessionId} />
         {lines.length ? <div className="relative"><ol className="max-h-[62vh] space-y-3 overflow-y-auto overscroll-contain" onScroll={(event) => { const box = event.currentTarget; setFollow(box.scrollHeight - box.scrollTop - box.clientHeight < 60); }} ref={list} tabIndex={0}>{lines.map((line) => <li key={line.n}>
@@ -81,17 +82,4 @@ export function LiveChatView({ sessionId, navigate }: { sessionId: string; navig
       </Panel>
     </div>
   </div>;
-}
-
-function Alert({ alert, onAnswered }: { alert: LiveAlert; onAnswered: () => void }) {
-  const [busy, setBusy] = useState(false); const [error, setError] = useState<string | null>(null);
-  const answer = async (value: "taken" | "not_useful") => { setBusy(true); setError(null); try { await answerLiveAlert(alert.id, value); onAnswered(); } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); } };
-  return <li className={cn("ds-card space-y-2 p-4", !alert.answer && "border-2 border-danger")}>
-    <p className="flex items-start gap-2 font-extrabold text-task-text"><TriangleAlert aria-hidden className={cn("mt-0.5 size-5 shrink-0", alert.answer ? "text-task-text-muted" : "text-danger")} /><span className="flex-1">{alert.title}</span><span className="text-[13px] font-medium text-task-text-muted">{istTime(alert.created_at)}</span></p>
-    <p className="break-words text-sm text-task-text">“{alert.quote}”</p>
-    <p className="break-words text-sm font-semibold text-task-text">{alert.advice}</p>
-    {alert.answer ? <p className="text-sm text-task-text-muted">{alert.answered_by ?? "Somebody"}: {alert.answer === "taken" ? "on it" : "not useful"}</p>
-      : <div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={() => void answer("taken")} type="button">I’m on it</Button><Button disabled={busy} onClick={() => void answer("not_useful")} type="button" variant="ghost">Not useful</Button></div>}
-    {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
-  </li>;
 }

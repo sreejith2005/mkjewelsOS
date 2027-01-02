@@ -3,7 +3,7 @@ import asyncio
 import os
 from adapters import EdgeBoundary,LiveLine,S3Objects,PrivateGPU,PrivateAnalyzer,BedrockAnalyzer,OllamaAnalyzer
 from analysis import AnalysisWorker
-from hearing import SarvamEar,SonioxEar,TERMS
+from hearing import BothEar,SarvamEar,SonioxEar,TERMS
 from live import Desk,create_live
 from readable import Reader
 from recorder import Settings,create_app
@@ -26,18 +26,20 @@ def app():
 
 def live_engine() -> str:
     engine=os.environ.get('RECORDER_LIVE_ENGINE') or 'off'
-    if engine not in ('off','sarvam','soniox'):
-        raise ValueError('RECORDER_LIVE_ENGINE must be soniox, sarvam or off')
+    if engine not in ('off','sarvam','soniox','both'):
+        raise ValueError('RECORDER_LIVE_ENGINE must be both, sarvam, soniox or off')
     return engine
 
 
 def ear(say):
     """The service that hears running conversations."""
     terms=tuple(t.strip() for t in os.environ.get('PROCESSOR_KEYTERMS','').split(',') if t.strip()) or TERMS
-    if live_engine()=='soniox':
+    def soniox(say):
         return SonioxEar(os.environ['PROCESSOR_SONIOX_KEY'],say,os.environ.get('RECORDER_SONIOX_HOST') or 'stt-rt.in.soniox.com',os.environ.get('RECORDER_SONIOX_MODEL') or 'stt-rt-v6',
                          tuple(v.strip() for v in (os.environ.get('RECORDER_LIVE_LANGUAGES') or 'en,hi,mr,gu').split(',') if v.strip()),terms)
-    return SarvamEar(os.environ['PROCESSOR_SARVAM_KEY'],say,os.environ.get('PROCESSOR_SARVAM_MODEL') or 'saaras:v4',os.environ.get('PROCESSOR_SARVAM_LANGUAGE') or 'unknown',terms)
+    def sarvam(say):
+        return SarvamEar(os.environ['PROCESSOR_SARVAM_KEY'],say,os.environ.get('PROCESSOR_SARVAM_MODEL') or 'saaras:v4',os.environ.get('PROCESSOR_SARVAM_LANGUAGE') or 'unknown',terms)
+    return BothEar(soniox,sarvam,say) if live_engine()=='both' else soniox(say) if live_engine()=='soniox' else sarvam(say)
 
 
 def live():

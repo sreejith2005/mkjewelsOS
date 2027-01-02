@@ -154,7 +154,7 @@ describe("webShellInjectedScript", () => {
   });
 });
 
-describe("Continue as one command (app 1.0.32)", () => {
+describe("Continue as one command (app 1.0.33)", () => {
   const id = "07da35d8-42f2-4330-8395-3cde48910d01"; const scope = { id, tenant_id: id, branch_id: id, employee_id: id, device_id: id };
   const more = { session: scope, ticket: "t".repeat(64), expires_at: "2099-01-01T00:00:00Z", upload_url: "https://rec.example", stream_url: "wss://rec.example" };
   it("takes the upload permission with it, and still works without one", () => {

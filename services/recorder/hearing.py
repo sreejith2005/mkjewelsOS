@@ -1,7 +1,9 @@
-"""Speech to text while people are still talking, by one of two services. live.py gives them the audio two seconds at a time.
+"""Speech to text while people are still talking, by Soniox, Sarvam or both. live.py gives them the audio two seconds at a time.
 
 soniox  A live stream that also tells the voices apart. The cheapest. No Sindhi. A stream is paid for as long as it is open,
         so it is closed when nobody has spoken for a minute and opened again with the next word.
+both    Soniox says who speaks and when, Sarvam writes the words of each turn. One line is one person, in the words of the service
+        that knows Indian languages better, Sindhi too. Costs both. When Soniox will not go on, Sarvam carries on alone.
 sarvam  The key that already turns finished chats into text. Each sentence is cut out at a pause and sent as a short clip,
         so silence costs nothing. It does not tell voices apart; the words decide then (watch.py).
 Formats follow the official libraries (soniox 2.13.0, sarvamai 0.1.52). Audio, text and keys are never logged.
@@ -55,7 +57,7 @@ class Ear(Protocol):
     lost: bool                                  # Something was said that no text was returned for.
     async def hear(self, pcm: bytes, at_ms: int, speaking: list[bool]) -> None: ...
     async def close(self) -> None: ...          # Everything heard so far has been said after this.
-    def paid(self) -> float: ...                # Seconds to pay for since the last time it was asked.
+    def bills(self) -> list[tuple[str, str, float]]: ...    # Service, model and seconds to pay for since the last time it was asked.
 
 
 class Room:
@@ -235,6 +237,10 @@ class SonioxEar:
         language = run['languages'].most_common(1)
         self.say(self._time(run['start']), self._time(run['end']), text, f"{self.stream}-{run['voice']}"[:20] if run['voice'] else None, language[0][0] if language else None)
 
+    def open_from(self) -> int | None:
+        """Where the turn began that is being written at this moment."""
+        return self._time(self.run['start']) if self.run else None
+
     def _time(self, ms: int) -> int:
         """Milliseconds of this stream as milliseconds of the recording."""
         if not self.anchors:
@@ -276,6 +282,9 @@ class SonioxEar:
             self.seconds, self.since = self.seconds + now - self.since, now
         seconds, self.seconds = self.seconds, 0.0
         return seconds
+
+    def bills(self) -> list[tuple[str, str, float]]:
+        return [(self.provider, self.model, self.paid())]
 
 
 class SarvamEar:
@@ -393,3 +402,121 @@ class SarvamEar:
     def paid(self) -> float:
         seconds, self.seconds = self.seconds, 0.0
         return seconds
+
+    def bills(self) -> list[tuple[str, str, float]]:
+        return [(self.provider, self.model, self.paid())]
+
+
+class BothEar:
+    """Soniox cuts the talk into turns, Sarvam writes them down."""
+    provider = 'soniox+sarvam'
+    EDGE_MS = 150           # A little before and after a turn, or its first sound is lost.
+    SHORTEST_MS, LONGEST_MS = 400, 28_000
+    KEPT_MS = 90_000        # So much audio is at hand for turns that are still to come.
+    MISSED_MS, MISSED_TALK = 8_000, 10      # Talk of a second that Soniox said nothing about for so long, such as Sindhi, goes to Sarvam without a voice.
+    STRETCH_MS = 14_000
+    AT_ONCE = 4
+
+    def __init__(self, soniox: Callable[[Say], SonioxEar], sarvam: Callable[[Say], SarvamEar], say: Say):
+        self.say, self.turns, self.words = say, soniox(self._turn), sarvam(say)
+        self.model = f'{self.turns.model}+{self.words.model}'
+        self.alone = self.lost = False
+        self.audio: deque[tuple[int, bytes]] = deque()
+        self.talk: deque[int] = deque()         # Tenths of a second with talk that no turn has covered yet, in ms.
+        self.until = 0                          # The end of the last turn.
+        self.gate = asyncio.Semaphore(self.AT_ONCE)
+        self.order: asyncio.Queue[asyncio.Task[Callable[[], None] | None] | None] = asyncio.Queue()
+        self.writing: asyncio.Task[None] | None = None
+
+    async def hear(self, pcm: bytes, at_ms: int, speaking: list[bool]) -> None:
+        if self.alone:
+            await self.words.hear(pcm, at_ms, speaking)
+            return
+        self.audio.append((at_ms, pcm))
+        while self.audio and self.audio[0][0] < at_ms - self.KEPT_MS:
+            self.audio.popleft()
+        self.talk.extend(at_ms + i * FRAME_MS for i, spoken in enumerate(speaking) if spoken)
+        try:
+            await self.turns.hear(pcm, at_ms, speaking)
+        except Deaf:
+            # What Soniox had not finished is written by Sarvam, and so is the rest of the chat.
+            self.alone = True
+            self._missed(at_ms + self.MISSED_MS + 2000, 1)
+            return
+        self._missed(at_ms)
+
+    def _missed(self, now: int, least: int | None = None) -> None:
+        """Talk without a turn, one stretch at a time. What Soniox is writing at this moment is not missed."""
+        open_from = self.turns.open_from()
+        until = now - self.MISSED_MS if open_from is None else min(now - self.MISSED_MS, open_from)
+        while self.talk and self.talk[0] < until:
+            count, start = 1, self.talk[0]
+            while count < len(self.talk) and self.talk[count] - self.talk[count - 1] <= 1500 and self.talk[count] - start < self.STRETCH_MS:
+                count += 1
+            last = self.talk[count - 1]
+            if last >= until and last - start < self.STRETCH_MS - 2 * FRAME_MS:
+                return                  # It is still going on.
+            for _ in range(count):
+                self.talk.popleft()
+            if count >= (least or self.MISSED_TALK):
+                self._write_down(start, last + FRAME_MS, '', None, None)
+
+    def _turn(self, start: int, end: int, text: str, voice: str | None, language: str | None) -> None:
+        before = [ms for ms in self.talk if ms < start - 500]
+        self.talk = deque([*before, *(ms for ms in self.talk if ms >= end + 300)])
+        self._write_down(start, end, text, voice, language)
+
+    def _write_down(self, start: int, end: int, text: str, voice: str | None, language: str | None) -> None:
+        clip = self._clip(max(start - self.EDGE_MS, min(self.until, start)), end + self.EDGE_MS)
+        self.until = max(self.until, end)
+        self.order.put_nowait(asyncio.create_task(self._words(clip, start, end, text, voice, language)))
+        if self.writing is None or self.writing.done():
+            self.writing = asyncio.create_task(self._in_order())
+
+    def _clip(self, start: int, end: int) -> bytes:
+        out = bytearray()
+        for at_ms, pcm in self.audio:
+            a, z = max(0, start - at_ms) * BYTES_PER_MS, min(len(pcm), (end - at_ms) * BYTES_PER_MS)
+            if z > a:
+                out += pcm[a:z]
+        return bytes(out)
+
+    async def _words(self, clip: bytes, start: int, end: int, text: str, voice: str | None, language: str | None) -> Callable[[], None] | None:
+        if self.SHORTEST_MS * BYTES_PER_MS <= len(clip) <= self.LONGEST_MS * BYTES_PER_MS and not self.words.refused:
+            try:
+                async with self.gate:
+                    answer = await self.words._ask(clip)
+                self.words.seconds += len(clip) / BYTES_PER_MS / 1000
+                written = ' '.join(str(answer.get('transcript') or '').split())
+                if any(c.isalnum() for c in written):
+                    code = answer.get('language_code')
+                    text, language = written, code if isinstance(code, str) else language
+            except Deaf as exc:
+                if exc.code not in ('speech_unavailable', 'speech_request_refused'):
+                    self.words.refused = exc.code       # Soniox's own words from now on.
+                self.lost = self.lost or not text
+        return (lambda: self.say(start, end, text, voice, language)) if text else None
+
+    async def _in_order(self) -> None:
+        while (task := await self.order.get()) is not None:
+            if say := await task:
+                say()
+
+    async def close(self) -> None:
+        if not self.alone:
+            await self.turns.close()
+            self._missed(1 << 40)
+        if self.writing is not None:
+            self.order.put_nowait(None)
+            try:
+                async with asyncio.timeout(60):
+                    await self.writing
+            except TimeoutError:
+                self.lost = True
+            self.writing = None
+        if self.alone:
+            await self.words.close()
+        self.lost = self.lost or self.turns.lost and not self.alone or self.words.lost
+
+    def bills(self) -> list[tuple[str, str, float]]:
+        return [*self.turns.bills(), *self.words.bills()]

@@ -42,7 +42,9 @@ class Conversation:
         self.model, self.calm = model, calm or model    # The second is the same model at half the price, for questions that can wait.
         self.queue: asyncio.Queue[tuple[int, bytes] | int] = asyncio.Queue(maxsize=WAITING)
         self.room, self.watcher = Room(), Watcher()
-        self.on = self.alerts = self.watched = self.roman = False
+        self.on = self.alerts = self.watched = self.roman = self.words = False
+        self.came: dict[int, float] = {}        # piece -> when it arrived
+        self.quick: set[asyncio.Task[None]] = set()
         self.kinds: list[str] = []
         self.rules: list[str] = []
         self.whole = True           # Every second has been heard so far.
@@ -71,6 +73,7 @@ class Conversation:
             return False
         self.on = True
         self._settings(started)
+        self.words = started.get('quick') is True       # The database can change an alert afterwards (migration 0686).
         self.roman, self.rules = started.get('final') is True, [r for r in started.get('rules') or [] if isinstance(r, str)]
         self.watcher.next = int(started.get('next_line') or 1)
         self.whole = self.watcher.next == 1
@@ -97,6 +100,7 @@ class Conversation:
                 continue                    # Sent twice by the phone.
             self.whole = self.whole and sequence == self.expected
             self.expected = sequence + 1
+            self.came[sequence] = self.now()
             speaking = self.room.speaking(pcm)
             await self.ear.hear(pcm, sequence * 2000, speaking)
         self.whole = False                  # Switched off on the way.
@@ -113,7 +117,29 @@ class Conversation:
                 await self.ear.close()      # The last words before the pause come now, and nothing is paid for while it lasts.
 
     def _say(self, start: int, end: int, text: str, voice: str | None, language: str | None) -> None:
-        self.watcher.add(start, end, text, voice, language, self.room.level)
+        n = self.watcher.add(start, end, text, voice, language, self.room.level)
+        now = self.now()
+        self.watcher.at[n] = (self.came.get(max(0, end - 1) // 2000, now), now)
+        alert = self.watcher.quick(n, self.kinds) if self.alerts and self.words else None
+        if alert:
+            task = asyncio.create_task(self._at_once(alert))
+            self.quick.add(task)
+            task.add_done_callback(self.quick.discard)
+
+    async def _at_once(self, alert: dict[str, Any]) -> None:
+        alert_id = await self._alert(alert)
+        if alert_id:
+            self.watcher.to_check(alert, alert_id)
+
+    async def _alert(self, alert: dict[str, Any]) -> str | None:
+        """Makes an alert, or changes one. The line has to be there before the alert that quotes it."""
+        await self._write()
+        heard, text = self.watcher.at.get(alert.get('n') or 0, (self.now(), self.now()))
+        try:
+            answer = await self.call('live_alert', {**alert, 'heard_ms': round((self.now() - heard) * 1000), 'text_ms': round((self.now() - text) * 1000)})
+            return answer.get('alert_id') if answer.get('accepted') is True else None
+        except Exception:
+            return None
 
     def _settings(self, answer: dict[str, Any]) -> None:
         self.alerts, self.watched = answer.get('alerts') is True, answer.get('watched') is True
@@ -125,10 +151,11 @@ class Conversation:
         while True:
             await asyncio.sleep(self.beat)
             await self._write()
-            hurry = self.watcher.hot or self.watched
+            hurry = self.watcher.hot or self.watched or bool(self.watcher.checks)
             # A question at half the price may take a minute. One that cannot wait goes out beside it.
             busy = [task for quick, task in self.reading.items() if not task.done() and (quick or not hurry)]
-            if not busy and self.watcher.due(self.now() - self.asked_at, self.watched):
+            # The AI is asked about an alert of the words once that alert is there, or it would make a second one.
+            if not busy and not self.quick and self.watcher.due(self.now() - self.asked_at, self.watched, self.alerts):
                 self.reading[hurry] = asyncio.create_task(self._read(hurry))
 
     async def _write(self) -> None:
@@ -156,40 +183,40 @@ class Conversation:
 
     def _pay(self) -> None:
         self.paid_at = self.now()
-        self.usage += speech(self.ear.provider, self.ear.model, self.ear.paid(), 'live')
+        for provider, model, seconds in self.ear.bills():
+            self.usage += speech(provider, model, seconds, 'live')
 
     async def _read(self, hurry: bool = True) -> None:
         self.asked_at = self.now()
         model = self.model if hurry else self.calm
         ask, question = self.watcher.question()
-        alert = None
+        alert, verdicts = None, []
         for last in (False, True):
             try:
                 answer = await model.complete(prompt(self.kinds, self.rules, self.roman), question)
                 alert = self.watcher.answer(ask, answer, self.kinds)
+                verdicts = self.watcher.verdicts(answer)
                 break
             except Exception:
                 if last:                    # These lines go into the next question. Provider words are never logged.
                     self.watcher.again(ask)
+                    self.watcher.checks.clear()     # Those alerts stay as the words made them.
             finally:
                 self.usage += taken('watch', model)
-        if alert:
-            await self._write()             # The line has to be there before the alert that quotes it.
-            try:
-                await self.call('live_alert', alert)
-            except Exception:
-                pass
+        for change in [*verdicts, *([alert] if alert else [])]:
+            await self._alert(change)
 
     async def _finish(self, beating: asyncio.Task[None]) -> None:
         beating.cancel()
-        await asyncio.gather(beating, *self.reading.values(), return_exceptions=True)
+        await asyncio.gather(beating, *self.quick, *self.reading.values(), return_exceptions=True)
         try:
             await self.ear.close()
         except Exception:
             self.whole = False
+        await asyncio.gather(*self.quick, return_exceptions=True)
         self.whole = self.whole and not self.ear.lost and self.last is not None
         for _ in range(5):
-            if not self.watcher.unread:
+            if not self.watcher.unread and not self.watcher.checks:
                 break
             await self._read()
         # Lines without English would be worse than listening again.

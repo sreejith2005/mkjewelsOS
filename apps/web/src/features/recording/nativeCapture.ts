@@ -37,7 +37,7 @@ export function nativeRecorderAvailable(): boolean {
   return isJewelOSWebShell() && shell.__jewelosRecorderVersion === 1 && typeof shell.__jewelosRecorderBridgeNonce === "string"
     && /^[0-9a-f]{64}$/.test(shell.__jewelosRecorderBridgeNonce) && typeof shell.ReactNativeWebView?.postMessage === "function";
 }
-/** App 1.0.32: Continue and its upload permission are one command, and the phone keeps a log of its recorder. */
+/** App 1.0.33: Continue and its upload permission are one command, and the phone keeps a log of its recorder. */
 export function nativeContinueIsOne(): boolean { return (window as ShellWindow).__jewelosRecorderContinue === 1; }
 /** An older app refuses Continue while it is still connecting (1.0.31 and before). Once, it is tried again before anybody is told. */
 let again: { until: number; timer: ReturnType<typeof setTimeout> | null } | null = null;
