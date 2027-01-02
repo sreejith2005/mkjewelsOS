@@ -14,6 +14,7 @@ import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeR
 import { cn } from "@/lib/utils";
 import { FMS_OUTCOME_STYLE } from "../outcomeStyle";
 import { FmsJourneyTimeline } from "./FmsJourneyTimeline";
+import { FmsMigrationSource } from "./FmsMigrationSource";
 import { useBackLayer } from "@/lib/backStack";
 
 const EMPTY_OPTIONS: DynamicOptions = { users: [], branches: [], departments: [], masters: [] };
@@ -99,6 +100,7 @@ export function FmsInstanceDetail({ instanceId, onBack }: { instanceId: string; 
     </header>
     {openWork.length && !finished ? <section aria-label="Work to do" className="space-y-3"><h2 className="font-extrabold tracking-[-0.02em] text-white">Work to do</h2>{openWork.map(runner)}</section> : null}
     <FmsJourneyTimeline journey={journey} />
+    <FmsMigrationSource instanceId={instance.id} />
     {doneWork.length ? <details className="rounded-2xl border border-gold/20 p-4"><summary className="min-h-11 cursor-pointer font-semibold text-white">Step details and saved answers ({doneWork.length})</summary><div className="mt-3 space-y-3">{doneWork.map(runner)}</div></details> : null}
   </section>;
 }
