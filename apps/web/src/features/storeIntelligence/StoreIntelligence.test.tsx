@@ -6,6 +6,7 @@ import {
   correctTranscript, createFollowUp, deleteConversation, fetchActionItems, fetchAnalysisSnapshot, fetchChatPage, fetchAiCosts, fetchConversationCard, fetchDeviceOverview, fetchEvidenceAudio, fetchToday, fetchWorkspaceSettings,
   markActionDone, nameVoices, rateCoachingNote, requestRescore, reviewAnalysis, setChatOutcome, WorkspaceError,
 } from "@jewelos/data";
+import { fetchDay, fetchSiMe } from "@jewelos/data/recordingLive";
 import { StoreIntelligencePage } from "@/pages/StoreIntelligencePage";
 import { ActionsView } from "./ActionsView";
 import { ChatDetail } from "./ChatDetail";
@@ -25,7 +26,7 @@ vi.mock("@jewelos/core", async (original) => {
 });
 vi.mock("@/features/recording/useRecorder", () => ({ useRecorder: () => rec.value }));
 vi.mock("@jewelos/data/recordingAnalytics", () => ({ fetchSiAnalytics: vi.fn(() => new Promise(() => undefined)), fetchSiOptions: vi.fn(async () => ({ branches: [], employees: [] })), fetchSiSessions: vi.fn() }));
-vi.mock("@jewelos/data/recordingLive", () => ({ fetchChatPeople: vi.fn(async () => ({ people: [], decides: null })), confirmPerson: vi.fn(), fetchDeviceEvents: vi.fn(async () => [{ at: 1767340000000, code: "continue" }, { at: 1767340001000, code: "audio_busy" }]), fetchLiveNow: vi.fn(), fetchLiveChat: vi.fn(), answerLiveAlert: vi.fn(), fetchLiveSettings: vi.fn(), saveLiveSettings: vi.fn(), sendLiveTest: vi.fn() }));
+vi.mock("@jewelos/data/recordingLive", () => ({ fetchChatPeople: vi.fn(async () => ({ people: [], decides: null })), confirmPerson: vi.fn(), fetchDeviceEvents: vi.fn(async () => [{ at: 1767340000000, code: "continue" }, { at: 1767340001000, code: "audio_busy" }]), fetchSiMe: vi.fn(async () => null), fetchDay: vi.fn(async () => []), fetchLiveNow: vi.fn(), fetchLiveChat: vi.fn(), answerLiveAlert: vi.fn(), fetchLiveSettings: vi.fn(), saveLiveSettings: vi.fn(), sendLiveTest: vi.fn() }));
 vi.mock("@jewelos/data", () => {
   class AnalysisActionError extends Error {}
   class WorkspaceError extends Error { constructor(message: string, readonly kind = "unavailable") { super(message); } }
@@ -104,14 +105,20 @@ describe("Store Intelligence navigation", () => {
   it("shows a salesperson only their own pages, and keeps manager pages closed when opened by URL", async () => {
     as("staff", "recording.capture");
     render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/insights" search="" />);
-    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Customer chats", "Action items"]);
+    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["My performance", "My chats", "My follow-ups"]);
     expect(await screen.findByRole("button", { name: "Start conversation" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Analytics" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Reports" })).toBeNull();
   });
   it("gives managers every page", () => {
     render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/insights" search="" />);
-    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Customer chats", "Device tracking", "Action items", "Analytics", "Settings"]);
-    expect(screen.getByRole("heading", { name: "Analytics" })).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Chats", "Follow-ups", "Team", "Reports", "Devices", "Settings"]);
+    expect(screen.getByRole("heading", { name: "Reports" })).toBeTruthy();
+  });
+  it("opens the store pages to a salesperson only when the server says that Users chose them", async () => {
+    const links = () => within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent);
+    as("staff", "recording.capture", "recording.review"); render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/team" search="" />); await waitFor(() => expect(fetchSiMe).toHaveBeenCalled()); expect(links()).not.toContain("Team");
+    cleanup(); vi.mocked(fetchSiMe).mockResolvedValueOnce({ reviewer: true, live: false, asked: false, told: true, muted_until: null }); render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/team" search="" />);
+    await waitFor(() => expect(links()).toContain("Team")); expect(screen.getByRole("heading", { name: "Team" })).toBeTruthy();
   });
   it("moves between tabs with arrow keys", () => {
     render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording" search="" />);
@@ -120,7 +127,9 @@ describe("Store Intelligence navigation", () => {
     expect(document.activeElement).toBe(links[1]);
   });
   it("still opens old Coaching links and old detail tabs", () => {
-    expect(parseSiRoute("/sales-recording/coaching", "?range=7")).toMatchObject({ view: "insights", insight: "coaching" });
+    expect(parseSiRoute("/sales-recording/coaching", "?range=7")).toMatchObject({ view: "team", insight: "coaching" });
+    for (const [path, search, view, insight] of [["insights", "?view=coaching", "team", "coaching"], ["insights", "?view=rankings&period=week", "team", "rankings"], ["insights", "?view=leadership", "insights", "leadership"], ["insights", "", "insights", "sales"], ["team", "?view=sales", "team", "coaching"], ["devices", "", "devices", "sales"]] as const)
+      expect(parseSiRoute(`/sales-recording/${path}`, search)).toMatchObject({ view, insight });
     expect(parseSiRoute(`/sales-recording/conversations/${ID}`, "?tab=transcript")).toMatchObject({ view: "conversation", sessionId: ID, tab: "transcript" });
     expect(parseSiRoute(`/sales-recording/conversations/${ID}`, "?tab=actions")).toMatchObject({ view: "conversation", tab: "review" });
     expect(parseSiRoute("/sales-recording/conversations/nope", "")).toMatchObject({ view: "conversations" });
@@ -205,17 +214,26 @@ describe("Recording flow", () => {
 });
 
 describe("Home", () => {
-  it("lists what is suggested next and opens its chat instead of creating work", async () => {
-    vi.mocked(fetchToday).mockResolvedValue(today({ next_actions: [{ session_id: ID, analysis_id: "a1", action_index: 0, action: "Send photos", reason: null, created_at: "2026-11-05T06:00:00Z" }] }) as never);
-    const navigate = vi.fn(); render(<HomeView canRecordUi navigate={navigate} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Send photos" }));
-    expect(navigate).toHaveBeenCalledWith(`/sales-recording/conversations/${ID}`);
-    expect(createFollowUp).not.toHaveBeenCalled();
+  it("shows today by store and person, and who has no chat yet", async () => {
+    const person = (id: string, name: string, branch: string, chats: number, more = {}) => ({ id, name, branch_id: branch, branch_name: `Store ${branch}`, chats, converted: 0, follow_up: 0, lost: 0, recording: false, recorded_ms: 0, ...more });
+    vi.mocked(fetchDay).mockResolvedValueOnce([person("p1", "Asha", "A", 3, { converted: 2, recording: true }), person("p2", "Ravi", "B", 1), person("p3", "Dev", "B", 0)]);
+    const navigate = vi.fn(); render(<HomeView canRecordUi isReviewer navigate={navigate} />);
+    const row = within(await screen.findByRole("list", { name: "People today" })).getByRole("button", { name: /Asha/ }); expect(row.textContent).toContain("Recording"); expect(row.textContent).toContain("2 converted"); expect(screen.getByText("No chat yet: 1")).toBeTruthy(); expect(screen.getByText("Dev")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("list", { name: "Stores today" })).getByRole("button", { name: /Store A/ })); expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/conversations\?store=A&from=([-\d]+)&to=\1$/));
+  });
+  it("leads to Live, and repeats nothing of it", async () => {
+    const chat = { id: "c", employee_name: "Ravi", branch_name: "Bandra", started_at: "2027-01-01T10:30:00Z", state: "live", text: "on", alerts: 1, last_line: null, group: { client: "Anita Test", open: 1, at_risk: true, going: null, list: [{ id: "a", title: "May leave", quote: "q", advice: "x", at_ms: 1, created_at: "2027-01-01T10:31:00Z", answer: null, answered_by: null }] } } as const;
+    const navigate = vi.fn(); render(<HomeView canRecordUi={false} isReviewer live={{ data: { live_on: true, chats: [chat] }, error: null, errorKind: null, loading: false, reload: vi.fn() }} navigate={navigate} />);
+    expect(await screen.findByRole("heading", { name: "1 client needs you" })).toBeTruthy(); expect(screen.queryByText(/Anita Test/)).toBeNull(); fireEvent.click(screen.getByRole("button", { name: "Open Live" })); expect(navigate).toHaveBeenCalledWith("/sales-recording/live");
+  });
+  it("gives a salesperson the own progress and nobody else's", async () => {
+    vi.mocked(fetchToday).mockResolvedValue(today({ coaching: { reviewed: 6, average_score: 71, strength: { label: "Greeting", average: 8.2 }, focus: { label: "Closing", average: 4.1 }, tip: null } }) as never);
+    render(<HomeView canRecordUi isReviewer={false} navigate={vi.fn()} />); expect(await screen.findByText("My average score")).toBeTruthy(); expect(screen.getByText("Closing")).toBeTruthy(); expect(screen.queryByText("People today")).toBeNull(); expect(fetchDay).not.toHaveBeenCalled();
   });
   it("offers Start only to someone who may record", async () => {
     vi.mocked(fetchToday).mockResolvedValue(today({ can_record: false }) as never);
-    render(<HomeView canRecordUi navigate={vi.fn()} />);
-    await screen.findByText("No chats yet");
+    render(<HomeView canRecordUi isReviewer navigate={vi.fn()} />);
+    await screen.findByText("No chats yet today");
     expect(screen.queryByRole("button", { name: "Start conversation" })).toBeNull();
   });
 });

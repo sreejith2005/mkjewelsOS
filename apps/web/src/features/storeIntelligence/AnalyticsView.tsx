@@ -14,11 +14,11 @@ import { EmptyState, ErrorState, PillSelect, SkeletonRows } from "./ui";
 import { useLoad } from "./useLoad";
 import { useRevisionQuery } from "./useRevisionQuery";
 
-const LABEL: Readonly<Record<InsightView, string>> = { sales: "Sales & demand", coaching: "Coaching", customers: "Customer insights", leadership: "Leadership", rankings: "Rankings" };
+const LABEL: Readonly<Record<InsightView, string>> = { sales: "Sales", customers: "Clients", leadership: "Stores", coaching: "Training", rankings: "Ranking" };
 const PAGE: Readonly<Record<InsightView, () => React.JSX.Element>> = { sales: SalesPage, coaching: CoachingPage, customers: CustomersPage, leadership: LeadershipPage, rankings: RankingsPage };
 
-/** Five looks at the same chats. One read serves all of them; a filter change reads again. */
-export function AnalyticsView({ view, views, search, navigate }: { view: InsightView; views: readonly InsightView[]; search: string; navigate: (path: string) => void }) {
+/** Reports and Team: looks at the same chats. One read serves the pages of a tab; a filter change reads again. */
+export function AnalyticsView({ title, view, views, search, navigate }: { title: string; view: InsightView; views: readonly InsightView[]; search: string; navigate: (path: string) => void }) {
   const { access } = useAuth();
   const filters = siFiltersFromQuery(search); const server = siServerFilters(filters);
   const summary = useRevisionQuery(siFilterKey(filters), (signal) => fetchSiAnalytics(server, signal));
@@ -31,8 +31,8 @@ export function AnalyticsView({ view, views, search, navigate }: { view: Insight
   const Page = PAGE[view]; const data = summary.data; const note = data ? siFreshnessText(data) : null;
   const custom = choosing || filters.period === "custom";
   return <div className="space-y-4">
-    <PageTitle>Analytics</PageTitle>
-    <Pills label="Analytics pages" onChange={(value) => navigate(siPath.insights(value, siFiltersToQuery(filters)))} options={views.map((value) => ({ value, label: LABEL[value] }))} value={view} />
+    <PageTitle>{title}</PageTitle>
+    <Pills label={`${title} pages`} onChange={(value) => navigate(siPath.insights(value, siFiltersToQuery(filters)))} options={views.filter((value) => value !== "leadership" || value === view || !o || o.branches.length > 1).map((value) => ({ value, label: LABEL[value] }))} value={view} />
     <div className="flex flex-wrap items-center gap-2">
       <PillSelect label="Period" onChange={(value) => { const period = (value || "last_28") as SiPeriod; setChoosing(period === "custom"); if (period !== "custom") go({ ...filters, period, ...siPeriodRange(period) }); }} options={SI_PERIODS.map((value) => ({ value, label: SI_PERIOD_LABEL[value] }))} value={custom ? "custom" : filters.period} />
       {custom ? <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const from = String(form.get("from")); const to = String(form.get("to")); if (from && to && from <= to) go({ ...filters, period: "custom", from, to }); }}>

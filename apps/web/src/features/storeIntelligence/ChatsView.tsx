@@ -47,12 +47,11 @@ export function ChatsView({ isReviewer, search, navigate }: { isReviewer: boolea
   const people = (options.data?.employees ?? []).filter((person) => !filters.branch_id || person.branch_id === filters.branch_id);
   const outcome = (value: NonNullable<ChatFilters["outcome"]>) => ({ onClick: () => apply({ outcome: filters.outcome === value ? undefined : value }), selected: filters.outcome === value });
   return <div className="space-y-4">
-    <PageTitle>Customer chats</PageTitle>
+    <PageTitle>{isReviewer ? "Chats" : "My chats"}</PageTitle>
     {s ? <StatStrip items={[
       { label: "Chats", value: s.total }, { label: "Avg score", value: s.average_score === null ? "—" : Math.round(s.average_score) },
       { label: CHAT_OUTCOME_LABEL.converted, value: s.converted, dot: "bg-success", ...outcome("converted") }, { label: CHAT_OUTCOME_LABEL.follow_up, value: s.follow_up, dot: "bg-warning", ...outcome("follow_up") },
       { label: CHAT_OUTCOME_LABEL.lost, value: s.lost, dot: "bg-danger", ...outcome("lost") }, { label: "Not scored", value: s.not_scored },
-      ...(data?.top ? [{ label: "Top associate", value: <span className="text-base">{data.top.name} · {Math.round(data.top.average)}</span> }] : []),
     ]} label="These chats" /> : null}
     <div className="space-y-2">
       <label className="relative block"><span className="sr-only">Search chats</span><Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-task-text-muted" />

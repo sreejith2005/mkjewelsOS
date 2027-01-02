@@ -30,7 +30,7 @@ export function DevicesView({ navigate }: { navigate: (path: string) => void }) 
   const options = useLoad(fetchSiOptions, []);
   const d = page.data; const s = d?.summary; const longest = Math.max(1, ...(d?.rows ?? []).map((row) => row.recorded_ms));
   return <div className="space-y-4">
-    <PageTitle>Device tracking</PageTitle>
+    <PageTitle>Devices</PageTitle>
     {s ? <StatStrip items={[
       { label: "Devices", value: s.devices }, { label: "Online now", value: s.online, dot: "bg-success" }, { label: "Recorded 1 h or more", value: s.active, dot: "bg-success" },
       { label: "Under 1 h", value: s.moderate, dot: "bg-warning" }, { label: "Nothing recorded", value: s.none, dot: "bg-danger" }, { label: "Average recorded", value: formatRecordedTotal(s.average_recorded_ms) },

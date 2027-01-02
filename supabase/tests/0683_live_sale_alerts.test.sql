@@ -67,9 +67,9 @@ reset role;
 select is(pg_temp.names(recording_live_people(pg_temp.i('tenant'),pg_temp.i('b'),pg_temp.i('rep'))),'director,keeper,manager','store manager, manager role and the Director of the store');
 select is(pg_temp.names(recording_live_people(pg_temp.i('tenant'),pg_temp.i('b'),pg_temp.i('manager'))),'director,keeper','never about oneself');
 select is(pg_temp.names(recording_live_people(pg_temp.i('tenant'),pg_temp.i('b3'),null)),null,'a store without a manager or Director tells nobody');
-update recorder_config set live_to_people=array[pg_temp.i('boss'),pg_temp.i('farmanager')],live_to_store=false where tenant_id=pg_temp.i('tenant');
+insert into recording_access(user_profile_id,tenant_id,alerts) select pg_temp.i(n),pg_temp.i('tenant'),true from unnest(array['boss','farmanager']) n; update recorder_config set live_to_store=false where tenant_id=pg_temp.i('tenant'); -- 0688: people ask for alerts themselves.
 select is(pg_temp.names(recording_live_people(pg_temp.i('tenant'),pg_temp.i('b'),pg_temp.i('rep'))),'boss','chosen people only, and never one who may not see the store');
-update recorder_config set live_to_people='{}',live_to_store=true where tenant_id=pg_temp.i('tenant');
+delete from recording_access; update recorder_config set live_to_store=true where tenant_id=pg_temp.i('tenant');
 insert into user_permission_overrides(user_profile_id,tenant_id,permission_key,effect) values(pg_temp.i('keeper'),pg_temp.i('tenant'),'recording.coach','deny');
 select is(pg_temp.names(recording_live_people(pg_temp.i('tenant'),pg_temp.i('b'),pg_temp.i('rep'))),'director,manager','the permission decides');
 delete from user_permission_overrides where user_profile_id=pg_temp.i('keeper');

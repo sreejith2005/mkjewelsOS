@@ -14,6 +14,8 @@ export class WorkspaceError extends Error {
   constructor(message: string, readonly kind: WorkspaceErrorKind) { super(message); }
 }
 const MESSAGES: Readonly<Record<string, [string, WorkspaceErrorKind]>> = {
+  recording_access_own_store: ["This person records chats, so their own store must be ticked.", "invalid"],
+  recording_access_store_denied: ["You can only give stores that you oversee yourself.", "denied"],
   recording_review_denied: ["This view is for managers.", "denied"],
   recording_rubric_denied: ["These settings are for administrators and managers.", "denied"],
   recorder_session_denied: ["You do not have access to this conversation.", "denied"],

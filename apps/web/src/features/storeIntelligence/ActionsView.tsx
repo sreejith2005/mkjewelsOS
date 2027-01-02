@@ -55,7 +55,7 @@ export function ActionsView({ isReviewer, navigate }: { isReviewer: boolean; nav
   const options = useLoad(async () => (isReviewer ? await fetchSiOptions() : null), [isReviewer]);
   const d = page.data; const people = (options.data?.employees ?? []).filter((item) => !store || item.branch_id === store);
   return <div className="space-y-4">
-    <PageTitle>Action items</PageTitle>
+    <PageTitle>{isReviewer ? "Follow-ups" : "My follow-ups"}</PageTitle>
     <div className="flex flex-wrap items-center gap-2">
       <Pills label="Status" onChange={(value) => { setState(value); setOffset(0); }} options={ACTION_STATES.map((value) => ({ value, label: ACTION_STATE_LABEL[value], count: d?.counts[value] }))} value={state} />
       {(options.data?.branches.length ?? 0) > 1 ? <PillSelect all="All stores" label="Store" onChange={(value) => { setStore(value); setPerson(""); setOffset(0); }} options={options.data!.branches.map(({ id, name }) => ({ value: id, label: name }))} value={store} /> : null}

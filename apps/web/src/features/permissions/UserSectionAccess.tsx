@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SECTION_PERMISSIONS, SECTION_ACCESS_OPTIONS, previewSectionAccess, sectionOverrideChanges, type SectionAccessDraft } from "@jewelos/core";
 import { Button, Modal, Notice } from "@/components/ui";
+import { StoreIntelligenceAccess } from "@/features/users/StoreIntelligenceAccess";
 import { useTenantRealtimeRefresh } from "@/features/realtime/useTenantRealtimeRefresh";
 import { fetchUserAccessBreakdown, saveUserSectionAccess, type UserAccessBreakdown } from "./api";
 
@@ -39,7 +40,8 @@ export function UserSectionAccess({ profileId, selfId, tenantId, onClose, onSave
     {!breakdown ? <p>Loading section access…</p> : <>
       <p className="font-semibold">{breakdown.employeeName}</p><p className="text-sm text-task-text-muted">Department: {breakdown.departmentName ?? "None"}. Individual choices override department defaults. Globally disabled sections remain unavailable.</p>
       {locked ? <Notice>{profileId === selfId ? "You cannot change your own access; ask another Super Admin." : "Super Admin retains access to every section."}</Notice> : null}
-      <div className="divide-y divide-task-border">{SECTION_PERMISSIONS.map(item => {
+      <StoreIntelligenceAccess onSaved={() => { void load(); void onSaved(); }} profileId={profileId} />
+      <div className="divide-y divide-task-border">{SECTION_PERMISSIONS.filter(item => item.key !== "module.sales_recording").map(item => {
         const row = breakdown.rows.find(value => value.key === item.key);
         if (!row) return null;
         const value = draft[item.key] === undefined ? row.user : draft[item.key];

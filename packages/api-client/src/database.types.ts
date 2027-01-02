@@ -9992,6 +9992,21 @@ export type Database = {
         }
         Returns: undefined
       }
+      recording_access_get: { Args: { p_profile_id: string }; Returns: Json }
+      recording_access_set: {
+        Args: { p_branch_ids: string[]; p_level: string; p_profile_id: string }
+        Returns: Json
+      }
+      recording_day: { Args: never; Returns: Json }
+      recording_live_history: {
+        Args: { p_branch_id?: string; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      recording_live_mine: {
+        Args: { p_asked: boolean; p_muted_until: string }
+        Returns: Json
+      }
+      recording_me: { Args: never; Returns: Json }
       recording_live_now: { Args: never; Returns: Json }
       recording_live_phone_settings: {
         Args: { p_left_out_on_phone: boolean; p_lock_names: boolean }

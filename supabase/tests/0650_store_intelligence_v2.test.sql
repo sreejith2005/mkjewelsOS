@@ -207,7 +207,7 @@ select is(pg_temp.submit('s3',pg_temp.output())->>'accepted','false','sent again
 insert into recording_analysis_jobs(id,tenant_id,session_id,transcript_revision_id,rubric_version_id,job_version,reason,state) select gen_random_uuid(),tenant_id,session_id,transcript_revision_id,rubric_version_id,'mk-sales-v9','rescore','done' from recording_analysis_jobs where id=pg_temp.i('s3_job');
 insert into recording_analyses(tenant_id,session_id,job_id,transcript_revision_id,rubric_version_id,job_version,analyzer_provider,analyzer_model,prompt_version,status,status_reasons,raw_total,assessed_weight,output,quality)
  select j.tenant_id,j.session_id,j.id,j.transcript_revision_id,j.rubric_version_id,j.job_version,'test','m','p1','needs_review',array['high_policy_finding'],40,100,pg_temp.output(),'{}' from recording_analysis_jobs j where j.session_id=pg_temp.i('s3') and j.job_version='mk-sales-v9';
-select is((select payload->'_assigned_user_ids' from notification_events where source_record_id=pg_temp.i('s3')),jsonb_build_array(pg_temp.i('owner'),pg_temp.i('manager')),'the store''s leaders are alerted, not the salesperson or another store');
+select is((select jsonb_agg(x order by x) from notification_events,jsonb_array_elements(payload->'_assigned_user_ids') x where source_record_id=pg_temp.i('s3')),(select jsonb_agg(x order by x) from jsonb_array_elements(jsonb_build_array(pg_temp.i('owner'),pg_temp.i('manager'))) x),'the store''s leaders are alerted, not the salesperson or another store');
 
 -- Retention: text goes, a set outcome and made tasks stay, and a follow-up no longer blocks the clean-up.
 update recorder_sessions set expires_at=now()-interval '1 minute' where id=pg_temp.i('s1');
