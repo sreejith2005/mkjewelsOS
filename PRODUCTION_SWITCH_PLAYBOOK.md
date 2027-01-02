@@ -36,13 +36,14 @@ Developer laptop                         Hosted services
 ------------------                       -----------------------------------
 Web dev server     ---- local only ----> local Supabase containers (Docker)
 
-Vite web build     ---- HTTPS ---------> Vercel static deployment
+Vite web build     ---- HTTPS ---------> Cloudflare Pages (app.mkjewels.net)
 Web/mobile client  ---- HTTPS ---------> hosted Supabase project
                                          Postgres, Auth, Storage, Functions,
                                          secrets/Vault and scheduled jobs
 ```
 
-`vercel.json` is checked in with Vite settings: frozen pnpm install,
+The web host and its settings are in `docs/HOSTING.md`. `vercel.json` is left from the paused
+Vercel project: frozen pnpm install,
 `pnpm --filter web build`, output `apps/web/dist`, and an SPA rewrite to
 `index.html`. It does not prove that a Vercel project, domain, environment
 variables, or deployment is currently connected.
@@ -259,19 +260,18 @@ corrected by a reviewed forward migration, not by changing history.
    Without the key, or with no OpenAI credit, browser text still works.
    The function keeps the default `verify_jwt`; do not add it to the
    `verify_jwt = false` list in `supabase/config.toml`.
-7. Vercel must retain HTTPS, the confirmed production environment, SPA
+7. Cloudflare Pages (`docs/HOSTING.md`) must retain HTTPS, the confirmed production environment, SPA
    fallback, deployment logs/commit association, browser-safe variables only,
    and rollback to a known-good deployment. Deploy `apps/web/dist`, never the
    Vite dev server.
 
 8. A web deploy reaches Super Admins first (migration 0651, owner 2026-12-26). `apps/web/build/release.mjs` runs after the
-   Vite build on Vercel: it copies the version everyone has from the live site, adds the new one, and writes `/release.json`.
+   Vite build on Cloudflare Pages: it copies the version everyone has from the live site, adds the new one, and writes `/release.json`.
    Everyone else gets it when a Super Admin presses **Publish update** > **Publish for everyone** (`web_release`, audited).
    Nothing publishes by itself; the button stays in sight, grey while no version waits.
-   - Vercel > Project Settings > Environment Variables must have **Automatically expose System Environment Variables** on.
-     Without it a build cannot tell it is production and goes to everyone, as before. The build log says which happened.
+   - Cloudflare Pages must have `RELEASE_SITE` set to `https://app.mkjewels.net`; without it the build fails and the live site stays.
    - The first deploy with this step goes to everyone. A build that cannot copy the published version fails and the live site
-     stays. For an urgent fix to everyone at once set `RELEASE_TO_EVERYONE=1` in Vercel, redeploy, and remove it again.
+     stays. For an urgent fix to everyone at once set `RELEASE_TO_EVERYONE=1` in Cloudflare Pages, redeploy, and remove it again.
    - Database migrations and Edge Functions still reach everyone at once: they must work with both the published and the new
      web version until the new one is published.
 
@@ -299,7 +299,7 @@ corrected by a reviewed forward migration, not by changing history.
 ### Operations
 
 - [ ] The sole hosted Supabase target is confirmed as `jewelos-prod` (`yimafxhuwgfhvzczqqdd`).
-- [ ] Vercel production host, HTTPS, deep links, variables and rollback are verified.
+- [ ] Cloudflare Pages production host, HTTPS, deep links, variables and rollback are verified.
 - [ ] Named functions, protected secrets, and cron schedules are deployed/verified.
 - [ ] Monitoring/alerts cover web, functions, cron, queues, exports and providers.
 - [ ] Backup/restore owner and the recovery procedure are documented.

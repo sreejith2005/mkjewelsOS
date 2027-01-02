@@ -55,6 +55,6 @@ function createMailer(): Mailer {
 
 Deno.serve((request) => {
   const url = Deno.env.get("SUPABASE_URL"); const anonKey = Deno.env.get("SUPABASE_ANON_KEY"); const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const appUrl = (Deno.env.get("JEWELOS_APP_URL")?.trim() || "https://mkjewels-os.vercel.app").replace(/\/+$/, "");
+  const appUrl = (Deno.env.get("JEWELOS_APP_URL")?.trim() || "https://app.mkjewels.net").replace(/\/+$/, "");
   return handleSender(request, url && anonKey && serviceRoleKey ? createGateway(url, anonKey, serviceRoleKey) : null, createMailer(), { appUrl, subject: appUrl });
 });

@@ -49,7 +49,7 @@ Hard rules:
 | Source | `apps/mobile` — Expo SDK 57 / React Native 0.86: a native shell that shows the web app full screen in one WebView (since 2026-10-15; see below) |
 | Shared logic | `packages/core`, `packages/data`, `packages/ui-tokens` (shared with `apps/web`) |
 | Web origin | `https://app.mkjewels.net`, built in from `EXPO_PUBLIC_JEWELOS_WEB_ORIGIN` (§4) |
-| Web app | `apps/web`, deployed on Vercel. **What the app shows**: every web deploy reaches phones without an APK. |
+| Web app | `apps/web`, deployed on Cloudflare Pages. **What the app shows**: every web deploy reaches phones without an APK. |
 | ABI | arm64-v8a only by default (see `-AllAbis`, §4) |
 | Signing | Release upload key `CN=MK Jewels`, kept outside Git (§6) |
 
@@ -59,7 +59,7 @@ release and distribution:
 - `AGENTS.md` — repository rules (read first, always)
 - `apps/mobile/README.md` — toolchain, why mobile installs with npm, device dev
 - The retired native screens are under the Git tag `mobile-native-archive` (history only)
-- `PRODUCTION_SWITCH_PLAYBOOK.md` — Supabase migrations / Edge Functions / Vercel
+- `PRODUCTION_SWITCH_PLAYBOOK.md` — Supabase migrations / Edge Functions / web deploy
 
 **Web shell (owner decision 2026-10-15).** The app holds no screens of its own: it shows the
 deployed web app, which signs in and keeps its own session inside the WebView. Native code is
@@ -143,7 +143,7 @@ Releases page. Every APK is also archived locally in
 | You changed | What to do |
 |---|---|
 | Anything in `apps/mobile/**` (the shell, `app.json`, icons, permissions) | Mobile release (this guide) |
-| `apps/web/**`, `packages/core`, `packages/data`, `packages/crm-ui` | Web deploy only (Vercel). The app shows the deployed web, so phones get it on the next page load. No APK. |
+| `apps/web/**`, `packages/core`, `packages/data`, `packages/crm-ui` | Web deploy only (Cloudflare Pages). The app shows the deployed web, so phones get it on the next page load. No APK. |
 | `packages/ui-tokens` | Web deploy; a mobile release only if the shell's own screens (update prompt, offline/error screens) should change too |
 | Supabase migration / RPC / RLS / Edge Function | `PRODUCTION_SWITCH_PLAYBOOK.md`. No APK. While phones still run a native build older than the shell (1.0.14 or earlier), **keep it backward-compatible with them**, or publish the shell with `-Mandatory` first. |
 | `apps/mobile/.env` (the web origin) | Mobile release. Baked in at build time. |
