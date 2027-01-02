@@ -256,6 +256,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [loadProfile, retrySession]);
 
+  // Ask the browser not to clear the saved sign-in when the device is short of space. Asked on every start, not only after
+  // signing in: browsers agree more readily for a site that is used often.
+  useEffect(() => {
+    if (status === "authenticated") void Promise.resolve().then(() => navigator.storage?.persist?.()).catch(() => undefined);
+  }, [status]);
+
   const signIn = useCallback(async (username: string, password: string) => {
     setStatusMessage(null);
     try {
@@ -266,7 +272,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const { data: sessionData, error: sessionError } = await supabase.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
       if (sessionError || !sessionData.session) { setStatus("signed_out"); return "Sign-in failed"; }
-      void Promise.resolve().then(() => navigator.storage?.persist?.()).catch(() => undefined);
       await loadProfile(sessionData.session);
       return null;
     } catch (error) {

@@ -37,11 +37,11 @@ export function ChangePasswordCard({ onChange = changeOwnPassword }: Props) {
     <ol className="mb-4 list-decimal space-y-1 pl-5 text-xs text-task-text-muted">
       <li>Type your current password (the one you used to sign in today).</li>
       <li>Type a new password of {OWN_PASSWORD_MIN_LENGTH} to {OWN_PASSWORD_MAX_LENGTH} characters, then type it again to confirm.</li>
-      <li>Press <span className="font-medium text-task-text">Change password</span>. Use the new password the next time you sign in, on the computer and in the phone app.</li>
+      <li>Press <span className="font-medium text-task-text">Change password</span>. This device stays signed in. Your other devices ask for the new password.</li>
     </ol>
     <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
       {error ? <Notice tone="danger">{error}</Notice> : null}
-      {done ? <Notice tone="success">Password changed. Use your new password the next time you sign in.</Notice> : null}
+      {done ? <Notice tone="success">Password changed. Your other devices ask for the new password.</Notice> : null}
       <label><span className="mb-1 block text-xs font-medium text-task-text-muted">Current password</span><input autoComplete="current-password" className="task-field" onChange={(event) => setCurrentPassword(event.target.value)} type={type} value={currentPassword} /></label>
       <label><span className="mb-1 block text-xs font-medium text-task-text-muted">New password</span><input autoComplete="new-password" className="task-field" maxLength={OWN_PASSWORD_MAX_LENGTH} onChange={(event) => setNewPassword(event.target.value)} type={type} value={newPassword} /></label>
       <label><span className="mb-1 block text-xs font-medium text-task-text-muted">Confirm new password</span><input autoComplete="new-password" className="task-field" maxLength={OWN_PASSWORD_MAX_LENGTH} onChange={(event) => setConfirmPassword(event.target.value)} type={type} value={confirmPassword} /></label>
