@@ -1,5 +1,5 @@
 import { supabase } from "@jewelos/api-client";
-import { parseRecordingSession, parseRecordingTicket, parseTranscriptSegment, recordingObject,
+import { parseRecordingSession, parseRecordingTicket, recordingObject,
   type RecordingOwner, type RecordingSession, type RecordingSnapshot, type RecordingTicket, type CoachingAlert } from "@jewelos/core";
 
 /** Fixed public messages: never render function/server bodies that might contain sensitive data. */
@@ -40,14 +40,14 @@ export async function listRecordingSessions(): Promise<RecordingSession[]> {
   const { data, error } = await supabase.rpc("recorder_list_sessions");
   if (error || !Array.isArray(data)) return refused(); return data.map(parseRecordingSession);
 }
-export async function recordingSnapshot(id: string): Promise<RecordingSnapshot> {
+export async function recordingSnapshot(id: string): Promise<Pick<RecordingSnapshot, "session" | "alerts">> {
   const { data, error } = await supabase.rpc("recorder_session_snapshot", { p_session_id: id });
   if (error) return refused(); const value = recordingObject(data);
-  if (!Array.isArray(value.segments) || !Array.isArray(value.alerts)) throw new Error("Invalid recording response");
+  if (!Array.isArray(value.alerts)) throw new Error("Invalid recording response");
   const alerts: CoachingAlert[] = value.alerts.map((raw) => {
     const alert = recordingObject(raw);
     if (typeof alert.id !== "string" || typeof alert.segment_id !== "string" || typeof alert.message !== "string" || alert.message.length > 1000 || typeof alert.created_at !== "string") throw new Error("Invalid alert response");
     return { id: alert.id, segment_id: alert.segment_id, message: alert.message, created_at: alert.created_at };
   });
-  return { session: parseRecordingSession(value.session), segments: value.segments.map(parseTranscriptSegment), alerts };
+  return { session: parseRecordingSession(value.session), alerts };
 }

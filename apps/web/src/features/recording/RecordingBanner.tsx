@@ -1,8 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { formatAudioOffset } from "@jewelos/core";
-import { renewRecordingTicket } from "@jewelos/data";
+import { renewRecordingTicket, reportRecorderEvents } from "@jewelos/data";
 import { browserRecorder } from "./browserRecorder";
-import { reportRecorderEvents } from "@jewelos/data/recordingLive";
 import { askNativeEvents, nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
 import { deviceId } from "./useRecorder";
 import { recordingStatus, useRunning } from "./status";
@@ -49,9 +48,8 @@ export function RecordingBanner({ employeeId, hidden, onOpen }: { employeeId: st
   const mine = isNative && session?.employee_id === employeeId;
   useEffect(() => {
     if (!mine) return;
-    let stop: (() => void) | undefined;
-    const timer = setTimeout(() => { stop = askNativeEvents((events) => { stop?.(); if (events.length) void reportRecorderEvents(deviceId(), events).catch(() => undefined); }); }, 3000);
-    return () => { clearTimeout(timer); stop?.(); };
+    const timer = setTimeout(() => askNativeEvents((events) => { void reportRecorderEvents(deviceId(), events).catch(() => undefined); }), 3000);
+    return () => { clearTimeout(timer); askNativeEvents(null); };
   }, [mine, native.state, native.error]);
   const capture = isNative ? native : browser; const state = capture.state;
   const elapsed = useRunning(capture.elapsedMs, state === "recording");

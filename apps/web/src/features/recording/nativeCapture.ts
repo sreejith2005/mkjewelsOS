@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { parseRecorderEvents, parseRecordingOwner, type RecorderEvent, type RecordingOwner, type RecordingTicket } from "@jewelos/core";
+import { parseRecordingOwner, type RecorderEvent, type RecordingOwner, type RecordingTicket } from "@jewelos/core";
 
 export type NativeCaptureView = Readonly<{ sessionId: string | null; session: RecordingOwner | null; state: string; network: string; queuedBytes: number; elapsedMs: number; level: number; error: string | null }>;
 let view: NativeCaptureView = { sessionId: null, session: null, state: "idle", network: "connected", queuedBytes: 0, elapsedMs: 0, level: 0, error: null };
@@ -20,11 +20,11 @@ const REASON: Readonly<Record<string, string>> = {
   command_rejected: "The phone did not take that. Press Continue again.",
   ticket_required: "The phone needs the internet for a moment. Connect, then try again.",
   device_busy: "An earlier recording on this phone is not finished. Finish it first.",
-  foreground_timeout: "Android stopped the sending. Keep JewelOS open and press Try sending again.",
-  queue_unavailable: "The phone cannot read its stored audio. Restart the phone, then open JewelOS. Do not remove the app.",
-  activity_required: "Open JewelOS on the screen, then try again.",
-  unsupported_device: "This phone is too old to record. It needs Android 8 or newer.",
-  recorder_unavailable: "This JewelOS app cannot record. Update the app.",
+  foreground_timeout: "Android stopped the sending. Press Try sending again.",
+  queue_unavailable: "The phone cannot read its stored audio. Restart the phone. Do not remove the app.",
+  activity_required: "Open JewelOS, then try again.",
+  unsupported_device: "This phone cannot record. It needs Android 8.",
+  recorder_unavailable: "Update the JewelOS app, then try again.",
 };
 const ATTENTION = "That did not work. Try again.";
 const reason = (code: unknown) => (code === "permission_denied" ? NOT_ALLOWED : typeof code === "string" ? REASON[code] ?? ATTENTION : ATTENTION);
@@ -50,12 +50,9 @@ export function continueNativeRecorder(sessionId: string, ticket: RecordingTicke
   sendNativeRecorder("recorder.resume", sessionId);
   again = { until: Date.now() + 5000, timer: null };
 }
-const logs = new Set<(events: readonly RecorderEvent[]) => void>();
+let onLog: ((events: readonly RecorderEvent[]) => void) | null = null;
 /** Asks the phone what its recorder did last. Older apps do not answer. */
-export function askNativeEvents(listener: (events: readonly RecorderEvent[]) => void): () => void {
-  logs.add(listener); if (nativeContinueIsOne()) sendNativeRecorder("recorder.events");
-  return () => { logs.delete(listener); };
-}
+export function askNativeEvents(listener: typeof onLog): void { onLog = listener; if (listener && nativeContinueIsOne()) sendNativeRecorder("recorder.events"); }
 export function sendNativeRecorder(kind: "recorder.start" | "recorder.pause" | "recorder.resume" | "recorder.stop" | "recorder.status" | "recorder.events", sessionId?: string, ticket?: RecordingTicket): void {
   const shell = (window as ShellWindow).ReactNativeWebView;
   if (!shell || !nativeRecorderAvailable()) throw new Error("native_recorder_unavailable");
@@ -68,7 +65,7 @@ function show(next: NativeCaptureView) { view = next; listeners.forEach((listene
 function event(event: Event) {
   if (!(event instanceof CustomEvent) || !event.detail || typeof event.detail !== "object") return;
   const value = event.detail as Record<string, unknown>;
-  if (value.kind === "recorder.events") { const events = parseRecorderEvents(value.events); logs.forEach((listener) => listener(events)); return; }
+  if (value.kind === "recorder.events") { if (Array.isArray(value.events)) onLog?.(value.events as RecorderEvent[]); return; } // RecorderLog.kt; the server checks each one.
   if (value.kind !== "recorder.status" && value.kind !== "recorder.error") return;
   if (typeof value.state !== "string" || !["idle", "recording", "paused", "saving", "processing", "needs_attention"].includes(value.state)) return;
   if (again && value.state === "recording") forget();

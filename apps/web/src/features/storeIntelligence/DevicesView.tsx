@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatRecordedTotal, istDateKey, RECORDER_EVENT, RECORDING_STATES_LABEL, relativeTime, type DeviceRecording, type DeviceRow } from "@jewelos/core";
+import { formatRecordedTotal, istDateKey, recorderEventLabel, RECORDING_STATES_LABEL, relativeTime, type DeviceRecording, type DeviceRow } from "@jewelos/core";
 import { siAddDays, siPeriodRange } from "@jewelos/core/salesScore/analytics";
 import { fetchDeviceOverview, nameRecordingDevice, WorkspaceError } from "@jewelos/data";
 import { fetchSiOptions } from "@jewelos/data/recordingAnalytics";
@@ -69,7 +69,7 @@ function LogDrawer({ device, onClose }: { device: DeviceRow; onClose: () => void
   return <Drawer onClose={onClose} title={`${device.employee_name}'s recorder`}>
     {error && !data ? <ErrorState message={error} onRetry={reload} /> : !data ? <SkeletonRows label="Loading" rows={5} /> : !data.length ? <EmptyState title="Nothing reported yet" />
       : <ol className="divide-y divide-task-border">{[...data].reverse().map((event, i) => <li className="flex items-baseline gap-3 py-2 text-[15px]" key={`${event.at}-${i}`}>
-        <time className="shrink-0 tabular-nums text-task-text-muted">{new Date(event.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "Asia/Kolkata" })}</time><span className="text-task-text">{RECORDER_EVENT[event.code] ?? event.code}</span></li>)}</ol>}
+        <time className="shrink-0 tabular-nums text-task-text-muted">{new Date(event.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "Asia/Kolkata" })}</time><span className="text-task-text">{recorderEventLabel(event.code)}</span></li>)}</ol>}
   </Drawer>;
 }
 

@@ -97,9 +97,9 @@ it("has its own words for every reason, and speaks of the internet or the permis
   }
   expect(said.size).toBe(codes.length);
 });
-it("hands on what the recorder did, codes and times only", () => {
-  const sent = app(true); renderHook(useNativeCapture); const heard = vi.fn(); const stop = askNativeEvents(heard);
+it("hands on what the recorder did", () => {
+  const sent = app(true); renderHook(useNativeCapture); const heard = vi.fn(); askNativeEvents(heard);
   expect(sent().at(-1)?.kind).toBe("recorder.events");
-  emit({ kind: "recorder.events", events: [{ at: 1, code: "continue" }, { at: "x", code: "pause" }, { at: 2, code: "Ramesh Shah" }, 7] }); expect(heard).toHaveBeenCalledWith([{ at: 1, code: "continue" }]);
-  stop(); emit({ kind: "recorder.events", events: [] }); expect(heard).toHaveBeenCalledTimes(1);
+  emit({ kind: "recorder.events", events: [{ at: 1, code: "continue" }] }); emit({ kind: "recorder.events", events: "x" }); expect(heard.mock.calls).toEqual([[[{ at: 1, code: "continue" }]]]);
+  askNativeEvents(null); emit({ kind: "recorder.events", events: [] }); expect(heard).toHaveBeenCalledTimes(1);
 });

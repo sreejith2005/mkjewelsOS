@@ -4,8 +4,7 @@ import { act, cleanup, render, renderHook, screen } from "@testing-library/react
 
 const data = vi.hoisted(() => ({ renewRecordingTicket: vi.fn(), listRecordingSessions: vi.fn(), startRecordingSession: vi.fn(), controlRecordingSession: vi.fn() }));
 const reportRecorderEvents = vi.hoisted(() => vi.fn(async () => undefined));
-vi.mock("@jewelos/data/recordingLive", () => ({ reportRecorderEvents }));
-vi.mock("@jewelos/data", () => ({ ...data, recordingSnapshot: vi.fn(), reportDeviceBattery: vi.fn(), RecordingStartError: class extends Error {} }));
+vi.mock("@jewelos/data", () => ({ ...data, reportRecorderEvents, recordingSnapshot: vi.fn(), reportDeviceBattery: vi.fn(), RecordingStartError: class extends Error {} }));
 const { RecordingBanner } = await import("./RecordingBanner");
 const { useRecorder } = await import("./useRecorder");
 
