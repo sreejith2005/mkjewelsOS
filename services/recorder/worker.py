@@ -74,6 +74,7 @@ class Worker:
         # Without live text the GPU works only on finished conversations.
         self.live_text = live_text
         self.names_voices = False  # Set once the database says that it keeps the voices (migration 0681).
+        self.numbers_people = False     # The same for Customer 1, Customer 2 (migration 0684).
         self.reader = reader  # Roman letters, English and speakers (readable.py).
 
     async def once(self) -> bool:
@@ -156,10 +157,13 @@ class Worker:
         return True
 
     async def _with_voices(self, segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """A database from before migration 0681 refuses a transcript with voices, and the audio would be paid for again."""
-        if not self.names_voices and any(segment['voice'] for segment in segments):
-            self.names_voices = (await self.boundary.call('analysis_health', {})).get('voices') is True
-        return segments if self.names_voices else [{k: v for k, v in segment.items() if k != 'voice'} for segment in segments]
+        """A database from before migrations 0681 and 0684 refuses a transcript with voices or people, and the audio would be paid for again."""
+        new = {'voice': self.names_voices, 'person': self.numbers_people}
+        if any(segment.get(key) and not known for segment in segments for key, known in new.items()):
+            health = await self.boundary.call('analysis_health', {})
+            self.names_voices, self.numbers_people = health.get('voices') is True, health.get('people') is True
+            new = {'voice': self.names_voices, 'person': self.numbers_people}
+        return [{k: v for k, v in segment.items() if new.get(k, True)} for segment in segments]
 
     async def purge_once(self) -> bool:
         """Erases the audio of one deleted conversation. The receipt is sent only after storage confirmed."""

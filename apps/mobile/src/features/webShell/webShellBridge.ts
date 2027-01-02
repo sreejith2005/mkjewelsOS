@@ -91,6 +91,9 @@ export type RecorderScope = Readonly<{ id: string; tenant_id: string; branch_id:
 export type RecorderCommand =
   | Readonly<{ kind: "recorder.start"; requestId: string; session: RecorderScope; ticket: string; expires_at: string; upload_url: string; stream_url: string }>
   | Readonly<{ kind: "recorder.pause" | "recorder.resume" | "recorder.stop"; requestId: string; sessionId: string }>
+  /** Continue with its upload permission in one command, so that the two can never overtake each other. */
+  | Readonly<{ kind: "recorder.resume"; requestId: string; sessionId: string; session: RecorderScope; ticket: string; expires_at: string; upload_url: string; stream_url: string }>
+  | Readonly<{ kind: "recorder.events"; requestId: string }>
   | Readonly<{ kind: "recorder.status"; requestId: string; sessionId?: string }>;
 /**
  * JewelOS Calling (migration 0588): the page asks the app to dial over the phone's own SIM, to hand over the calls
@@ -214,6 +217,7 @@ export function parseWebShellMessage(raw: string): WebShellMessage | null {
     case "recorder.resume":
     case "recorder.stop":
     case "recorder.status":
+    case "recorder.events":
       return parseRecorderCommand(message);
     case "theme": {
       if (message.theme !== "light" && message.theme !== "dark") return null;
@@ -285,7 +289,7 @@ export function webShellInjectedScript(nonce?: string, callsNonce?: string): str
   if (window.top !== window) return;
   if (window.__jewelosShell) return;
   window.__jewelosShell = true;
-  ${nonce && /^[a-f0-9]{64}$/.test(nonce) ? `window.__jewelosRecorderBridgeNonce = ${JSON.stringify(nonce)}; window.__jewelosRecorderVersion = 1;` : ""}
+  ${nonce && /^[a-f0-9]{64}$/.test(nonce) ? `window.__jewelosRecorderBridgeNonce = ${JSON.stringify(nonce)}; window.__jewelosRecorderVersion = 1; window.__jewelosRecorderContinue = 1;` : ""}
   ${callsNonce && /^[a-f0-9]{64}$/.test(callsNonce) ? `window.__jewelosCallsBridgeNonce = ${JSON.stringify(callsNonce)}; window.__jewelosCallsVersion = ${CALLS_BRIDGE_VERSION};` : ""}
   var NS = ${JSON.stringify(WEB_SHELL_MESSAGE_NAMESPACE)};
   var MAX = ${WEB_SHELL_MAX_DOWNLOAD_BYTES};
@@ -401,7 +405,8 @@ function parseRecorderCommand(message: Record<string, unknown>): RecorderCommand
  if (typeof requestId !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(requestId)) return null;
  const sessionId = message.sessionId;
  if (message.kind === "recorder.status") return sessionId === undefined ? {kind:"recorder.status", requestId} : typeof sessionId === "string" && RECORDER_UUID.test(sessionId) ? {kind:"recorder.status",requestId,sessionId} : null;
- if (message.kind !== "recorder.start") return (message.kind === "recorder.pause" || message.kind === "recorder.resume" || message.kind === "recorder.stop") && typeof sessionId === "string" && RECORDER_UUID.test(sessionId) ? {kind:message.kind,requestId,sessionId} : null;
+ if (message.kind === "recorder.events") return {kind:"recorder.events", requestId};
+ if (message.kind !== "recorder.start" && !(message.kind === "recorder.resume" && message.ticket !== undefined)) return (message.kind === "recorder.pause" || message.kind === "recorder.resume" || message.kind === "recorder.stop") && typeof sessionId === "string" && RECORDER_UUID.test(sessionId) ? {kind:message.kind,requestId,sessionId} : null;
  const scope = message.session;
  if (!scope || typeof scope !== "object") return null;
  const ids = scope as Record<string, unknown>;
@@ -414,6 +419,7 @@ function parseRecorderCommand(message: Record<string, unknown>): RecorderCommand
  // UUID shape checked above; no unconstrained page fields reach native.
  if (ids.next_sequence !== undefined && (typeof ids.next_sequence !== "number" || !Number.isInteger(ids.next_sequence) || ids.next_sequence < 0 || ids.next_sequence > 1000000)) return null;
  const session: RecorderScope = {...(typeof ids.next_sequence === "number" ? {next_sequence:ids.next_sequence} : {}),id:String(ids.id),tenant_id:String(ids.tenant_id),branch_id:String(ids.branch_id),employee_id:String(ids.employee_id),device_id:String(ids.device_id)};
+ if (message.kind === "recorder.resume") return sessionId === session.id ? {kind:"recorder.resume",requestId,sessionId:session.id,session,ticket:message.ticket,expires_at:message.expires_at,upload_url:message.upload_url,stream_url:message.stream_url} : null;
  return {kind:"recorder.start",requestId,session,ticket:message.ticket,expires_at:message.expires_at,upload_url:message.upload_url,stream_url:message.stream_url};
 }
 

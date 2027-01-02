@@ -35,6 +35,8 @@ class RecorderService : Service() {
   private var retryAt = 0L
   private var failures = 0
   private var opening = false // the microphone was asked for and is not on yet
+  private var asked = 0 // counts Continue, Pause and Finish: only the newest of them may still open the microphone
+  private val main by lazy { Handler(mainLooper) }
   private var shown = ""
   private var toldAt = 0L
   private val worker = Executors.newSingleThreadScheduledExecutor()
@@ -57,16 +59,17 @@ class RecorderService : Service() {
       RecorderModule.emitter?.invoke(JSONObject().put("kind","recorder.error").put("state","needs_attention").put("error","queue_unavailable")); stopSelf(); return
     }
     initialized = true
-    worker.scheduleWithFixedDelay({ try { drain() } catch (error: Exception) { if(error is javax.crypto.AEADBadTagException || error.message in listOf("ingestion_rejected","scope_mismatch","ack_mismatch")) fail("ingestion_rejected"); failures = minOf(failures+1, 5); retryAt = System.currentTimeMillis() + minOf(30000L, 1000L shl failures); network = if(token == null && ticket == null) "ticket_required" else "offline"; emit(); tell() } }, 0, 2, java.util.concurrent.TimeUnit.SECONDS)
+    worker.scheduleWithFixedDelay({ try { drain() } catch (error: Exception) { if(error is javax.crypto.AEADBadTagException || error.message in listOf("ingestion_rejected","scope_mismatch","ack_mismatch")) fail("ingestion_rejected"); failures = minOf(failures+1, 5); retryAt = System.currentTimeMillis() + minOf(30000L, 1000L shl failures); online(if(token == null && ticket == null) "ticket_required" else "offline"); emit(); tell() } }, 0, 2, java.util.concurrent.TimeUnit.SECONDS)
   }
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if(!initialized) return START_NOT_STICKY
     val running = capturing
     try {
-      if (intent?.action == "stop") { stopCapture("saving"); return START_NOT_STICKY }
+      if (intent?.action == "stop") { asked++; log("finish"); stopCapture("saving"); return START_NOT_STICKY }
       val value = JSONObject(intent?.getStringExtra("command") ?: return START_NOT_STICKY)
       requestId = value.getString("requestId")
       val kind = value.getString("kind")
+      log(when (kind) { "recorder.start" -> "ticket"; "recorder.resume" -> "continue"; "recorder.pause" -> "pause"; else -> "finish" })
       run {
         if (kind != "recorder.start") require(value.getString("sessionId") == meta?.getJSONObject("session")?.getString("id"))
         when (kind) {
@@ -84,25 +87,54 @@ class RecorderService : Service() {
               // "Try sending again" after the server refused a piece: without this the queue would stay closed for ever.
               if (previous!!.optString("error") == "ingestion_rejected") { previous.remove("error"); retryAt = 0 }
             }
-            val uri = java.net.URI(value.getString("upload_url"))
-            require(uri.scheme == "https" && uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null)
-            require(java.time.Instant.parse(value.getString("expires_at")).toEpochMilli() > System.currentTimeMillis())
-            uploadUrl = uri.toString().trimEnd('/')
-            ticket = value.getString("ticket"); token = null; network = "uploading"
+            takeTicket(value)
             persist()
-            if (fresh) startCapture() else { notification(); emit() }
+            if (fresh) { asked++; startCapture() } else { notification(); emit() }
           }
-          "recorder.resume" -> if (!running) synchronized(lock) { require(meta?.optString("state") in listOf("paused", "needs_attention")); require(uploadUrl != null && (ticket != null || token != null)) { "ticket_required" }; startCapture() }
-          "recorder.pause" -> stopCapture("paused")
-          "recorder.stop" -> stopCapture("saving")
+          "recorder.resume" -> if (running) emit() else synchronized(lock) {
+            require(meta?.optString("state") in listOf("paused", "needs_attention"))
+            // Continue is one command: the ticket comes with it. The microphone never waits for it. What is recorded is
+            // kept encrypted on the phone and sent when there is a connection.
+            if (value.has("ticket")) try { takeTicket(value) } catch (_: Exception) { log("ticket_refused") }
+            asked++
+            openWhenFree(asked, SystemClock.elapsedRealtime())
+          }
+          "recorder.pause" -> { asked++; stopCapture("paused") }
+          "recorder.stop" -> { asked++; stopCapture("saving") }
         }
       }
     } catch (error: Exception) {
       opening = false
-      // A refused command never stops a recording that is running.
-      if (running) emit() else fail(error.message?.takeIf { it in setOf("audio_busy","microphone_unavailable","queue_full","session_limit") } ?: "command_rejected")
+      val code = error.message?.takeIf { it in REASONS } ?: "command_rejected"
+      when {
+        // A refused command never stops a recording that is running, nor one that is being saved.
+        running || meta?.optString("state") in listOf("saving", "processing") -> { log(code); emit(); notification() }
+        // Another recording waits on this phone: it is not broken by this.
+        code == "device_busy" -> { log(code); notification(); RecorderModule.emitter?.invoke(JSONObject().put("kind","recorder.error").put("state","needs_attention").put("error",code)) }
+        else -> fail(code)
+      }
     }
     return START_NOT_STICKY
+  }
+  /** A fresh upload permission. Nothing is changed before all of it is found good. */
+  private fun takeTicket(value: JSONObject) {
+    val uri = java.net.URI(value.getString("upload_url"))
+    require(uri.scheme == "https" && uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null)
+    require(java.time.Instant.parse(value.getString("expires_at")).toEpochMilli() > System.currentTimeMillis()) { "ticket_required" }
+    val fresh = value.getString("ticket")
+    uploadUrl = uri.toString().trimEnd('/')
+    ticket = fresh; token = null; network = "uploading"
+  }
+  /** After a quick Pause the microphone needs a moment to close. Continue waits for that instead of giving up. */
+  private fun openWhenFree(turn: Int, since: Long) {
+    if (destroyed || turn != asked || capturing) return
+    if (captureThread?.isAlive != true) {
+      try { synchronized(lock) { startCapture() } } catch (error: Exception) { opening = false; fail(error.message?.takeIf { it in REASONS } ?: "command_rejected") }
+      return
+    }
+    if (SystemClock.elapsedRealtime() - since > 5000) { opening = false; fail("capture_stopping"); return }
+    opening = true
+    main.postDelayed({ openWhenFree(turn, since) }, 50)
   }
   private fun startCapture() {
     if (capturing) return
@@ -126,7 +158,7 @@ class RecorderService : Service() {
     require(record.state == AudioRecord.STATE_INITIALIZED) { "microphone_unavailable" }
     if (Build.VERSION.SDK_INT >= 29) record.registerAudioRecordingCallback(mainExecutor, object : AudioManager.AudioRecordingCallback() {
       override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
-        if (configs.any { it.clientAudioSessionId == record.audioSessionId && it.isClientSilenced }) stopCapture("needs_attention", "interrupted")
+        if (capturing && mic === record && configs.any { it.clientAudioSessionId == record.audioSessionId && it.isClientSilenced }) stopCapture("needs_attention", "interrupted")
       }
     })
     mic = record
@@ -134,7 +166,7 @@ class RecorderService : Service() {
     capturing = true
     opening = false
     captureComplete = false
-    meta!!.put("state", "recording").remove("error"); persist()
+    meta!!.put("state", "recording").remove("error"); persist(); log("microphone_on")
     wakelock = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JewelOS:recorder").apply { setReferenceCounted(false); acquire(4 * 60 * 60 * 1000L) }
     captureThread = Thread({
       val pending = ByteArray(CHUNK)
@@ -150,7 +182,7 @@ class RecorderService : Service() {
             used = 0
             if (meta!!.getLong("samples") >= MAX_SAMPLES || queue.queuedBytes() + CHUNK + 28 > QUEUE_LIMIT) {
               capturing = false
-              synchronized(lock) { meta!!.put("state","needs_attention").put("error",if(meta!!.getLong("samples") >= MAX_SAMPLES) "session_limit" else "queue_full"); persist() }
+              synchronized(lock) { meta!!.put("state","needs_attention").put("error",if(meta!!.getLong("samples") >= MAX_SAMPLES) "session_limit" else "queue_full"); persist(); log(meta!!.getString("error")) }
             }
           }
         }
@@ -181,8 +213,12 @@ class RecorderService : Service() {
       persist(); emit()
     }
   }
+  private fun log(code: String) = RecorderLog.add(this, code)
+  private fun online(next: String) { if (network != next) log(next); network = next }
   private fun stopCapture(state: String, error: String? = null) {
+    if (capturing && error != null) log(error)
     capturing = false
+    opening = false
     // Unblock read off the Android main thread. Capture still owns the tail and
     // release; commands never join it or wait for the platform stop call.
     val stopping = mic
@@ -205,14 +241,17 @@ class RecorderService : Service() {
     .put("queuedBytes",queue.queuedBytes()).put("level",lastLevel).put("elapsedMs",(meta?.optLong("samples") ?: 0L)*1000/16000)
     .put("network",network).put("error",meta?.optString("error") ?: "")
   private fun emit() { synchronized(lock) { liveSnapshot = status(); RecorderModule.emitter?.invoke(liveSnapshot!!) } }
-  private fun fail(code: String) { capturing = false; if(captureThread?.isAlive != true) { try { mic?.release() } catch (_: Exception) {}; mic=null; focus?.let { audio.abandonAudioFocusRequest(it) }; focus=null }; synchronized(lock) { if(captureThread?.isAlive != true) captureComplete = true; meta?.put("state","needs_attention")?.put("error",code); persist(); emit(); if(!destroyed) try { notification(false) } catch (_: Exception) { stopSelf() } } }
+  private fun fail(code: String) { log(code); capturing = false; if(captureThread?.isAlive != true) { try { mic?.release() } catch (_: Exception) {}; mic=null; focus?.let { audio.abandonAudioFocusRequest(it) }; focus=null }; synchronized(lock) { if(captureThread?.isAlive != true) captureComplete = true; meta?.put("state","needs_attention")?.put("error",code); persist(); emit(); if(!destroyed) try { notification(false) } catch (_: Exception) { stopSelf() } } }
   private fun clock(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
   private fun why(code: String): String = when (code) {
     "interrupted" -> "A call or another app took the microphone, or JewelOS was closed."
     "queue_full" -> "Too much audio is waiting to be sent."
     "session_limit" -> "Four hours is the longest recording."
     "storage_failed" -> "This phone has no room left for audio."
-    "capture_failed", "microphone_unavailable", "audio_busy" -> "The phone did not give the microphone."
+    "capture_failed", "microphone_unavailable" -> "The phone did not give the microphone."
+    "audio_busy" -> "A call or another app is using the sound."
+    "capture_stopping" -> "The microphone was still closing."
+    "foreground_timeout" -> "Android stopped the sending in the background."
     "ingestion_rejected" -> "JewelOS did not accept the rest of the audio."
     "" -> ""
     else -> "Something went wrong."
@@ -281,19 +320,22 @@ class RecorderService : Service() {
     if(bearer != null) connection.setRequestProperty("Authorization","Bearer $bearer")
     try {
       connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-      if (connection.responseCode == 401 || connection.responseCode == 403) { token = null; network = "ticket_required"; throw IllegalStateException("ticket_required") }
+      if (connection.responseCode == 401 || connection.responseCode == 403) { token = null; online("ticket_required"); throw IllegalStateException("ticket_required") }
       if(connection.responseCode == 409 || connection.responseCode == 400) throw IllegalStateException("ingestion_rejected")
       require(connection.responseCode in 200..299) { "upload_failed" }
       return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
     } finally { connection.disconnect() }
   }
   private fun drain() {
+    // After the phone closed the app nobody knows where to send to, until the page brings a ticket.
+    if (!destroyed && uploadUrl == null && meta?.optString("state") in listOf("recording","paused","saving","needs_attention")) { if (network != "ticket_required") { online("ticket_required"); emit() }; return }
     if (destroyed || meta == null || uploadUrl == null || meta?.optString("error") == "ingestion_rejected" || System.currentTimeMillis() < retryAt) return
     if(token == null || tokenUntil <= System.currentTimeMillis()) {
-      val fresh = ticket ?: run { network="ticket_required"; emit(); return }
+      val fresh = ticket ?: run { online("ticket_required"); emit(); return }
       ticket = null // single-use; uncertain redemption requires a fresh ticket, never a new session
-      val lease = post("/v1/connect",JSONObject().put("ticket",fresh))
       val scope = meta!!.getJSONObject("session")
+      val lease = post("/v1/connect",JSONObject().put("ticket",fresh))
+      if (meta?.getJSONObject("session")?.getString("id") != scope.getString("id")) return // another recording began meanwhile
       val bound = lease.getJSONObject("session")
       for(id in arrayOf("id","device_id","tenant_id","branch_id","employee_id")) require(scope.getString(id) == bound.getString(id)) { "scope_mismatch" }
       token = lease.getString("ingest_token"); tokenUntil = java.time.Instant.parse(lease.getString("expires_at")).toEpochMilli()
@@ -326,14 +368,14 @@ class RecorderService : Service() {
         if (!destroyed && sessionGeneration == commit.first &&
           meta?.getJSONObject("session")?.getString("id") == commit.second.getString("session_id") &&
           meta?.optString("state") == "saving" && queue.sequences().isEmpty() && captureThread?.isAlive != true) {
-          meta!!.put("state","processing"); persist(); emit()
+          meta!!.put("state","processing"); persist(); log("saved"); emit()
           stopForeground(STOP_FOREGROUND_REMOVE)
           saved(commit.second.getString("session_id"))
           stopSelf()
         }
       }
     }
-    failures=0; retryAt=0; network="connected"; emit(); tell()
+    failures=0; retryAt=0; online("connected"); emit(); tell()
   }
   override fun onTimeout(startId: Int, fgsType: Int) {
     stopCapture(if(meta?.optString("state") == "saving") "saving" else "needs_attention","foreground_timeout")
@@ -343,6 +385,8 @@ class RecorderService : Service() {
   companion object {
     private const val NOTE=7193
     private const val SAVED_NOTE=7194
+    /** Reasons that the page has words for (nativeCapture.ts). Anything else is command_rejected. */
+    private val REASONS = setOf("audio_busy","microphone_unavailable","queue_full","session_limit","capture_stopping","ticket_required","device_busy")
     private const val CHUNK=64000
     private const val QUEUE_LIMIT=64L*1024*1024
     private const val MAX_SAMPLES=4L*60*60*16000

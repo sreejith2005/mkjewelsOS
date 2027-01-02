@@ -631,6 +631,7 @@ create or replace function public.feature_registry() returns TABLE(id text, pare
     ('sales_recording.today', 'sales_recording'),
     ('sales_recording.conversations', 'sales_recording'),
     ('sales_recording.live', 'sales_recording'),
+    ('sales_recording.people', 'sales_recording'),
     ('sales_recording.actions', 'sales_recording'),
     ('sales_recording.coaching', 'sales_recording'),
     ('sales_recording.insights', 'sales_recording'),
