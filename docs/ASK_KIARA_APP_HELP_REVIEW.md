@@ -743,6 +743,8 @@ Replaces the matching lines of 2026-12-22.
 ## 31 December 2026: repeating tasks follow the person (0679)
 - [ ] Task Control > **Assigned**: the mark is now **Not on their Tasks page: other store or department**. It also shows on repeating tasks set for another store. When a person moves to another department in Users, their own tasks and duties move with them.
 
+2027-01-02 staying signed in: people stay signed in on a device until they press **Sign out** there. Changing your own password in Settings keeps this device signed in; other devices ask for the new password once. **Sign out of other devices**, a Super Admin setting a new password, clearing the app's or browser's data, or a closed account also end it. No Kiara read tool is needed.
+
 ## 2 January 2027: who is speaking, and the recorder's log (0684)
 - [ ] Store Intelligence > **Live** and a finished chat: lines carry the salesperson's name, **Customer 1**, **Customer 2**, **Colleague** or **Not sure who**. **Decides** shows who settles the purchase. A name that was said is asked, "Customer 1: Ramesh?", with **Yes** and **No**.
 - [ ] Store Intelligence > **Device tracking**: the clock button beside a phone lists what its recorder did last.

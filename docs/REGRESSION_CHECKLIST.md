@@ -783,6 +783,7 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 ### Sessions and quiet hours
 
 - On the same account, sign in on a computer, Android and iPhone. Sign out on the computer, wait over one hour, and reopen both phones. Confirm both remain signed in. Test **Sign out of other devices** and verify the other devices stop receiving alerts. Repeat separately after a password change and an admin password reset.
+- Change your own password in Settings > Password & session: this device stays signed in, also after one hour and after closing and opening the app; another device of the same person asks for the new password.
 - At 390 px in light and dark, check Settings > Password & session > Session and Notifications > Reminders. Verify controls fit and can be operated by touch.
 - At 22:30 IST assign a task and confirm it appears immediately in the inbox without a phone or email alert. At 11:00 verify a single overnight summary on each registered Android and web-push device. Check the 11:00 and 18:00 duty starts, closing grace and absence of duplicate deliveries.
 
