@@ -105,13 +105,13 @@ describe("Store Intelligence navigation", () => {
   it("shows a salesperson only their own pages, and keeps manager pages closed when opened by URL", async () => {
     as("staff", "recording.capture");
     render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/insights" search="" />);
-    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["My performance", "My chats", "My follow-ups"]);
+    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["My performance", "My chats", "My follow-ups", "SOP"]);
     expect(await screen.findByRole("button", { name: "Start conversation" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Reports" })).toBeNull();
   });
   it("gives managers every page", () => {
     render(<StoreIntelligencePage navigate={vi.fn()} path="/sales-recording/insights" search="" />);
-    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Chats", "Follow-ups", "Team", "Reports", "Devices", "Settings"]);
+    expect(within(screen.getByRole("navigation", { name: "Store Intelligence" })).getAllByRole("link").map((link) => link.textContent)).toEqual(["Overview", "Chats", "Follow-ups", "Team", "SOP", "Reports", "Devices", "Settings"]);
     expect(screen.getByRole("heading", { name: "Reports" })).toBeTruthy();
   });
   it("opens the store pages to a salesperson only when the server says that Users chose them", async () => {
@@ -235,6 +235,15 @@ describe("Home", () => {
     render(<HomeView canRecordUi isReviewer navigate={vi.fn()} />);
     await screen.findByText("No chats yet today");
     expect(screen.queryByRole("button", { name: "Start conversation" })).toBeNull();
+  });
+});
+
+describe("A chat at a glance", () => {
+  it("never says that a customer who bought has left", async () => {
+    const with_ = (outcome: ConversationCard["outcome"]) => { const one = card(); return { ...one, outcome, analysis: { ...one.analysis!, blocker: "High price" } }; };
+    for (const [outcome, words] of [["converted", "What worried them"], ["lost", "Why they left"], ["follow_up", "What held them back"]] as const) {
+      vi.mocked(fetchChatPage).mockResolvedValueOnce(chatPage([with_(outcome)])); render(<ChatsView isReviewer navigate={vi.fn()} search="" />); expect(await screen.findByText(words)).toBeTruthy(); cleanup();
+    }
   });
 });
 

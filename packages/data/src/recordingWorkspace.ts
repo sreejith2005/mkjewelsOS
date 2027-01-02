@@ -43,6 +43,15 @@ const MESSAGES: Readonly<Record<string, [string, WorkspaceErrorKind]>> = {
   recording_download_denied: ["You are not allowed to download audio.", "denied"],
   recording_live_denied: ["Following chats live is for managers and Directors.", "denied"], // 0683.
   recording_person_changed: ["The name has changed. Look again.", "invalid"], // 0684.
+  // 0692: the SOP checklist. The last one is the function's.
+  recording_checklist_busy: ["A checklist is being made already.", "invalid"],
+  recording_checklist_limit: ["That is enough for today.", "invalid"],
+  recording_checklist_document_gone: ["A document was removed in Ask Kiara. Choose again.", "invalid"],
+  recording_checklist_too_long: ["Too long together. Choose fewer.", "invalid"],
+  recording_checklist: ["Somebody else changed this draft. Open it again.", "invalid"],
+  recording_sop_needs_second_reviewer: ["Another person must approve what you wrote.", "denied"],
+  recording_analysis_disabled: ["Reviews are switched off in Settings.", "invalid"],
+  not_configured: ["The AI key is missing on the server.", "unavailable"],
   recorder_config_denied: ["Only a Super Admin can change this.", "denied"],
   recording_invalid_label: ["Use up to 40 characters for the name.", "invalid"],
 };

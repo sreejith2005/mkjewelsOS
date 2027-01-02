@@ -106,6 +106,7 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("sales_recording.people", "sales_recording", "Customer names and who decides", true),
   node("sales_recording.actions", "sales_recording", "Follow-ups"),
   node("sales_recording.coaching", "sales_recording", "Team"),
+  node("sales_recording.sop", "sales_recording", "SOP", true),
   node("sales_recording.insights", "sales_recording", "Reports"),
   node("sales_recording.devices", "sales_recording", "Devices", true),
   node("sales_recording.settings", "sales_recording", "Settings"),

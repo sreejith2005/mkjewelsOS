@@ -11752,6 +11752,37 @@ export type Database = {
         Args: { p_revision_id?: string; p_session_id: string }
         Returns: Json
       }
+      recording_checklist_copy: { Args: never; Returns: string }
+      recording_checklist_documents: { Args: never; Returns: Json }
+      recording_checklist_drop: {
+        Args: { p_draft_id: string }
+        Returns: undefined
+      }
+      recording_checklist_made: {
+        Args: { p_areas: Json; p_draft_id: string; p_error?: string }
+        Returns: Json
+      }
+      recording_checklist_page: { Args: never; Returns: Json }
+      recording_checklist_save: {
+        Args: { p_areas: Json; p_draft_id: string; p_revision: number }
+        Returns: number
+      }
+      recording_checklist_start: {
+        Args: { p_document_ids: string[] }
+        Returns: Json
+      }
+      recording_checklist_try: {
+        Args: {
+          p_draft_id: string
+          p_revision: number
+          p_session_ids: string[]
+        }
+        Returns: undefined
+      }
+      recording_checklist_use: {
+        Args: { p_draft_id: string; p_revision: number }
+        Returns: number
+      }
       recording_coaching_lists: {
         Args: { p_from: string; p_to: string }
         Returns: Json

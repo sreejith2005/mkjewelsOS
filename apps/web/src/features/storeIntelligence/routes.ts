@@ -1,8 +1,8 @@
 /** Store Intelligence lives under the existing Sales Recording page id and path. */
 export const SI_BASE = "/sales-recording";
-export type SiView = "today" | "record" | "conversations" | "conversation" | "live" | "actions" | "team" | "insights" | "devices" | "settings";
+export type SiView = "today" | "record" | "conversations" | "conversation" | "live" | "actions" | "team" | "sop" | "insights" | "devices" | "settings";
 /** Developer Mode parts (sales_recording.<part>). The tab Team keeps the part it grew from, coaching. */
-export const SI_TABS = ["today", "conversations", "live", "actions", "coaching", "insights", "devices", "settings"] as const;
+export const SI_TABS = ["today", "conversations", "live", "actions", "coaching", "sop", "insights", "devices", "settings"] as const;
 export const partOf = (view: SiView) => (view === "team" ? "coaching" : view);
 export const DETAIL_TABS = ["review", "transcript"] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
@@ -15,7 +15,7 @@ export type InsightView = (typeof INSIGHT_VIEWS)[number];
 
 export type SiRoute = Readonly<{ view: SiView; sessionId?: string; tab: DetailTab; insight: InsightView }>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PAGES = ["record", "conversations", "live", "actions", "team", "insights", "devices", "settings"] as const satisfies readonly SiView[];
+const PAGES = ["record", "conversations", "live", "actions", "team", "sop", "insights", "devices", "settings"] as const satisfies readonly SiView[];
 
 export function parseSiRoute(path: string, search: string): SiRoute {
   const params = new URLSearchParams(search);
@@ -39,6 +39,7 @@ export const siPath = {
   actions: () => `${SI_BASE}/actions`,
   /** Analytics filters (siFiltersToQuery) ride along so a filtered view can be shared. */
   insights: (view: InsightView = "sales", filters: URLSearchParams | string = "") => { const query = String(filters); return `${SI_BASE}/${isTeamView(view) ? "team" : "insights"}?view=${view}${query ? `&${query}` : ""}`; },
+  sop: () => `${SI_BASE}/sop`,
   devices: () => `${SI_BASE}/devices`,
   settings: () => `${SI_BASE}/settings`,
 };

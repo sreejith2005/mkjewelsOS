@@ -8,3 +8,4 @@ export * from "./followUps";
 export * from "./wav";
 export * from "./live";
 export * from "./people";
+export * from "./checklist";

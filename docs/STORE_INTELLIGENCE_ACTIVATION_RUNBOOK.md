@@ -195,10 +195,8 @@ In JewelOS as Super Admin:
 2. **Store Intelligence > Settings > Recording > Change**: **Recording on**, tick only the people and stores that start (the list
    already has 69 names; take out those who should not record yet), **Keep audio for
    (days)** = the number from step 4, **Save**.
-3. **Sales score settings**: **New SOP version**, choose the clauses file, **Save draft SOP**, read it, **Approve**. Without an
-   approved SOP the reviews still work but make no SOP findings. A Super Admin may approve their own draft; anyone else
-   needs a second person.
-4. The same place: the analysis must say **on**; press **Turn analysis on** if it does not.
+3. **SOP**: make the checklist from the documents in Ask Kiara (step 17). Until then the list JewelOS came with is used.
+4. **Settings > Processing**: press **Turn reviews on** if it shows that.
 5. **Average sale**: a typical bill in ₹, if you want estimated sales in Reports.
 
 ## 8. First recording and what to check on each tab
@@ -341,7 +339,7 @@ New chats use the new model. For an old one press **Score again**. To judge a mo
 compare the notes. **Settings > Processing** shows which model wrote how many reviews.
 
 The prompts are `services/recorder/prompts.py` (raise `PROMPT_VERSION` with a change) and `readable.py`; the areas and weights are in
-**Sales score settings > New rubric version**.
+**SOP > Change**.
 
 ## 12. Look after it
 
@@ -462,3 +460,13 @@ record `store`, then the old tokens (Telegram, Hugging Face, Gemini) and the old
   profile can keep the summary, products, budget and outcome longer only if the consent says so.
 - Training video: the lesson still shows the old tabs and has to be recorded again (`docs/TRAINING_VIDEOS.md`).
 - Age and gender of customers are never guessed.
+
+## 17. Your SOP documents as the checklist (0692)
+
+1. Once: `supabase.cmd functions deploy sop-checklist --use-api`. It uses the key Ask Kiara has already (`ANTHROPIC_API_KEY`).
+2. **Store Intelligence > SOP > Documents.** The Sales documents of Ask Kiara are ticked. Add those for everyone that are about customers, such as the greeting standards. **Make checklist**.
+3. Read the **Draft**. Set what cannot be heard to **By the manager**. Keep **Must** for the few steps that lose a sale. **Save**.
+4. **Try it** on two or three chats you know. Reword a step that was judged wrongly.
+5. **Use this checklist.** New chats are checked with it.
+
+Costs*: a proposal about ₹15 to ₹30; a try as much as a review (under ₹2); a longer checklist adds about ₹0.20 to each review. Not tried with the real AI yet: how good the first proposal is, and how long it takes.
