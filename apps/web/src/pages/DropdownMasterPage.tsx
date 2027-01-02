@@ -51,8 +51,9 @@ function listOrigin(key: string, rows: readonly DropdownMaster[], insights: Drop
   return "master";
 }
 
-function DropdownEditor({ item, category, existingLists, onClose, onSaved }: { item: DropdownMaster | null; category: string | null; existingLists: readonly string[]; onClose: () => void; onSaved: (list: string) => Promise<void> }) {
+function DropdownEditor({ item, category, codeEditable, existingLists, onClose, onSaved }: { item: DropdownMaster | null; category: string | null; codeEditable: boolean; existingLists: readonly string[]; onClose: () => void; onSaved: (list: string) => Promise<void> }) {
   const newList = !item && category === null;
+  const canEditValue = !item || codeEditable;
   const [draft, setDraft] = useState<DropdownDraft>(() => ({
     master_type: item?.master_type ?? category ?? "",
     label: item?.label ?? "",
@@ -69,12 +70,12 @@ function DropdownEditor({ item, category, existingLists, onClose, onSaved }: { i
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const value = draft.value.trim() || slugify(draft.label);
-    if (!listKey.trim() || !draft.label.trim() || !value) return setError("List, label, and value are required.");
+    const value = item && (!canEditValue || draft.value === item.value) ? undefined : draft.value.trim();
+    if (!listKey.trim() || !draft.label.trim() || value === "") return setError("List, label, and value are required.");
     setSaving(true); setError(null);
     try {
       const { error: saveError } = await supabase.rpc("change_dropdown_with_audit", {
-        p_operation: item ? "update" : "create", ...(item?.id ? { p_record_id: item.id } : {}), p_master_type: listKey.trim(), p_label: draft.label.trim(), p_value: value, p_sort_order: draft.sort_order, p_is_active: draft.is_active,
+        p_operation: item ? "update" : "create", ...(item?.id ? { p_record_id: item.id } : {}), p_master_type: listKey.trim(), p_label: draft.label.trim(), ...(value === undefined ? {} : { p_value: value }), p_sort_order: draft.sort_order, p_is_active: draft.is_active,
       });
       if (saveError) setError(saveError.message); else { invalidateMasterOptions(); await onSaved(listKey.trim()); onClose(); }
     } catch (caught) { setError(errorMessage(caught)); } finally { setSaving(false); }
@@ -90,7 +91,10 @@ function DropdownEditor({ item, category, existingLists, onClose, onSaved }: { i
           <p className="text-xs text-soft-grey">Add the first item now. Open the list afterwards to add more.</p>
         </> : <p className="text-sm text-soft-grey">List: <span className="font-semibold text-champagne">{dropdownListName(draft.master_type)}</span></p>}
         <Field label="Label"><input className="field" onChange={(e) => setDraft((current) => ({ ...current, label: e.target.value, value: item ? current.value : slugify(e.target.value) }))} required value={draft.label} /></Field>
-        <Field label="Value"><input className="field font-mono" onChange={(e) => setDraft((value) => ({ ...value, value: e.target.value }))} required value={draft.value} /></Field>
+        <Field label="Value">
+          <input aria-describedby={canEditValue ? undefined : "dropdown-value-help"} className="field font-mono" onChange={(e) => setDraft((value) => ({ ...value, value: e.target.value }))} readOnly={!canEditValue} required={canEditValue} value={draft.value} />
+        </Field>
+        {!canEditValue ? <p className="text-xs text-soft-grey" id="dropdown-value-help">Change the label to update the name shown across the app. The stored value is protected.</p> : null}
         <Field label="Sort Order"><input className="field" onChange={(e) => setDraft((value) => ({ ...value, sort_order: Number(e.target.value) }))} type="number" value={draft.sort_order} /></Field>
         <label className="flex items-center gap-3 rounded-lg border border-gold/20 bg-obsidian p-3 text-sm text-champagne"><input checked={draft.is_active} onChange={(e) => setDraft((value) => ({ ...value, is_active: e.target.checked }))} type="checkbox" />Active</label>
         <div className="flex justify-end gap-3"><Button onClick={onClose} type="button" variant="secondary">Cancel</Button><Button disabled={saving} type="submit">{saving ? "Saving…" : "Save"}</Button></div>
@@ -207,7 +211,7 @@ export function DropdownMasterPage() {
     try {
       const { error: changeError } = await supabase.rpc("change_dropdown_with_audit", {
         p_operation: "update", p_record_id: item.id, p_master_type: item.master_type,
-        p_label: item.label, p_value: item.value, p_sort_order: item.sort_order ?? 0,
+        p_label: item.label, p_sort_order: item.sort_order ?? 0,
         p_is_active: active,
       });
       if (changeError) throw changeError;
@@ -290,7 +294,7 @@ export function DropdownMasterPage() {
           <div className="px-2 pt-2"><Button className="min-h-11 px-2" onClick={() => setCategory(null)} variant="ghost"><ArrowLeft className="size-4" />All lists</Button></div>
           {detail}
         </div>}
-      {editing !== undefined ? <DropdownEditor category={newList ? null : masterList} existingLists={listKeys} item={editing} onClose={() => setEditing(undefined)} onSaved={async (list) => { await load(); if (newList || !category) setCategory(list); }} /> : null}
+      {editing !== undefined ? <DropdownEditor category={newList ? null : masterList} codeEditable={editing !== null && used?.options.get(editing.id)?.codeEditable === true} existingLists={listKeys} item={editing} onClose={() => setEditing(undefined)} onSaved={async (list) => { await load(); if (newList || !category) setCategory(list); }} /> : null}
       {deleting === "list" && masterList ? <DeleteList count={byList.get(masterList)?.length ?? 0} listKey={masterList} name={dropdownListName(masterList)} onClose={() => setDeleting(null)} onDone={async () => { setCategory(null); await load(); }} />
         : deleting && deleting !== "list" ? <DeleteOption item={deleting} onClose={() => setDeleting(null)} onDone={load} options={byList.get(deleting.master_type) ?? []} use={used?.options.get(deleting.id)} /> : null}
     </section>
