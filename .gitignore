@@ -16,7 +16,9 @@ crm-migration-*.json
 .worktrees/
 .vercel/
 .local/
-.claude/
+# Personal Claude files stay out; the shared skills are tracked (docs/AI_WORKFLOWS.md).
+.claude/*
+!.claude/skills/
 .vscode/
 jewelos/
 # ... but not the Android app's own package: the release is built from these files.

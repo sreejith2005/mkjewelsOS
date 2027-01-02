@@ -37,6 +37,7 @@ maintained documents:
 | `docs/DESIGN_SYSTEM.md` | MK Jewels colours (HEX, both themes), type, surfaces and the application shell |
 | `docs/GOOGLE_CALENDAR.md` | Google Calendar connection, task sync, security and one-time setup |
 | `docs/DEVELOPER_MODE.md` | Developer Mode: section and part switches, server checks, adding a new part |
+| `docs/AI_WORKFLOWS.md` | The three checks (release, migration number, new screen): scripts in `scripts/checks`, skills in `.claude/skills`, how to run, change or remove them |
 | `docs/TRAINING_VIDEOS.md` | Training Videos and the first-run journey: which lesson each person gets, the recordings, what to record again when a screen changes |
 | `docs/PERMISSION_MANAGEMENT.md` | How access is decided, Who has access, "Everyone, except" / "Only" and their save contract |
 | `docs/architecture/client-profile.md` | The client's page: one page at two addresses, one read, where every field goes and the two tests that keep it complete |
