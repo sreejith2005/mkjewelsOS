@@ -22,5 +22,12 @@ function asPurgeCounts(value:Record<string,unknown>):PurgeCounts{const modules=v
 async function purgeFailure(error:unknown,fallback:string):Promise<Error>{const context=(error as {context?:unknown}).context;if(context instanceof Response){try{const body=await context.clone().json() as {error?:unknown};if(typeof body.error==="string"&&body.error.trim().length>0)return new Error(body.error);}catch{/* fall through to the generic message */}}return new Error(fallback);}
 export async function fetchDemoDataPurgeCounts():Promise<PurgeCounts>{const {data,error}=await supabase.functions.invoke("demo-data-purge",{method:"POST",body:{action:"counts"}});if(error)throw await purgeFailure(error,"Unable to read the current data counts.");return asPurgeCounts(unwrapFunctionData(data,"Unable to read the current data counts."));}
 export async function purgeDemoData(modules:PurgeModuleKey[]):Promise<PurgeCounts>{const {data,error}=await supabase.functions.invoke("demo-data-purge",{method:"POST",body:{action:"purge",modules,confirmation:"DELETE"}});if(error)throw await purgeFailure(error,"The purge was denied or could not be completed.");const result=unwrapFunctionData(data,"The purge returned an invalid response.");const after=result.after;if(typeof after!=="object"||after===null)throw new Error("The purge returned an invalid response.");return asPurgeCounts(after as Record<string,unknown>);}
-/** Changes the signed-in employee's own password after the server checks the current one. */
-export async function changeOwnPassword(currentPassword:string,newPassword:string):Promise<void>{await refreshSessionForSensitiveAction();const {data,error}=await supabase.functions.invoke<{success?:boolean}>("change-own-password",{method:"POST",body:{current_password:currentPassword,new_password:newPassword}});if(error)throw new Error(await edgeFunctionErrorMessage(error));if(data?.success!==true)throw new Error("Your password could not be changed.");}
+/**
+ * Changes the signed-in employee's own password after the server checks the current one. The change ends every session of the
+ * person, this one too, so this device signs in again with the new password by itself. Other devices ask for the new one.
+ */
+export async function changeOwnPassword(currentPassword:string,newPassword:string):Promise<void>{await refreshSessionForSensitiveAction();const {data,error}=await supabase.functions.invoke<{success?:boolean}>("change-own-password",{method:"POST",body:{current_password:currentPassword,new_password:newPassword}});if(error)throw new Error(await edgeFunctionErrorMessage(error));if(data?.success!==true)throw new Error("Your password could not be changed.");
+  const email=(await supabase.auth.getSession()).data.session?.user.email;
+  // The password is changed either way: a failure here only means this device asks for it once.
+  if(email)await supabase.auth.signInWithPassword({email,password:newPassword}).catch(()=>undefined);
+}
