@@ -448,6 +448,8 @@ record `store`, then the old tokens (Telegram, Hugging Face, Gemini) and the old
 
 ## 16. Not built, not proven
 
+- Customer 1 and 2, names and who decides (0684) are tested with invented lines only. How often the right person is named with Soniox, and how Soniox and Sarvam compare on the same
+  recordings, is not measured. Names, Decides and person numbers need the newer recorder server (step 12 "Newer code"); they add at most about ₹1 for an hour that somebody watches*, ₹0.10 otherwise*.
 - Live text and alerts (8a) have been tried only with stand-ins for Soniox, Sarvam's short clips and the model. Which of Soniox and Sarvam understands your customers better is not known: no
   independent test compares them in Hindi, Marathi or Gujarati. Step 8a.6 is that test.
 - Sarvam, Bedrock and a real phone have not been tried with this code: the tests use stand-ins with the same interface. Steps 6 and 8 are that test.

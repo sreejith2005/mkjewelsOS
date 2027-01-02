@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type Ref } from "react";
-import { formatAudioOffset, formatDuration, hasPermission, languageName, SPEAKER_LABEL, speakerName, speakerShare, voicesOf, type AnalysisSnapshot, type AnalysisTranscriptSegment, type ConversationCard, type SpeakerRole } from "@jewelos/core";
+import { formatAudioOffset, formatDuration, hasPermission, languageName, SPEAKER_LABEL, speakerName, speakerShare, voicesOf, type AnalysisSnapshot, type AnalysisTranscriptSegment, type ConversationCard, type Naming, type SpeakerRole } from "@jewelos/core";
 import { AnalysisActionError, correctTranscript, fetchAiCosts, nameVoices, requestReprocess } from "@jewelos/data";
 import { useAuth } from "@/auth/AuthContext";
 import { ChevronDown, ChevronUp, Lightbulb } from "@/components/icons";
 import { SegBar, Segmented } from "@/components/kit";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { fetchChatPeople } from "@jewelos/data/recordingLive";
+import { PeopleBar } from "./PeopleBar";
 import { AudioPlayer, type AudioPlayerHandle } from "./AudioPlayer";
 import { useFlash } from "./ui";
 import { useLoad } from "./useLoad";
@@ -28,18 +30,22 @@ export function ChatSide({ card, snapshot, active, reviewer, playable, canDownlo
 }) {
   const [tab, setTab] = useState<"text" | "info">("text");
   const segments = snapshot.segments;
+  // Before migration 0684 there is no answer: the lines then say Customer, as before.
+  const people = useLoad(() => fetchChatPeople(card.id), [card.id, snapshot.revision_id]);
+  const naming: Naming = { salesperson: card.employee_name, people: people.data?.people ?? [] };
   return <div className="space-y-4">
     {playable ? <AudioPlayer canDownload={canDownload} durationMs={card.duration_ms} onPosition={onPosition} ref={player} segments={segments} sessionId={card.id} /> : null}
     <Segmented label="Beside the review" onChange={setTab} options={[{ id: "text", label: "Transcript" }, { id: "info", label: "Overview" }]} value={tab} />
-    {tab === "text" ? <Transcript active={active} onChanged={onChanged} onRevision={onRevision} onSeek={onSeek} playable={playable} reviewer={reviewer} sessionId={card.id} snapshot={snapshot} />
-      : <Overview segments={segments} sessionId={card.id} summary={summary} tip={tip} />}
+    {people.data ? <PeopleBar decides={people.data.decides} onChanged={people.reload} people={people.data.people} sessionId={card.id} /> : null}
+    {tab === "text" ? <Transcript naming={naming} active={active} onChanged={onChanged} onRevision={onRevision} onSeek={onSeek} playable={playable} reviewer={reviewer} sessionId={card.id} snapshot={snapshot} />
+      : <Overview naming={naming} segments={segments} sessionId={card.id} summary={summary} tip={tip} />}
   </div>;
 }
 
-function Overview({ segments, summary, tip, sessionId }: { segments: readonly AnalysisTranscriptSegment[]; summary: string | null; tip: string | null; sessionId: string }) {
+function Overview({ naming, segments, summary, tip, sessionId }: { naming: Naming; segments: readonly AnalysisTranscriptSegment[]; summary: string | null; tip: string | null; sessionId: string }) {
   const { access } = useAuth();
   const [by, setBy] = useState<"ms" | "turns">("ms");
-  const shares = speakerShare(segments); const total = shares.reduce((sum, share) => sum + share[by], 0);
+  const shares = speakerShare(segments, naming); const total = shares.reduce((sum, share) => sum + share[by], 0);
   return <div className="space-y-4">
     {summary ? <p className="text-[15px] leading-relaxed text-task-text">{summary}</p> : null}
     {tip ? <p className="flex gap-2 rounded-xl bg-tint-gold p-3 text-sm text-tint-gold-ink"><Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />{tip}</p> : null}
@@ -70,8 +76,8 @@ function Voices({ segments, busy, onName }: { segments: readonly AnalysisTranscr
     {voices.map((v) => <button className="block min-h-11 w-full rounded-xl border border-task-border bg-task-bg px-3 py-2 text-left text-task-text hover:border-gold" key={v.voice} onClick={() => { setOpen(false); onName(Object.fromEntries(voices.map((other) => [other.voice, other === v ? "employee" : "customer"]))); }} type="button"><b>Voice {v.voice}</b> “{v.sample}”</button>)}</fieldset>;
 }
 
-function Transcript({ snapshot, active, onSeek, reviewer, playable, sessionId, onRevision, onChanged }: {
-  snapshot: AnalysisSnapshot; active: string | null; onSeek: (id: string) => void; reviewer: boolean; playable: boolean; sessionId: string; onRevision: (id: string | undefined) => void; onChanged: () => void;
+function Transcript({ naming, snapshot, active, onSeek, reviewer, playable, sessionId, onRevision, onChanged }: {
+  naming: Naming; snapshot: AnalysisSnapshot; active: string | null; onSeek: (id: string) => void; reviewer: boolean; playable: boolean; sessionId: string; onRevision: (id: string | undefined) => void; onChanged: () => void;
 }) {
   const [view, setView] = useState<TextView>("english");
   const [query, setQuery] = useState(""); const [hit, setHit] = useState(0);
@@ -116,7 +122,7 @@ function Transcript({ snapshot, active, onSeek, reviewer, playable, sessionId, o
       return <li className={cn("rounded-xl px-2 py-1.5", lit && "bg-tint-gold")} id={`seg-${segment.segment_id}`} key={segment.segment_id}>
         <div className="flex items-center gap-2 text-[13px]">
           <button aria-label={`${playable ? "Play from" : "Go to"} ${formatAudioOffset(segment.start_ms)}`} className="min-h-11 min-w-11 rounded-md text-left font-semibold tabular-nums text-gold-secondary hover:underline md:min-h-7" onClick={() => onSeek(segment.segment_id)} type="button">{formatAudioOffset(segment.start_ms)}</button>
-          <Dot of={segment.speaker} /><span className="font-bold text-task-text">{speakerName(segment)}</span>
+          <Dot of={segment.speaker} /><span className="min-w-0 truncate font-bold text-task-text">{speakerName(segment, naming)}</span>
           <Spoken in={segment} />
           {segment.stt_confidence !== null && segment.stt_confidence < 0.6 ? <span className="text-warning">unclear</span> : null}
         </div>

@@ -25,6 +25,7 @@ vi.mock("@jewelos/core", async (original) => {
 });
 vi.mock("@/features/recording/useRecorder", () => ({ useRecorder: () => rec.value }));
 vi.mock("@jewelos/data/recordingAnalytics", () => ({ fetchSiAnalytics: vi.fn(() => new Promise(() => undefined)), fetchSiOptions: vi.fn(async () => ({ branches: [], employees: [] })), fetchSiSessions: vi.fn() }));
+vi.mock("@jewelos/data/recordingLive", () => ({ fetchChatPeople: vi.fn(async () => ({ people: [], decides: null })), confirmPerson: vi.fn(), fetchDeviceEvents: vi.fn(async () => [{ at: 1767340000000, code: "continue" }, { at: 1767340001000, code: "audio_busy" }]), fetchLiveNow: vi.fn(), fetchLiveChat: vi.fn(), answerLiveAlert: vi.fn(), fetchLiveSettings: vi.fn(), saveLiveSettings: vi.fn(), sendLiveTest: vi.fn() }));
 vi.mock("@jewelos/data", () => {
   class AnalysisActionError extends Error {}
   class WorkspaceError extends Error { constructor(message: string, readonly kind = "unavailable") { super(message); } }
@@ -368,5 +369,11 @@ describe("Device tracking", () => {
     render(<DevicesView navigate={vi.fn()} />); expect((await screen.findAllByText("Device AB12CD · Store")).length).toBe(2);
     expect(screen.getByText("18%")).toBeTruthy(); expect(screen.getAllByText(/^Battery/).length).toBe(1); expect(screen.queryByRole("button", { name: /Name .* device/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Contact"), { target: { value: "offline" } }); await waitFor(() => expect(fetchDeviceOverview).toHaveBeenLastCalledWith(expect.objectContaining({ from: expect.any(String) }), "offline", 0, 20));
+  });
+  it("explains to a manager what the recorder of a phone did, newest first", async () => {
+    vi.mocked(fetchDeviceOverview).mockResolvedValue({ total: 1, summary: { devices: 1, active: 0, moderate: 0, none: 1, average_recorded_ms: 0, online: 1, interrupted: 0, top: null }, rows: [{ device_id: "d1", name: null, code: "AB12CD", employee_name: "Asha", branch_name: "Store", can_manage: true, online: true, recording: "idle", online_ms: 0, recorded_ms: 0, sessions: 0, battery_percent: null, battery_charging: false, battery_at: null, last_seen_at: "2026-11-05T06:00:00Z", open_session_id: null }] });
+    render(<DevicesView navigate={vi.fn()} />); fireEvent.click(await screen.findByRole("button", { name: "What Asha's recorder did" }));
+    const log = within(await screen.findByRole("dialog", { name: "Asha's recorder" })); const lines = await log.findAllByRole("listitem");
+    expect(lines.map((li) => li.lastChild?.textContent)).toEqual(["Audio busy", "Continue"]);
   });
 });

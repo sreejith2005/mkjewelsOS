@@ -17,6 +17,9 @@ export type TranscriptSegment = Readonly<{ segment_id: string; sequence: number;
 export type CoachingAlert = Readonly<{ id: string; segment_id: string; message: string; created_at: string }>;
 export type RecordingSnapshot = Readonly<{ session: RecordingSession; segments: readonly TranscriptSegment[]; alerts: readonly CoachingAlert[] }>;
 
+/** What a phone's recorder did (RecorderLog.kt): the codes are plain words, "microphone_on" reads "Microphone on". */
+export const recorderEventLabel = (code: string): string => (code.charAt(0).toUpperCase() + code.slice(1)).replaceAll("_", " ");
+export type RecorderEvent = Readonly<{ at: number; code: string }>;
 export function recordingObject(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid_response");
   return value as Record<string, unknown>; // Narrowed JSON object; fields validated by consumers.

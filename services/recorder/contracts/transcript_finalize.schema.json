@@ -33,6 +33,20 @@
           ],
           "title": "Language"
         },
+        "person": {
+          "anyOf": [
+            {
+              "description": "Which customer, or for the shop 1 the salesperson and 2 a colleague. Null: not certain.",
+              "maximum": 9,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Person"
+        },
         "raw_text": {
           "maxLength": 16000,
           "title": "Raw Text",
@@ -145,7 +159,8 @@
         "display_text",
         "translation_en",
         "stt_confidence",
-        "voice"
+        "voice",
+        "person"
       ],
       "title": "FinalizeSegment",
       "type": "object"

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { controlRecordingSession, listRecordingSessions, RecordingStartError, recordingSnapshot, renewRecordingTicket, reportDeviceBattery, startRecordingSession } from "@jewelos/data";
+import type { RecordingTicket } from "@jewelos/core";
 import { useBatteryReport } from "./battery";
 import { browserRecorder, webCaptureSupported } from "./browserRecorder";
-import { nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
+import { continueNativeRecorder, nativeContinueIsOne, nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
 
 export type RecorderState = "idle" | "recording" | "paused" | "saving" | "processing" | "ready" | "needs_attention";
 export type RecorderControl = Readonly<{
@@ -12,7 +13,7 @@ export type RecorderControl = Readonly<{
   start: () => Promise<string | null>; control: (action: "pause" | "resume" | "stop") => Promise<void>; retry: () => Promise<void>;
 }>;
 
-function deviceId(): string {
+export function deviceId(): string {
   let id = localStorage.getItem("jewelos-recorder-device-v1");
   if (!id) { id = crypto.randomUUID(); localStorage.setItem("jewelos-recorder-device-v1", id); } return id;
 }
@@ -65,7 +66,7 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
   const run = useCallback(async (action: () => Promise<void>) => {
     if (busy) return; setBusy(true); setError(null);
     try { await action(); }
-    catch (reason) { setError(reason instanceof RecordingStartError ? reason.message : "That did not work. Check the internet and the microphone permission, then try again. What was recorded is kept."); }
+    catch (reason) { setError(reason instanceof RecordingStartError ? reason.message : navigator.onLine ? "JewelOS did not answer. Try again. What was recorded is kept." : "There is no internet. Connect, then try again. What was recorded is kept."); }
     finally { setBusy(false); }
   }, [busy]);
 
@@ -95,10 +96,18 @@ export function useRecorder(profileId: string | undefined): RecorderControl {
     if (!activeId || !canControl) throw new Error("not_owned");
     if (isNative) {
       if (action === "resume") {
-        // Authorize before asking the phone to reopen the microphone.
-        await controlRecordingSession(activeId, "resume");
         if (!ownNative) throw new Error("missing_session");
-        sendNativeRecorder("recorder.start", undefined, await renewRecordingTicket(ownNative));
+        // Authorize before asking the phone to reopen the microphone. Without internet the newer app records all the same and
+        // the server checks the person before it takes any of it.
+        let ticket: RecordingTicket | null = null;
+        try { await controlRecordingSession(activeId, "resume"); ticket = await renewRecordingTicket(ownNative); }
+        catch (reason) {
+          const offline = !navigator.onLine || (reason as { offline?: boolean }).offline === true; // Set by controlRecordingSession.
+          if (!offline || !nativeContinueIsOne()) throw reason;
+          window.addEventListener("online", () => { void controlRecordingSession(activeId, "resume").catch(() => undefined); }, { once: true });
+        }
+        continueNativeRecorder(activeId, ticket);
+        return;
       }
       sendNativeRecorder(`recorder.${action}`, activeId);
       if (action === "pause") await controlRecordingSession(activeId, action);
