@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { hasPermission, REDACTION_RULES, relativeTime, type WorkspaceSettings } from "@jewelos/core";
 import { siMoney } from "@jewelos/core/salesScore/analytics";
-import { fetchAiCosts, fetchWorkspaceSettings, saveAverageSale, saveRecordingAccess, WorkspaceError } from "@jewelos/data";
+import { configureAnalysis, fetchAiCosts, fetchWorkspaceSettings, saveAverageSale, saveRecordingAccess, WorkspaceError } from "@jewelos/data";
 import { useAuth } from "@/auth/AuthContext";
 import { LinkButton } from "@/components/kit";
 import { PageTitle } from "@/components/shell/sectionChrome";
 import { Button, Notice } from "@/components/ui";
-import { ScoreSettings } from "@/features/recording/ScoreSettings";
 import { LiveSettingsPanel } from "./LiveSettings";
 import { Drawer, ErrorState, Panel, SkeletonRows, StatStrip, Tick, TickList, useFlash } from "./ui";
 import { useLoad } from "./useLoad";
@@ -35,8 +34,7 @@ export function SettingsView({ navigate }: { navigate: (path: string) => void })
     </Panel>
     <LiveSettingsPanel onSaved={setFlash} />
     <AverageSale onSaved={() => { setFlash("Average sale saved."); settings.reload(); }} settings={s} />
-    <ScoreSettings />
-    <Panel info={`Hidden before the AI reads a transcript: ${REDACTION_RULES.join(", ").toLowerCase()}.`} title="Processing">
+    <Panel action={s.can_configure ? <Button onClick={() => void configureAnalysis(!s.config.analysis_enabled).then(() => { setFlash(s.config.analysis_enabled ? "Reviews switched off. Those there are stay." : "Reviews switched on for new chats."); settings.reload(); }, (cause: Error) => setFlash(cause.message))} type="button" variant="secondary">{s.config.analysis_enabled ? "Turn reviews off" : "Turn reviews on"}</Button> : null} info={`Hidden before the AI reads a transcript: ${REDACTION_RULES.join(", ").toLowerCase()}.`} title="Processing">
       <StatStrip items={[
         { label: "Waiting for text", value: h.transcription_waiting }, { label: "Waiting for review", value: h.analysis_waiting }, { label: "Failed, 7 days", value: h.transcription_failed_7d + h.analysis_failed_7d, ...(h.transcription_failed_7d + h.analysis_failed_7d ? { dot: "bg-danger" } : {}) },
         { label: "Last text", value: <span className="text-base">{ago(h.last_transcript_at)}</span> }, { label: "Last review", value: <span className="text-base">{ago(h.last_analysis_at)}</span> }, { label: "Devices", value: s.devices.registered },

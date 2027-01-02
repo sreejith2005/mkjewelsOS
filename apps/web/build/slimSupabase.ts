@@ -31,13 +31,17 @@ function between(code: string, mark: string, next: string, stub: string): string
 }
 /** Of a file the app asks for links, and uploads, lists and removes; buckets themselves are made by migrations. Each method ends at its own closing line. */
 const STORAGE_METHODS = ["uploadToSignedUrl", "update", "move", "copy", "createSignedUrls", "download", "exists", "getPublicUrl", "purgeCache", "listBuckets", "getBucket", "createBucket", "updateBucket", "emptyBucket", "deleteBucket", "purgeBucketCache", "listBucketOptionsToQueryString"];
-function slimStorage(code: string): string | null {
-  let slim = withoutVectors(code);
-  for (const name of STORAGE_METHODS) {
+const slimStorage = (code: string) => without(withoutVectors(code), STORAGE_METHODS);
+/** Filters and answers of the database client that no page asks for. They are not there at all: the test looks for them in the source. */
+const POSTGREST = /\/@supabase\/postgrest-js\/dist\/index\.mjs$/;
+export const POSTGREST_METHODS = ["containedBy", "csv", "explain", "geojson", "ilikeAllOf", "ilikeAnyOf", "isDistinct", "likeAllOf", "likeAnyOf", "maxAffected", "notIn", "overlaps", "rangeAdjacent", "rangeGt", "rangeGte", "rangeLt", "rangeLte", "regexIMatch", "regexMatch", "rollback", "stripNulls", "textSearch"];
+function without(code: string | null, methods: readonly string[], stub = true): string | null {
+  let slim = code;
+  for (const name of methods) {
     const found = slim?.match(new RegExp(`^\\t(?:async )?${name}\\(.*\\) \\{$`, "gm")) ?? [];
     // As above: a method that is not there, or there twice, and the file is left exactly as it is.
     if (!slim || found.length !== 1) return null;
-    const from = slim.indexOf(`\n${found[0]!}\n`); slim = `${slim.slice(0, from)}\n\t${name}() { throw new Error("Not part of the JewelOS build"); }${slim.slice(slim.indexOf("\n\t}\n", from) + 3)}`;
+    const from = slim.indexOf(`\n${found[0]!}\n`); slim = `${slim.slice(0, from)}${stub ? `\n\t${name}() { throw new Error("Not part of the JewelOS build"); }` : ""}${slim.slice(slim.indexOf("\n\t}\n", from) + 3)}`;
   }
   return slim;
 }
@@ -92,7 +96,7 @@ export function slimSupabasePlugin(): Plugin {
   return { name: "jewelos:slim-supabase", apply: "build", enforce: "pre", transform(code, id) {
     const file = id.replaceAll("\\", "/");
     const runs = AUTH.test(file) ? AUTH_METHODS : ADMIN.test(file) ? ADMIN_METHODS : null;
-    const slim = STORAGE.test(file) ? slimStorage(code) : PHOENIX.test(file) ? slimPhoenix(code) : runs ? slimMethods(code, runs) : null;
+    const slim = STORAGE.test(file) ? slimStorage(code) : POSTGREST.test(file) ? without(code, POSTGREST_METHODS, false) : PHOENIX.test(file) ? slimPhoenix(code) : runs ? slimMethods(code, runs) : null;
     if (slim) return { code: slim, map: null };
     const stub = LEFT_OUT.find(([match]) => match.test(file))?.[1];
     return stub === undefined ? null : { code: stub, map: null };

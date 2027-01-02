@@ -141,7 +141,7 @@ job leases. Job retries back off and dead-letter after five attempts.
 ## Store Intelligence analysis and MK Sales Score (migration 0379)
 
 Design: `docs/superpowers/specs/2026-11-05-store-intelligence-processing-design.md`.
-Dark until **Turn analysis on** in **Sales score settings** (Developer Mode
+Dark until **Turn reviews on** in **Settings > Processing** (Developer Mode
 authority; `recording_configure_analysis`) and the analysis worker runs. On the
 conversation screen a Ready recording shows the score, evidence, review actions
 and transcript corrections; migration 0380 adds the read-only settings call.
@@ -189,7 +189,7 @@ analyzer, then enable analysis for the pilot tenant.
 ## Store Intelligence workspace (migrations 0383 and 0650)
 
 Menu entry **Store Intelligence** (page id `sales_recording`, path `/sales-recording`). Tabs: Overview, Live,
-Chats, Follow-ups, Team, Reports, Devices and Settings, each with a job of its own (0688); salespeople have My performance, My chats and My follow-ups; a chat opens at
+Chats, Follow-ups, Team, SOP, Reports, Devices and Settings, each with a job of its own (0688); salespeople have My performance, My chats and My follow-ups; a chat opens at
 `/sales-recording/conversations/<id>`, the recorder at `/sales-recording/record`. The functions behind them
 (`recording_today`, `recording_chats_page`, `recording_conversation_card`, `recording_action_items`,
 `recording_devices_overview`, `recording_analytics`, `recording_workspace_settings`) reuse
@@ -248,3 +248,12 @@ migration/function/web deployment and signed APK publication are distinct gates.
 
 **Which stores** (0688). `recording_branch_ids(person)` is the only answer: the stores chosen in Users, else the own store, the stores of a Director's grants, or all. `recording_may_lead` says
 who may be a reviewer at all: a leader by role, or somebody chosen in Users. New functions use these two; never `branch_id = a.branch_id`. `recording_live_people` adds who is told of an alert.
+
+## The SOP checklist (0692)
+
+Documents are kept once, in Ask Kiara (`kiara_documents`). `sop-checklist` (Edge Function, runs as the person who pressed the button, no service key) gets their text from
+`recording_checklist_start`, asks Claude (`SOP_AI_MODEL`, default `claude-sonnet-5-6`) and hands the proposal to `recording_checklist_made`, which keeps only steps whose sentence is in the chosen
+version (`recording_in_document`: letters and digits compared). No chat and no customer data goes there. A stopped function shows as failed after 8 minutes.
+The draft (`recording_checklist_drafts`, one open per company) is edited with a revision (`PT409` when stale). `recording_checklist_snapshot` writes one `recording_sop_versions` row (the sentences) and one
+`recording_rubric_versions` row (areas as dimensions, steps as checks with `when`, `must`, `source`; `manual` = steps for the manager, never sent to the AI), linked by `sop_version_id` and `sources`.
+**Try it** uses the ordinary review on the recorder server with `reason = 'trial'`: the answer goes to `recording_checklist_trials` and nowhere else. Limits: 12 areas, 8 steps each, 60 in all; 20 proposals and 30 tries a day.

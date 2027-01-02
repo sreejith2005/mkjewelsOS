@@ -29,7 +29,7 @@ function sourceRootAlias(): Plugin {
 
 // Rules of a few lines that many pages share were a file each: nine names, requests and compressions for about 2 KB. One file is
 // smaller and one request. Only modules that import nothing else belong here: what they import would come along into the start of the app.
-const SMALL_RULES = /(packages\/core\/src\/(staleSave|taskType|taskLinks|weekOff|dayHalfDeadline|reports\/csv|fms\/(taskBoardPath|assignedWork|recordNaming)|analytics\/followUps)|features\/attendance\/shift|\/(crmSessionReset|missingRpc|revealPageDetail|readRetry|data\/src\/runtime))\.ts$/;
+const SMALL_RULES = /(packages\/core\/src\/(staleSave|taskType|taskLinks|weekOff|dayHalfDeadline|userCredentials|navigationGroups|settings\/companyInterface|reports\/csv|fms\/(taskBoardPath|assignedWork|recordNaming)|analytics\/followUps)|features\/attendance\/shift|\/(crmSessionReset|missingRpc|revealPageDetail|readRetry|data\/src\/runtime))\.ts$/;
 
 export default defineConfig({
   // Every file is named in many others, and names compress badly: seven random characters (the fewest allowed) and no words are 16 KB gzip less.

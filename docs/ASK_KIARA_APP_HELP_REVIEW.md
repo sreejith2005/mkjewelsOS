@@ -762,3 +762,8 @@ Replaces the matching lines of 2026-12-22.
 - [ ] **Team**: **Training**, **Ranking**. **Reports**: **Sales**, **Clients**, **Stores**; **Day by day**.
 - [ ] Users > **Edit** > **Section access** > **Store Intelligence**: **Nothing**, **Own performance**, **Alerts and chats of stores**, **Everything**, **Let the role decide**.
 - No new Kiara tool (chats stay out of Kiara) and no new permission: the choice writes **Open Store Intelligence**, **Review branch recordings**, **Follow chats live and get live alerts** and **See Store Intelligence analytics for every branch**.
+
+## 2 January 2027: the SOP checklist (0692)
+- [ ] Store Intelligence > **SOP** (everybody): **In use**, **Must**, **Manager looks**, the sentence and document of a step. For those who manage it: **Documents** > **Make checklist**, **Add or change in Ask Kiara**; **Draft**: **New**, **Changed**, **No longer checked**, **Try it**, **Use this checklist**, **Throw away**.
+- [ ] Settings: **Sales score settings** (weights, JSON upload) is gone; **Turn reviews on** / **off** is under **Processing**.
+- No new Kiara tool: Kiara reads the same documents itself. No new permission: **Manage sales score rubric and SOP versions** (Super Admin) to change, the section to read. New part: **SOP** in Developer Mode.
