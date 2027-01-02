@@ -31,4 +31,12 @@ describe("branch lists of the CRM and forms", () => {
     expect(await syncBranchLists(null, { name: "Pune", code: "PUN", is_active: true })).toEqual([]);
     expect(state.rpc).not.toHaveBeenCalled();
   });
+  it("keeps a deleted branch choice hidden when the branch is renamed", async () => {
+    state.rows = state.rows.map((option) => ({ ...option, is_active: false, removed_at: "2026-12-30" }));
+    await syncBranchLists({ name: "Bandra", code: "BAN", is_active: true }, { name: "Bandra West", code: "BAN", is_active: true });
+    expect(sent()).toEqual([
+      expect.objectContaining({ p_record_id: "c1", p_label: "Bandra West", p_is_active: false }),
+      expect.objectContaining({ p_record_id: "f1", p_label: "Bandra West", p_is_active: false }),
+    ]);
+  });
 });

@@ -23,7 +23,7 @@ vi.mock("@/features/dropdowns/api", () => ({
   deleteMasterOption: state.deleteOption, deleteMasterList: state.deleteList,
   loadFormOnlyLists: async () => [{ key: "f9:colour", question: "Favourite colour", form: "Visit form", familyId: "f9", options: ["Red", "Green"] }],
   loadDropdownUsage: async (list: string) => ({ fixed: list === "week_off", options: new Map([
-    ["d1", { id: "d1", people: [{ id: "u1", name: "Asha Demo", place: "Sales · Bandra", active: true }], settings: ["Permission management"], uses: [] }], ["d2", { id: "d2", people: [], settings: [], uses: [] }],
+    ["d1", { id: "d1", people: [{ id: "u1", name: "Asha Demo", place: "Sales · Bandra", active: true }], settings: ["Permission management"], uses: [], codeEditable: true }], ["d2", { id: "d2", people: [], settings: [], uses: [] }],
     ["l1", { id: "l1", people: null, settings: [], uses: [{ area: "Answers in Visit form", count: 12 }] }]]) }),
   invalidateMasterOptions: () => undefined,
   loadDropdownMasterRows: async () => [
@@ -101,6 +101,35 @@ describe("Dropdown Master overview", () => {
     await userEvent.selectOptions(screen.getByLabelText("Status"), "deleted");
     await userEvent.click(screen.getByRole("button", { name: "Put back" }));
     expect(state.rpc).toHaveBeenLastCalledWith("change_dropdown_with_audit", expect.objectContaining({ p_record_id: "d3", p_is_active: true }));
+  });
+
+  it("saves a corrected label and code for an assigned designation", async () => {
+    const user = userEvent.setup();
+    render(<DropdownMasterPage />);
+    await openList("Designations");
+    await screen.findByText("Used in: Permission management");
+    await user.click(screen.getByRole("button", { name: "Edit Sales Executive" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.clear(dialog.getByLabelText("Label"));
+    await user.type(dialog.getByLabelText("Label"), "Sales Specialist");
+    await user.clear(dialog.getByLabelText("Value"));
+    await user.type(dialog.getByLabelText("Value"), "sales_specialist");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    expect(state.rpc).toHaveBeenCalledWith("change_dropdown_with_audit", expect.objectContaining({ p_record_id: "d1", p_label: "Sales Specialist", p_value: "sales_specialist" }));
+  });
+
+  it("allows a label edit without submitting a protected form value", async () => {
+    const user = userEvent.setup();
+    render(<DropdownMasterPage />);
+    await openList("Occasion");
+    await user.click(screen.getByRole("button", { name: "Edit Wedding" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByLabelText("Value")).toHaveProperty("readOnly", true);
+    await user.clear(dialog.getByLabelText("Label"));
+    await user.type(dialog.getByLabelText("Label"), "Wedding celebration");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    expect(state.rpc).toHaveBeenCalledWith("change_dropdown_with_audit", expect.objectContaining({ p_record_id: "o1", p_label: "Wedding celebration" }));
+    expect(state.rpc.mock.lastCall?.[1]).not.toHaveProperty("p_value");
   });
 
   it("offers to delete a whole list only when no form uses it and the app did not ship it", async () => {

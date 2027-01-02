@@ -311,6 +311,7 @@ who build workflows, the designs.
 - [ ] Open a list: tap its card; it shows **Used in forms** and its options. **All lists** goes back.
 - [ ] Add an option: open the list, press **Add item**. Create a list: **New list**.
 - [ ] Hide an option without deleting it: the eye button (**Turn off** / **Turn on**).
+- [ ] Edit a designation already assigned to staff. Change **Label** and confirm the new name in Users and Permission management. If the list is used by a form, **Value** is protected. Use **Delete** with a replacement designation where applicable, then verify that it is gone from new selections and can be found under **Deleted**.
 - [ ] Lists made in the form editor are marked **Made in a form**; **Open in Dropdown Master** in the form editor opens the list.
 - Kiara tool decision: none needed; help text only.
 

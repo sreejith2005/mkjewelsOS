@@ -128,6 +128,8 @@ export async function changeMasterOption(input: {
 export type DropdownOptionUse = Readonly<{
   id: string; people: readonly Readonly<{ id: string; name: string; place: string; active: boolean }>[] | null;
   settings: readonly string[]; uses: readonly Readonly<{ area: string; count: number }>[];
+  codeEditable?: boolean;
+  deleteBlockers?: readonly string[];
 }>;
 export type DropdownUsage = Readonly<{ /** Codes the app needs: these options cannot be deleted. */ fixed: boolean; options: ReadonlyMap<string, DropdownOptionUse> }>;
 export async function loadDropdownUsage(masterType: string): Promise<DropdownUsage> {
@@ -178,8 +180,9 @@ export async function syncBranchLists(before: BranchName | null, after: BranchNa
     if (!options.length) continue;
     const found = options.find((row) => list === "crm_branch" ? same(row.value, before?.code ?? after.code) : same(row.label, before?.name ?? after.name));
     if (found) {
-      if (found.label === after.name && (found.is_active !== false) === active) continue;
-      await changeMasterOption({ id: found.id, masterType: list, label: after.name, value: found.value, sortOrder: found.sort_order ?? 0, active });
+      const optionActive = active && !found.removed_at;
+      if (found.label === after.name && (found.is_active !== false) === optionActive) continue;
+      await changeMasterOption({ id: found.id, masterType: list, label: after.name, value: found.value, sortOrder: found.sort_order ?? 0, active: optionActive });
     } else {
       // Under another name in the forms' list it may be there already, so only a new branch is added to that one.
       if (!active || (before && list === "branch")) continue;

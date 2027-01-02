@@ -10,6 +10,7 @@ export const usageText = (use: DropdownOptionUse | undefined): string => use ? [
 /** Deletes one option. People who have it get another one first; saved answers and history keep its name. */
 export function DeleteOption({ item, options, use, onClose, onDone }: Readonly<{ item: DropdownMaster; options: readonly DropdownMaster[]; use: DropdownOptionUse | undefined; onClose: () => void; onDone: () => Promise<void> }>) {
   const people = use?.people ?? [];
+  const blockers = use?.deleteBlockers ?? [];
   const [moveTo, setMoveTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -19,12 +20,13 @@ export function DeleteOption({ item, options, use, onClose, onDone }: Readonly<{
     catch (cause) { setFailure(errorMessage(cause)); setBusy(false); }
   };
   return <Modal onClose={onClose} title={`Delete ${item.label}?`} tone="light"><div className="space-y-4">
-    {usageText(use) ? <p className="break-words text-sm text-task-text-muted">Used in {usageText(use)}. What is saved there keeps this name.</p> : null}
-    {people.length ? <>
+    <p className="text-sm text-task-text-muted">This option will disappear from new selections. Saved records keep it.</p>
+    {blockers.length ? <Notice>Remove this designation from {blockers.join(", ")} before deleting it.</Notice> : null}
+    {!blockers.length && people.length ? <>
       <label className="block"><span className="label">New designation for its {people.length} {people.length === 1 ? "user" : "users"}</span><select className="field" onChange={(event) => setMoveTo(event.target.value)} value={moveTo}><option value="">Choose one</option>{options.filter((option) => option.id !== item.id && option.is_active !== false).map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
       <Notice>They get the access that comes with the new designation.</Notice></> : null}
     {failure ? <Notice tone="danger">{failure}</Notice> : null}
-    <div className="flex justify-end gap-2"><Button onClick={onClose} variant="secondary">Cancel</Button><Button disabled={busy || (people.length > 0 && !moveTo)} onClick={() => void run()} variant="danger">{busy ? "Deleting…" : "Delete"}</Button></div>
+    <div className="flex justify-end gap-2"><Button onClick={onClose} variant="secondary">Cancel</Button><Button disabled={busy || blockers.length > 0 || (people.length > 0 && !moveTo)} onClick={() => void run()} variant="danger">{busy ? "Deleting…" : "Delete"}</Button></div>
   </div></Modal>;
 }
 

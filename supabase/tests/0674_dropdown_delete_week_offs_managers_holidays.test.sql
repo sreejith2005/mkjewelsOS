@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(73);
+select plan(86);
 
 create temp table fx(label text primary key, id uuid);
 do $$
@@ -51,6 +51,7 @@ create function pg_temp.today() returns date language sql stable as $$ select (n
 update public.user_profiles set created_at = '2026-01-01', week_off = '{}' where tenant_id = pg_temp.fid('tenant');
 create function pg_temp.p(p_who text) returns uuid language sql as $$ select pg_temp.fid('profile_' || p_who) $$;
 create function pg_temp.as_who(p_who text) returns void language plpgsql as $$ begin perform pg_temp.sign_in(p_who); end $$;
+grant execute on function pg_temp.fid(text), pg_temp.today(), pg_temp.p(text) to authenticated;
 insert into fx select 'dept', department_id from user_profiles where id = pg_temp.p('staff');
 insert into fx select 'dept_other', department_id from user_profiles where id = pg_temp.p('owner_other');
 with d as (insert into departments(tenant_id, branch_id, name, code) values (pg_temp.fid('tenant'), pg_temp.fid('branch'), 'Accounts', 'DWD9') returning id) insert into fx select 'dept2', id from d;
@@ -68,11 +69,17 @@ select ok(not has_function_privilege('authenticated', 'public.dropdown_manager()
 select pg_temp.as_who('staff'); set local role authenticated;
 select throws_ok($$ select public.dropdown_usage('designation') $$, '42501', null, 'staff do not see who has which designation');
 select throws_ok(format($$ select public.delete_dropdown_option_with_audit(%L) $$, pg_temp.fid('dm_spare')), '42501', null, 'nor delete an option');
+select throws_ok(format($$ select public.change_dropdown_with_audit('update', %L, 'designation', 'Seller renamed') $$, pg_temp.fid('dm_seller')), '42501', null, 'nor rename an option');
 select throws_ok($$ select public.delete_dropdown_list_with_audit('loose_test') $$, '42501', null, 'nor a list');
 reset role; select pg_temp.as_who('owner_other'); set local role authenticated;
 select throws_ok(format($$ select public.delete_dropdown_option_with_audit(%L) $$, pg_temp.fid('dm_spare')), 'P0002', null, 'another company cannot');
+select throws_ok(format($$ select public.change_dropdown_with_audit('update', %L, 'designation', 'Seller renamed') $$, pg_temp.fid('dm_seller')), '42501', null, 'another company cannot rename it');
 reset role; select pg_temp.as_who('owner'); set local role authenticated;
 create temp table usage on commit drop as select x from jsonb_array_elements(public.dropdown_usage('designation') -> 'options') x;
+select is((select x ->> 'codeEditable' from usage where x ->> 'id' = pg_temp.fid('dm_seller')::text), 'true', 'the editor can correct the code of an assigned designation');
+select is((public.change_dropdown_with_audit('update', pg_temp.fid('dm_seller'), 'designation', 'Seller', 'sales_advisor')).value, 'sales_advisor', 'an assigned designation code can be corrected');
+select is((select count(*)::int from user_profiles where designation_id = pg_temp.fid('dm_seller')), 2, 'the correction keeps both staff assigned to the same designation');
+select throws_ok(format($$ select public.change_dropdown_with_audit('update', %L, 'designation', 'Seller', 'PROCESS_COORDINATOR') $$, pg_temp.fid('dm_seller')), '23514', null, 'renaming a code cannot give special coordinator access');
 select is((select string_agg(n ->> 'name', ', ' order by n ->> 'name') from usage, jsonb_array_elements(x -> 'people') n where x ->> 'id' = pg_temp.fid('dm_seller')::text), 'CI STAFF, CI STAFF2', 'the people of a designation');
 select is((select jsonb_array_length(x -> 'people') from usage where x ->> 'id' = pg_temp.fid('dm_spare')::text), 0, 'none where there are none');
 select is(public.delete_dropdown_option_with_audit(pg_temp.fid('dm_spare')), 0, 'an unused one is deleted at once');
@@ -92,7 +99,7 @@ select is((select count(*)::int from user_organization_history where old_designa
 select ok(exists (select 1 from audit_logs where action = 'dropdown_deleted' and record_id = pg_temp.fid('dm_seller')), 'and in the log');
 set local role authenticated;
 select is((public.change_dropdown_with_audit('update', pg_temp.fid('dm_spare'), 'designation', 'Spare', 'spare', 0, true)).removed_at, null, 'switched on again it is back');
-select lives_ok(format($$ select public.delete_dropdown_option_with_audit(%L) $$, pg_temp.fid('dm_insta')), 'an option of another list');
+select is((public.change_dropdown_with_audit('delete', pg_temp.fid('dm_insta'))).id, pg_temp.fid('dm_insta'), 'legacy delete uses the same retire-and-restore contract');
 select is((public.change_dropdown_with_audit('create', null, 'lead_test', 'Instagram ads', 'insta', 3, true)).id, pg_temp.fid('dm_insta'), 'adding it again brings the same one back');
 select throws_ok($$ select public.change_dropdown_with_audit('create', null, 'lead_test', 'Walk-in', 'walk_in', 0, true) $$, '23505', null, 'one that is there is still refused');
 select is(public.delete_dropdown_list_with_audit('loose_test'), 1, 'a list nobody uses goes');
@@ -103,11 +110,19 @@ select throws_ok($$ select public.delete_dropdown_list_with_audit('week_off') $$
 reset role;
 with t as (insert into form_templates (tenant_id, name, created_by, lifecycle) values (pg_temp.fid('tenant'), 'Visit form', pg_temp.p('owner'), 'draft') returning id) insert into fx select 'form', id from t;
 insert into form_fields (form_template_id, field_name, field_key, field_type, option_source, dropdown_master_type) values (pg_temp.fid('form'), 'Lead', 'lead', 'multiselect', 'dropdown_master', 'lead_test');
+insert into form_fields (form_template_id, field_name, field_key, field_type, option_source, dropdown_master_type, sort_order) values (pg_temp.fid('form'), 'Designation', 'designation', 'select', 'dropdown_master', 'designation', 1);
 insert into form_submissions (tenant_id, form_template_id, submitted_by, data) select pg_temp.fid('tenant'), pg_temp.fid('form'), pg_temp.p('staff'), d::jsonb from unnest(array['{"lead": "walk_in"}', '{"lead": ["walk_in", "insta"]}']) d;
 set local role authenticated;
+select is((select x ->> 'codeEditable' from jsonb_array_elements(public.dropdown_usage('designation') -> 'options') x where x ->> 'id' = pg_temp.fid('dm_cashier')::text), 'false', 'a shared form locks the designation code in the editor');
+select throws_ok(format($$ select public.change_dropdown_with_audit('update', %L, 'designation', 'Cashier', 'billing') $$, pg_temp.fid('dm_cashier')), '23514', null, 'a designation code used by a form is protected at the API');
 select is((select x -> 'uses' -> 0 from jsonb_array_elements(public.dropdown_usage('lead_test') -> 'options') x where x ->> 'id' = pg_temp.fid('dm_walk_in')::text), '{"area": "Answers in Visit form", "count": 2}'::jsonb, 'how many answers in which form');
 select throws_ok($$ select public.delete_dropdown_list_with_audit('lead_test') $$, '23503', 'These forms still use this list: Visit form', 'a list in a form stays');
+select is((public.change_dropdown_with_audit('update', pg_temp.fid('dm_walk_in'), 'lead_test', 'Store visit')).value, 'walk_in', 'a label-only save keeps the saved form answer code');
+select throws_ok(format($$ select public.change_dropdown_with_audit('update', %L, 'lead_test', 'Store visit', 'store_visit') $$, pg_temp.fid('dm_walk_in')), '23514', null, 'a code used for form answers stays protected');
+select is(public.delete_dropdown_option_with_audit(pg_temp.fid('dm_walk_in')), 0, 'a shared choice with saved answers can be deleted');
 reset role;
+select is(form_field_option_values(null, 'lead_test', pg_temp.fid('tenant')), '["insta"]'::jsonb, 'a new response no longer offers the deleted choice');
+select is((select count(*)::int from form_submissions where form_template_id = pg_temp.fid('form')), 2, 'retiring the choice keeps the responses');
 
 -- 2. Week off -------------------------------------------------------------------------------------------------------------
 select is((select string_agg(d::date::text, ' ' order by d) from generate_series('2026-08-01'::date, '2026-08-31', '1 day') d where public.week_off_on('{saturday:1\,3}', d::date)), '2026-08-01 2026-08-15', 'first and third Saturday');
@@ -145,6 +160,7 @@ update user_profiles set account_status = 'active', working_status = 'active' wh
 
 -- 4. Holidays -------------------------------------------------------------------------------------------------------------
 create function pg_temp.hol(p_who text, p_day date) returns text language sql as $$ select attendance.holiday_name(pg_temp.p(p_who), p_day) $$;
+grant execute on function pg_temp.hol(text,date) to authenticated;
 select ok(not has_function_privilege('anon', 'public.attendance_holiday_set(jsonb)', 'EXECUTE'), 'nobody signed out sets a holiday');
 select pg_temp.as_who('staff'); set local role authenticated;
 select throws_ok($$ select public.attendance_holiday_set('{"day": "2027-01-10", "name": "Mine"}') $$, '42501', null, 'staff set none');
