@@ -87,7 +87,7 @@ fi
 if [ -f /opt/jewelos/aws.env ]; then while IFS='=' read -r name found; do [ -z "$name" ] || put "$name" "$found"; done < /opt/jewelos/aws.env; fi
 [ -n "$(value AWS_DEFAULT_REGION)" ] || put AWS_DEFAULT_REGION "$region"
 ask RECORDER_DOMAIN "Address of this server, such as rec.yourdomain.com" ""
-ask RECORDER_ORIGINS "Addresses of JewelOS" "https://app.mkjewels.net,https://mkjewels-os.vercel.app"
+ask RECORDER_ORIGINS "Addresses of JewelOS" "https://app.mkjewels.net"
 ask RECORDER_EDGE_URL "Supabase function" "https://yimafxhuwgfhvzczqqdd.supabase.co/functions/v1/recorder-ingest"
 ask RECORDER_BUCKET "Audio bucket (CloudFormation output Bucket)" ""
 ask RECORDER_KMS_KEY_ARN "Key ARN (CloudFormation output KeyArn)" ""
