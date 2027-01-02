@@ -1,6 +1,6 @@
 import { PageTitle } from "@/components/shell/sectionChrome";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BarChart3, Eye, History, ListChecks, Pause, Pencil, Play, Plus, RotateCcw, Search, Settings2, ShieldCheck, Trash2, UserCog, Zap } from "@/components/icons";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, BarChart3, Eye, FileUp, History, ListChecks, Pause, Pencil, Play, Plus, RotateCcw, Search, Settings2, ShieldCheck, Trash2, UserCog, Zap } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Button, Notice } from "@/components/ui";
 import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
@@ -38,6 +38,9 @@ import { loadFmsLibraryOutcomes } from "@jewelos/data/fms/outcomes";
 import { pushPage, useBackLayer } from "@/lib/backStack";
 import { useFeatureOpen } from "@/lib/features";
 
+/** A big, rare job: loaded when it is opened. */
+const FmsMigrationWorkspace = lazy(() => import("@/features/fms/FmsMigrationWorkspace").then((module) => ({ default: module.FmsMigrationWorkspace })));
+
 type FlowState = "live" | "paused" | "draft" | "archived";
 type FlowFamily = { key: string; primary: FmsFlowRow; versions: FmsFlowRow[] };
 const openUrl = (path: string) => { pushPage(path); window.dispatchEvent(new PopStateEvent("popstate")); };
@@ -62,6 +65,7 @@ const flowState = (flow: FmsFlowRow): FlowState => flow.status === "draft" ? "dr
 
 export function FMSBuilderPage() {
   const { access, profile } = useAuth();
+  const [migrating, setMigrating] = useState<FmsFlowRow | null>(null);
   const [uploadPanel, setUploadPanel] = useState<{ flow: FmsFlowRow; view: UploadView } | null>(null);
   const [uploadRunId, setUploadRunId] = useState<string>();
   const canManage = hasPermission(access, "fms.manage");
@@ -102,6 +106,7 @@ export function FMSBuilderPage() {
   const featureOpen = useFeatureOpen();
   const runsOpen = featureOpen("fms_builder.runs");
   const aiOpen = featureOpen("fms_builder.ai_assistant");
+  const migrationOpen = featureOpen("fms_builder.data_migration");
   // The same part as in Users: one setting, two places.
   const seesCoordinators = featureOpen("users.coordinators") && (canManage || hasPermission(access, "supervision.manage") || hasPermission(access, "supervision.view_all"));
   const coordinatorsDialog = coordinatorsFor ? <FmsCoordinatorsDialog familyId={coordinatorsFor.family_id} onClose={() => setCoordinatorsFor(null)} workflowName={coordinatorsFor.name} /> : null;
@@ -354,6 +359,10 @@ export function FMSBuilderPage() {
           if (family) { setUploadPanel(null); setUploadRunId(instanceId); setTasksFor(family); }
         }} />;
       })() : null}
+      {migrating ? <Suspense fallback={<p className="text-sm text-soft-grey" role="status">Loading…</p>}><FmsMigrationWorkspace flow={migrating} onClose={() => setMigrating(null)} onDone={() => void refresh()} onOpenRun={(instanceId) => {
+        const family = families.find((item) => item.key === migrating.family_id);
+        if (family) { setMigrating(null); setUploadRunId(instanceId); setTasksFor(family); }
+      }} /></Suspense> : null}
       {manualStart ? <FmsManualStart flow={manualStart} onClose={() => setManualStart(null)} onStarted={() => void refresh()} /> : null}
       {aiSettingsOpen && aiSettings ? <FmsAiSettingsDialog onClose={() => setAiSettingsOpen(false)} onSaved={setAiSettings} settings={aiSettings} /> : null}
 
@@ -407,6 +416,7 @@ export function FMSBuilderPage() {
               ...(uploadSchema && flow.status === "published" ? [
                 { label: "Download Template", icon: ListChecks, onSelect: () => downloadFmsUploadTemplate(uploadSchema) },
               ] : []),
+              ...(canManage && migrationOpen && flow.status === "published" ? [{ label: "Data migration", icon: FileUp, onSelect: () => setMigrating(flow) }] : []),
               ...(caps.publish && flow.status === "published" ? [{ label: flow.is_active ? "Pause" : "Resume", icon: flow.is_active ? Pause : Play, onSelect: () => toggleActive(flow), disabled: busy }] : []),
               ...(seesCoordinators ? [{ label: "Process Coordinators", icon: ShieldCheck, onSelect: () => setCoordinatorsFor(flow) }] : []),
               ...(canManage ? [{ label: "Access", icon: UserCog, onSelect: () => setAccessFor(flow) }] : []),

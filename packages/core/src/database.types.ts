@@ -3,6 +3,7 @@ import type { CustomerMasterFunctions } from "./customerMaster/rpc";
 import type { MarketingFunctions } from "./marketing/rpc";
 import type { AttendanceFunctions } from "./attendance/rpc";
 import type { UsersFunctions } from "./users/rpc";
+import type { FmsMigrationFunctions } from "./fms/migrationRpc";
 export type Json =
   | string
   | number
@@ -4595,6 +4596,7 @@ export type Database = {
           fms_stage_id: string
           form_submission_id: string | null
           id: string
+          imported: boolean
           last_escalated_at: string | null
           leave_coverage_buddy_id: string | null
           leave_coverage_buddy_preexisting: boolean | null
@@ -4630,6 +4632,7 @@ export type Database = {
           fms_stage_id: string
           form_submission_id?: string | null
           id?: string
+          imported?: boolean
           last_escalated_at?: string | null
           leave_coverage_buddy_id?: string | null
           leave_coverage_buddy_preexisting?: boolean | null
@@ -4665,6 +4668,7 @@ export type Database = {
           fms_stage_id?: string
           form_submission_id?: string | null
           id?: string
+          imported?: boolean
           last_escalated_at?: string | null
           leave_coverage_buddy_id?: string | null
           leave_coverage_buddy_preexisting?: boolean | null
@@ -11107,7 +11111,7 @@ export type Database = {
         ]
       }
     }
-    Functions: CustomerMasterFunctions & MarketingFunctions & AttendanceFunctions & CallingFunctions & UsersFunctions & {
+    Functions: CustomerMasterFunctions & MarketingFunctions & AttendanceFunctions & CallingFunctions & UsersFunctions & FmsMigrationFunctions & {
       append_fms_upload_rows: {
         Args: { p_batch_id: string; p_first_row: number; p_rows: Json }
         Returns: number
@@ -11693,6 +11697,11 @@ export type Database = {
         Returns: undefined
       }
       recording_live_now: { Args: never; Returns: Json }
+      recording_live_phone_settings: {
+        Args: { p_left_out_on_phone: boolean; p_lock_names: boolean }
+        Returns: undefined
+      }
+      recording_live_step_in: { Args: { p_session_id: string }; Returns: number }
       recording_live_settings: { Args: never; Returns: Json }
       recording_live_test: { Args: never; Returns: undefined }
       recording_mark_action: {

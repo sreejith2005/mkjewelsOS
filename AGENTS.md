@@ -22,13 +22,13 @@ maintained documents:
 | Document | Use it for |
 |---|---|
 | `PRODUCTION_SWITCH_PLAYBOOK.md` | Every hosted action: migration, function deploy, secret, web deploy |
-| `docs/HOSTING.md` | Moving the web app from Vercel to Cloudflare Pages at app.mkjewels.net: settings, order, what must change before Vercel goes |
+| `docs/HOSTING.md` | The web app on Cloudflare Pages at app.mkjewels.net: settings, and what is left of the move from Vercel |
 | `docs/MOBILE_RELEASE_GUIDE.md` | Android releases (`scripts/release-mobile.ps1` only) |
 | `docs/GOOGLE_PLAY.md` | The Google Play bundle (`scripts/build-play.ps1`), what it leaves out and its signing key |
 | `docs/REGRESSION_CHECKLIST.md` | Manual regression pass |
 | `docs/ASK_KIARA_APP_HELP_REVIEW.md`, `docs/ASK_KIARA_PRODUCTION_TESTING.md` | Kiara's app-help content and owner test guide |
 | `docs/architecture/` | Hosted data inventory and franchise scope |
-| `docs/FMS_AI_ASSISTANT.md`, `docs/FMS_FOLLOW_UP_GROUPS.md`, `docs/FMS_SHEET_WORKFLOWS.md`, `docs/LEAVE_APPLICATIONS.md` | Feature notes still in use |
+| `docs/FMS_AI_ASSISTANT.md`, `docs/FMS_FOLLOW_UP_GROUPS.md`, `docs/FMS_SHEET_WORKFLOWS.md`, `docs/FMS_DATA_MIGRATION.md`, `docs/LEAVE_APPLICATIONS.md` | Feature notes still in use |
 | `docs/RECORDING_PILOT.md`, `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md` | Store Intelligence: recording rules; the owner's steps from release to daily use (AWS server in `services/recorder/deploy`, secrets, first recording, changing models, costs) |
 | `docs/REPORTS.md` | Reports catalogue, data sources and every KPI formula |
 | `docs/TASK_COUNTS.md` | Task counts: the one counting rule, what Today and All time mean, why two screens can differ, the read-only check script, FMS deletion from Task Control |
@@ -61,7 +61,7 @@ current files and report the exact validation level reached.
 JewelOS is a pnpm monorepo for MK Jewels' retail operations:
 
 ```text
-apps/web              React 18 + Vite web app (deployed on Vercel, project mkjewels-os)
+apps/web              React 18 + Vite web app (Cloudflare Pages, https://app.mkjewels.net)
 apps/mobile           Android shell: the deployed web app in one WebView
 packages/core         Pure TypeScript business rules, types, validation, RBAC
 packages/data         Shared data-access layer used by the web app
@@ -447,7 +447,7 @@ Authorization:
 - Add deferred-response regression tests for loading dependencies you change.
   Check desktop and phone navigation, slow/failing optional requests, and saves.
 - After the production build run `pnpm.cmd check:web-performance`. CI enforces
-  gzip budgets: startup JS/CSS 300 KiB, each JS chunk 280 KiB, total JS 1520 KiB (raised from 1420 by the owner on 2026-12-22 for the premium design).
+  gzip budgets: startup JS/CSS 300 KiB, each JS chunk 280 KiB, total JS 1540 KiB (raised by the owner from 1420 to 1520 on 2026-12-22 for the premium design, and to 1540 on 2027-01-02 for FMS Data migration).
   Do not raise budgets to make a regression pass; investigate the import graph.
   Bundle checks do not prove authenticated API/database or interaction timing.
 

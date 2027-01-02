@@ -57,7 +57,7 @@ async function use(library: Client) {
   const results = [changed, [...frames], signedIn.data.user?.id, handedOver.data.session?.user.id, (await client.auth.getSession()).data.session?.user.id, (await client.auth.getUser()).data.user?.id,
     (await client.auth.updateUser({ password: "made-up-2" })).error, (await client.auth.refreshSession()).data.session?.user.id,
     (await client.from("t").select("id").eq("id", 1)).data, (await client.rpc("f", { a: 1 })).data, (await client.storage.from("a").createSignedUrl("b", 60)).data?.signedUrl,
-    (await client.storage.from("a").upload("b", "x")).error, (await client.storage.from("a").remove(["b"])).error,
+    (await client.storage.from("a").upload("b", "x")).error, (await client.storage.from("a").remove(["b"])).error, (await client.storage.from("a").list("b")).data, (await client.storage.from("a").info("b")).data, (await client.storage.from("a").createSignedUploadUrl("b")).error?.name ?? null,
     client.channel("c").topic, (await client.auth.signOut()).error, (await client.auth.getSession()).data.session];
   return { requests, events, results };
 }
@@ -67,12 +67,12 @@ it("leaves out what JewelOS never calls and works as the full client does", asyn
   const sources = ["apps/web/src", "packages/api-client/src", "packages/core/src", "packages/data/src"].flatMap((folder) =>
     readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)).map((name) => path.join(root, folder, name)));
   expect(sources.length).toBeGreaterThan(500);
-  expect(sources.filter((file) => /auth\.(admin|mfa|passkey|oauth)\b|presenceState|postgresChangesFilter|\.track\(|signInWithWeb3|signInWithPasskey|registerPasskey|signInAnonymously|auth\.signUp|signInWith(IdToken|Otp|SSO)|verifyOtp|reauthenticate|auth\.(resend|getUserIdentities|linkIdentity|unlinkIdentity)|storage\.(analytics|vectors)\b/.test(readFileSync(file, "utf8")))).toEqual([]);
+  expect(sources.filter((file) => /auth\.(admin|mfa|passkey|oauth)\b|presenceState|postgresChangesFilter|\.track\(|signInWithWeb3|signInWithPasskey|registerPasskey|signInAnonymously|auth\.signUp|signInWith(IdToken|Otp|SSO)|verifyOtp|reauthenticate|auth\.(resend|getUserIdentities|linkIdentity|unlinkIdentity)|storage\.(analytics|vectors)\b|uploadToSignedUrl|createSignedUrls|getPublicUrl|(list|get|create|update|empty|delete)Bucket|purge(Bucket)?Cache|getClaims|resetPasswordForEmail|storage\s*\.from\([^)]*\)\s*\.(update|move|copy|download|exists)\(/.test(readFileSync(file, "utf8")))).toEqual([]);
   const [fullCode, slimCode] = [await bundle(false), await bundle(true)];
   expect(fullCode).toContain("IcebergRestCatalog"); expect(fullCode).toContain("/CreateVectorBucket"); expect(slimCode).not.toContain("/CreateVectorBucket");
   expect(fullCode).toContain("grant_type=web3"); expect(slimCode).not.toContain("grant_type=web3"); expect(slimCode).toContain("grant_type=pkce");
   expect(fullCode).toContain("/passkeys/authentication"); expect(slimCode).not.toContain("/passkeys/authentication"); expect(slimCode.length).toBeLessThan(fullCode.length - 30_000);
-  for (const part of ["/signup", "/otp", "/sso", "grant_type=id_token", "/reauthenticate", "/user/identities/", "/oauth/authorizations/", "/factors/", "/admin/users", "/admin/custom-providers"]) { expect(fullCode).toContain(part); expect(slimCode).not.toContain(part); }
+  for (const part of ["/signup", "/otp", "/sso", "grant_type=id_token", "/reauthenticate", "/user/identities/", "/oauth/authorizations/", "/factors/", "/admin/users", "/admin/custom-providers", "{this.url}/recover", "{this.url}/.well-known/jwks.json", "/object/move", "/object/copy", "/empty`"]) { expect(fullCode).toContain(part); expect(slimCode).not.toContain(part); }
   expect(slimCode).toContain("/logout?scope="); expect(fullCode).toContain("closeAndRetry"); expect(slimCode).not.toContain("closeAndRetry"); expect(slimCode).not.toContain("syncDiff");
   const [full, slim] = [await use(await load(fullCode)), await use(await load(slimCode))];
   expect(full.results[0]).toEqual([{ id: 5 }, {}]); expect(JSON.stringify(full.results[1])).toContain("phx_leave"); expect(full.results[2]).toBe("u1"); expect(full.requests.length).toBeGreaterThan(6); expect(full.events).toContain("SIGNED_OUT");

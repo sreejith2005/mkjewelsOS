@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatDuration, type TodayView } from "@jewelos/core";
+import { formatDuration, type LiveNow, type TodayView } from "@jewelos/core";
 import { siChange, siFiltersToQuery, siPeriodRange, siServerFilters, type SiAnalytics, type SiChange, type SiFilters } from "@jewelos/core/salesScore/analytics";
 import { fetchToday } from "@jewelos/data";
 import { fetchSiAnalytics } from "@jewelos/data/recordingAnalytics";
@@ -8,11 +8,12 @@ import { CountTile, LinkButton, Segmented, StatCard } from "@/components/kit";
 import { PageTitle } from "@/components/shell/sectionChrome";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { AlertGroups } from "./AlertGroups";
 import { ChatRow } from "./ChatRow";
 import { ComboChart } from "./charts";
 import { siPath } from "./routes";
 import { EmptyState, ErrorState, Panel, SkeletonRows } from "./ui";
-import { useLoad } from "./useLoad";
+import { useLoad, type LoadState } from "./useLoad";
 
 /** `better` says which way is good; left out for a figure that is neither good nor bad. */
 export function Delta({ change, better }: { change: SiChange | null; better?: "up" | "down" | undefined }) {
@@ -29,7 +30,7 @@ export function daysOf(data: SiAnalytics) {
 }
 
 /** How this month is going, what needs you, and the latest chats. */
-export function HomeView({ canLive = false, canRecordUi, navigate }: { canLive?: boolean; canRecordUi: boolean; navigate: (path: string) => void }) {
+export function HomeView({ live, canRecordUi, navigate }: { /** For those who follow chats live. */ live?: LoadState<LiveNow | null>; canRecordUi: boolean; navigate: (path: string) => void }) {
   const today = useLoad(fetchToday, [], 20_000);
   const t = today.data;
   if (today.error && !t) return <ErrorState message={today.error} onRetry={today.reload} />;
@@ -38,10 +39,11 @@ export function HomeView({ canLive = false, canRecordUi, navigate }: { canLive?:
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <PageTitle>Store Intelligence</PageTitle>
-      {canLive && t.today.recording ? <Button className="min-h-12 w-full sm:w-auto" onClick={() => navigate(siPath.live())} type="button" variant="secondary"><span aria-hidden className="size-2.5 animate-pulse rounded-full bg-danger motion-reduce:animate-none" />{t.today.recording} live now</Button> : null}
+      {live && t.today.recording ? <Button className="min-h-12 w-full sm:w-auto" onClick={() => navigate(siPath.live())} type="button" variant="secondary"><span aria-hidden className="size-2.5 animate-pulse rounded-full bg-danger motion-reduce:animate-none" />{t.today.recording} live now</Button> : null}
       {canRecordUi && t.can_record ? <Button className="min-h-12 w-full px-6 text-base sm:w-auto" onClick={() => navigate(siPath.record())} type="button"><Mic aria-hidden className="size-5" />Start conversation</Button> : null}
     </div>
     {!t.pilot_enabled ? <Notice>Recording is switched off for the business.</Notice> : null}
+    {live?.data?.chats.length ? <AlertGroups chats={live.data.chats} onChanged={live.reload} onOpen={(id) => navigate(siPath.live(id))} /> : null}
     {t.is_reviewer ? <Month navigate={navigate} /> : <MyCoaching navigate={navigate} view={t} />}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <CountTile icon={MessagesSquare} label="Recorded today" onClick={() => navigate(siPath.conversations())} tone="gold" value={t.today.total} />

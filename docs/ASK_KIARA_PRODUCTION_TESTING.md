@@ -1,6 +1,6 @@
 # Ask Kiara: testing on production
 
-For the owner. Ask Kiara is live on https://mkjewels-os.vercel.app. **Since 2026-10-14 it is
+For the owner. Ask Kiara is live on https://app.mkjewels.net. **Since 2026-10-14 it is
 switched on for everyone** (you told us so before Phase 9). Sections 1-3 below are the
 earlier owner tests and the pilot method, kept for reference. **Section 4 is the final
 launch checklist** and section 5 is how to switch it off again.
@@ -36,7 +36,7 @@ customer phone numbers into the chat with me.
 ## 2. Check that employees can't see it yet (only while it was dark; no longer needed)
 
 - Ask any employee to refresh the web app. **Ask Kiara** is not in their menu, and opening
-  https://mkjewels-os.vercel.app/ask-kiara shows that the section is unavailable.
+  https://app.mkjewels.net/ask-kiara shows that the section is unavailable.
 - Already checked from the database at deploy time: the Ask Kiara section is off for the company,
   and only Super Admin accounts can open it.
 - In the top bar, **Developer Mode** shows how many sections are off ("· 1 off" or more). Turn

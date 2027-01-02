@@ -245,7 +245,7 @@ Actions of `recorder-ingest`, all routed to `recording_live_ingest`: `live_start
 cost), `live_alert` (`kind`, line `n`, `advice`), `live_end` (`complete`, `last_sequence`, `error_reason`). With "The live text" in JewelOS, `claim_final` carries `job.live` when the live text is complete, and
 the worker neither calls the speech service nor the reading step. It waits up to two minutes for the last words.
 
-`RECORDER_LIVE_ENGINE` (`soniox`, `sarvam`, `off`) and the `RECORDER_WATCHER_*` settings are in `deploy/.env.example`.
+`RECORDER_LIVE_ENGINE` (`both`, `soniox`, `sarvam`, `off`) and the `RECORDER_WATCHER_*` settings are in `deploy/.env.example`.
 
 ## Finalized transcript revisions (migration 0379)
 

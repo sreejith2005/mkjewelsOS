@@ -11,7 +11,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification(data.title || "JewelOS", {
     requireInteraction: urgent, ...(urgent ? { vibrate: [300, 150, 300, 150, 300] } : {}),
     body: data.message || "You have a new notification.",
-    icon: "/icon-192.png", badge: "/icon-192.png", tag: data.id || undefined, data: { link: data.link },
+    icon: "/icon-192.png", badge: "/icon-192.png", tag: (urgent ? data.link : data.id) || undefined, renotify: urgent, data: { link: data.link },
   }));
 });
 

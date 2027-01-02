@@ -18,6 +18,9 @@ export const confirmPerson = (sessionId: string, person: number, name: string, o
 /** Codes and times only: recorder_report_events takes nothing else. */
 export const fetchDeviceEvents = async (deviceId: string) => (await read<{ events: readonly RecorderEvent[] }>(supabase.rpc("recording_device_events", { p_device_id: deviceId }))).events;
 export const answerLiveAlert = (alertId: string, answer: "taken" | "not_useful") => read<void>(supabase.rpc("recording_live_answer", { p_alert_id: alertId, p_answer: answer }));
+/** One person goes: every open alert of the chat is answered for the others. */
+export const stepIn = (sessionId: string) => read<number>(supabase.rpc("recording_live_step_in", { p_session_id: sessionId }));
+export const saveLivePhone = (lockNames: boolean, leftOut: boolean) => read<void>(supabase.rpc("recording_live_phone_settings", { p_lock_names: lockNames, p_left_out_on_phone: leftOut }));
 export const fetchLiveSettings = () => read<LiveSettings>(supabase.rpc("recording_live_settings"));
 export const sendLiveTest = () => read<void>(supabase.rpc("recording_live_test"));
 export const saveLiveSettings = (input: Readonly<{ enabled: boolean; alerts: boolean; kinds: readonly string[]; toStore: boolean; people: readonly string[]; final: boolean }>) =>

@@ -199,18 +199,21 @@ async def main() -> int:
         await step('English and who is who', readable())
 
     async def listening():
-        heard = ear(lambda *_: None)
-        try:
-            if heard.provider == 'sarvam':
-                await heard._ask(bytes(CHUNK // 2))
-            else:
-                await heard.hear(bytes(CHUNK // 2), 0, [True] * 10)
-                await heard.close()
-                if heard.ended != 'finished':
-                    raise Deaf(heard.ended or 'speech_unavailable')
-        except Deaf as exc:
-            raise Deaf(exc.code.replace('speech_', 'soniox_') if heard.provider == 'soniox' else exc.code) from None
-        return (f"{heard.provider}, {heard.model}{', in India' if '.in.' in getattr(heard, 'url', '') else ''}",)
+        both = ear(lambda *_: None)
+        said = []
+        for heard in (both.turns, both.words) if both.provider == 'soniox+sarvam' else (both,):
+            try:
+                if heard.provider == 'sarvam':
+                    await heard._ask(bytes(CHUNK // 2))
+                else:
+                    await heard.hear(bytes(CHUNK // 2), 0, [True] * 10)
+                    await heard.close()
+                    if heard.ended != 'finished':
+                        raise Deaf(heard.ended or 'speech_unavailable')
+            except Deaf as exc:
+                raise Deaf(exc.code.replace('speech_', 'soniox_') if heard.provider == 'soniox' else exc.code) from None
+            said.append(f"{heard.provider}, {heard.model}{', in India' if '.in.' in getattr(heard, 'url', '') else ''}")
+        return (' and '.join(said),)
 
     async def watching():
         watcher, model = Watcher(), _analyzer('RECORDER_WATCHER')

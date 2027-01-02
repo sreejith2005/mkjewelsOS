@@ -539,7 +539,7 @@ without a second page scroll bar.
   every line at once and asks for a new review; "Wrong names?" turns them round. Hindi, Marathi, Gujarati and Sindhi lines read in English with their language beside the
   name; Original shows the words as spoken. Cost of this chat and AI cost this month only with the analytics of every branch.
 - Live (0683): with Settings > Live on, a manager sees the running chat under Live within seconds, in English a little later, and "1 live now" in Overview; another store's manager and the
-  salesperson do not. "Yeh bahut mehenga hai, hum baad mein sochenge" alerts the people named in Settings, also after 21:00, and opens the chat; I'm on it clears it for the others. After the end, Open chat. With
+  salesperson do not. "Yeh bahut mehenga hai, hum baad mein sochenge" alerts the people named in Settings, also after 21:00, and opens the chat; Step in clears it for the others. After the end, Open chat. With
   Live off nothing is listened to. Finished transcript "The live text": the chat is ready at once, and its cost has no Speech to text.
 - Correct transcript makes a new version; Score again keeps the earlier review.
 - Action items: Assign makes one task, a second tap does not make another; Done and back.
@@ -822,7 +822,7 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] After 12:00 the last card on Attendance > Team is **Absent today**; before it, **Not in yet**. Someone on an 11:00 shift is in it from 12:00.
 - [ ] A task of someone absent goes to the primary buddy; with that buddy absent to the secondary buddy; with neither it is under Coverage required. A buddy who checks in later gets it; the person's own check-in brings it back.
 
-### Store Intelligence: Continue, and who is speaking (0684, app 1.0.32)
+### Store Intelligence: Continue, and who is speaking (0684, app 1.0.33)
 
 - [ ] On a phone, 20 times: **Pause**, then **Continue**, also at once and with flight mode on. It goes on every time; the finished chat has no gap.
 - [ ] Play sound in a call app and press **Continue**: the message names the sound, not the internet. End it, **Continue** works.
@@ -830,3 +830,14 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] A chat with one client shows no Customer 2. With two clients and Soniox: Customer 1 and 2 stay the same from the live page to the finished chat.
 - [ ] A client says a name: **Yes** puts it on every line of that person; **No** takes the question away for good.
 - [ ] A salesperson sees names only in own chats; a manager only in own stores. Developer Mode > **Customer names and who decides** off: no names, no Decides.
+
+### Store Intelligence: alerts at once, one group for each client (0686, app 1.0.33)
+
+- [ ] Say "यह बहुत महंगा है" and then "कल आते हैं" in one chat. The manager's phone shows one notice for that chat, which is renewed, not two.
+- [ ] Settings > Live: **Words to phone** has a figure after five alerts; before that **Too few**.
+- [ ] Two chats with alerts: Overview and Live show two groups; the one with **Sale at risk** is open. **By salesperson** puts the chats of one person together. The tab **Live** shows 2.
+- [ ] **Step in** on one phone: the other phones lose the notice, the page says who is going. **Not useful** takes away that one alert only.
+- [ ] Locked phone: no name and no words unless Settings > Live > **Client’s name and words also on a locked phone**.
+- [ ] The salesperson of the chat and a manager of another store get nothing.
+- [ ] Phone without internet for two minutes, then back: what is still open arrives; nothing older than 15 minutes.
+- [ ] Sign in, upload and open a file, sign out (the build leaves out more unused parts of the Supabase library).
