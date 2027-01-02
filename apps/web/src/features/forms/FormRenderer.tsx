@@ -47,8 +47,10 @@ function QuestionText({ field, id }: { field: FormFieldDefinition; id?: string }
   return <span className="question-label" id={id}>{field.label}{field.required ? <span aria-hidden="true" className="ml-1 text-danger">*</span> : null}</span>;
 }
 
+/** What a Workflow Test Studio form answers instead of an upload (0687): the test area makes a stand-in record, no file is sent. */
+const TEST_FILE = "test-file";
 /** A file field's answer is the id of a row already registered via `register_form_upload` — the upload happens up front, ahead of the eventual `onSubmit`. */
-function FileFieldControl({ preview = false, describedBy, disabled, field, labelledBy, onChange, registerRef, templateId, value }: { describedBy?: string | undefined; disabled: boolean; field: FormFieldDefinition; labelledBy: string; onChange: (value: FormAnswer) => void; registerRef: (node: HTMLElement | null) => void; templateId?: string | undefined; value: FormAnswer | undefined; preview?: boolean }) {
+function FileFieldControl({ preview = false, testing = false, describedBy, disabled, field, labelledBy, onChange, registerRef, templateId, value }: { describedBy?: string | undefined; disabled: boolean; field: FormFieldDefinition; labelledBy: string; onChange: (value: FormAnswer) => void; registerRef: (node: HTMLElement | null) => void; templateId?: string | undefined; value: FormAnswer | undefined; preview?: boolean; testing?: boolean }) {
   const [uploading, setUploading] = useState(false);
   const [viewing, setViewing] = useState(false);
   const [name, setName] = useState<string | null>(null);
@@ -56,6 +58,7 @@ function FileFieldControl({ preview = false, describedBy, disabled, field, label
   const fileId = typeof value === "string" && value ? value : null;
 
   if (preview) return <Notice>Uploads are disabled in preview.</Notice>;
+  if (testing) return <label className="flex min-h-11 items-center gap-2 text-sm text-task-text"><input aria-describedby={describedBy} checked={fileId !== null} className="size-4 accent-gold" disabled={disabled} onChange={(event) => onChange(event.target.checked ? TEST_FILE : "")} ref={registerRef} type="checkbox" />Attach a stand-in file</label>;
   if (!templateId) return <Notice>File upload isn't available until the form is saved.</Notice>;
 
   const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -92,14 +95,16 @@ function FileFieldControl({ preview = false, describedBy, disabled, field, label
   </div>;
 }
 
-export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extraAction, initialAnswers = {}, onAnswersChange, onSubmit, preview = false, readOnly = false, submitLabel = "Submit form", templateId, crm: crmProp, call, openingSources, customerStore }: { definition: FormTemplateDefinition; /** The call that opened this form (after-call sheet, 0624): its number and the client's name. */ call?: Readonly<{ phone: string | null; clientName: string | null }> | undefined; /** Which source each question opens with for this call (callFormSources). */ openingSources?: Readonly<Record<string, FormPrefill>> | undefined; /** The CRM whose customers the "Verify customer" box reads (a call's CRM); the page's CRM otherwise. */ customerStore?: CrmStore | undefined; /** Called after each change people make (not on opening), e.g. to save a draft. */ onAnswersChange?: ((answers: FormAnswers) => void) | undefined; /** The final button, e.g. "Register client". */ submitLabel?: string; /** CRM forms only: lookups, branch lists and CRM uploads (CRM Form Settings). */ crm?: FormCrmServices | undefined; dynamicOptions?: DynamicOptions; /** One more button for the bottom bar, kept within thumb reach (for example "Earlier answers"). */ extraAction?: ReactNode; initialAnswers?: FormAnswers; onSubmit?: (answers: FormAnswers) => Promise<void | boolean>; preview?: boolean; readOnly?: boolean; templateId?: string }) {
+const TEST_SERVICES: FormCrmServices = { lookup: async () => null, upload: async (_field, file) => ({ path: TEST_FILE, clientId: "", fileName: file.name, mimeType: file.type }), remove: async () => undefined };
+
+export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extraAction, initialAnswers = {}, onAnswersChange, onSubmit, preview = false, readOnly = false, testing = false, submitLabel = "Submit form", templateId, crm: crmProp, call, openingSources, customerStore }: { definition: FormTemplateDefinition; /** The call that opened this form (after-call sheet, 0624): its number and the client's name. */ call?: Readonly<{ phone: string | null; clientName: string | null }> | undefined; /** Which source each question opens with for this call (callFormSources). */ openingSources?: Readonly<Record<string, FormPrefill>> | undefined; /** The CRM whose customers the "Verify customer" box reads (a call's CRM); the page's CRM otherwise. */ customerStore?: CrmStore | undefined; /** Called after each change people make (not on opening), e.g. to save a draft. */ onAnswersChange?: ((answers: FormAnswers) => void) | undefined; /** The final button, e.g. "Register client". */ submitLabel?: string; /** CRM forms only: lookups, branch lists and CRM uploads (CRM Form Settings). */ crm?: FormCrmServices | undefined; dynamicOptions?: DynamicOptions; /** One more button for the bottom bar, kept within thumb reach (for example "Earlier answers"). */ extraAction?: ReactNode; initialAnswers?: FormAnswers; onSubmit?: (answers: FormAnswers) => Promise<void | boolean>; preview?: boolean; readOnly?: boolean; /** Workflow Test Studio: nothing is uploaded, looked up in CRM or verified. */ testing?: boolean; templateId?: string }) {
   const uid = useId();
   // Client lookups everywhere for people with CRM access; a form CRM opens brings its own services.
   const appCrm = useFormCrmServices();
-  const crm = crmProp ?? appCrm;
+  const crm = testing ? TEST_SERVICES : crmProp ?? appCrm;
   // Migration 0529: people allowed to verify customers can record a check under a customer phone question; it is saved after the form.
   const auth = useOptionalAuth();
-  const canVerify = Boolean(crm && !preview && !readOnly && auth?.access && hasPermission(auth.access, "customers.verify"));
+  const canVerify = Boolean(crm && !testing && !preview && !readOnly && auth?.access && hasPermission(auth.access, "customers.verify"));
   const [checks, setChecks] = useState<Readonly<Record<string, CustomerFormCheck | null>>>({});
   const [checkWarning, setCheckWarning] = useState<string | null>(null);
   // CRM photo questions outside CRM (migration 0399): photos upload to the form's private
@@ -395,7 +400,7 @@ export function FormRenderer({ definition, dynamicOptions = EMPTY_OPTIONS, extra
       <CrmChoiceField aria={aria} choices={crmChoices} disabled={disabled} onChange={(next) => set(field.key, next)} registerRef={register(field.key)} value={value} />{errorText}
     </label>);
     if (field.type === "file") return shell(<div><QuestionText field={field} id={labelId} />{helper}
-      <FileFieldControl preview={preview} describedBy={describedBy} disabled={disabled} field={field} labelledBy={labelId} onChange={(next) => set(field.key, next)} registerRef={register(field.key)} templateId={templateId} value={answers[field.key]} />{errorText}
+      <FileFieldControl preview={preview} testing={testing} describedBy={describedBy} disabled={disabled} field={field} labelledBy={labelId} onChange={(next) => set(field.key, next)} registerRef={register(field.key)} templateId={templateId} value={answers[field.key]} />{errorText}
     </div>);
     const dynamic = optionsFor(field.type); const staticOptions = field.options ?? [];
     const checkboxOptions = staticOptions.length ? staticOptions : dynamic.map((option) => ({ value: option.id, label: option.label }));

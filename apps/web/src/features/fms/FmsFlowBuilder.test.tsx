@@ -473,7 +473,7 @@ describe("full-screen workspace", () => {
     await openBuilder();
     const header = document.querySelector("header");
     expect(header!.className).toMatch(/scroll-x|overflow-x-auto/);
-    for (const name of ["Back to FMS", "Undo", "Redo", "Import or export", "Check workflow", "Simulate workflow", "Save draft", "Open workflow tools", "Add Step"]) {
+    for (const name of ["Back to FMS", "Undo", "Redo", "Import or export", "Check workflow", "Test workflow", "Save draft", "Open workflow tools", "Add Step"]) {
       expect(screen.getByRole("button", { name })).toBeTruthy();
     }
   });
@@ -528,7 +528,7 @@ describe("FMS builder on a phone", () => {
     await openPhoneBuilder();
     expect(screen.getByRole("button", { name: "connect a" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Steps" })).toBeNull();
-    for (const name of ["Back", "Save draft", "Undo", "Redo", "Simulate workflow", "Import or export", "Add Step"]) expect(screen.getByRole("button", { name })).toBeTruthy();
+    for (const name of ["Back", "Save draft", "Undo", "Redo", "Test workflow", "Import or export", "Add Step"]) expect(screen.getByRole("button", { name })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Publish$/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Close inspector" })).toBeNull();
   });

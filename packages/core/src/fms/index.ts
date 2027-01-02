@@ -40,3 +40,5 @@ export * from "./dataUpload";
 export * from "./sheetWorkflow";
 export * from "./flowAccess";
 export * from "./migration";
+export * from "./testRun";
+export type { FmsTestFunctions } from "./testRunRpc";

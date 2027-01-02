@@ -228,13 +228,26 @@ try {
   await builder.getByRole("button", { name: "Close inspector", exact: true }).click();
   await builder.getByRole("tab", { name: "Map", exact: true }).click();
   await builder.screenshot({ path: path.join(output, "canvas-phone.png"), fullPage: true });
-  const simulationBefore = (await db.query("select (select count(*) from public.fms_instances where tenant_id=$1)::integer as instances,(select count(*) from public.form_submissions where tenant_id=$1)::integer as forms", [ids.tenant])).rows[0];
-  await builder.getByRole("button", { name: "Simulate workflow", exact: true }).click();
-  await builder.getByRole("button", { name: "Run simulation", exact: true }).click();
-  await builder.getByRole("heading", { name: "Route and assignment trace", exact: true }).waitFor();
-  assert.deepEqual((await db.query("select (select count(*) from public.fms_instances where tenant_id=$1)::integer as instances,(select count(*) from public.form_submissions where tenant_id=$1)::integer as forms", [ids.tenant])).rows[0], simulationBefore);
+  // Workflow Test Studio (0687): a whole test, and not one live row more.
+  const liveCounts = async () => (await db.query(`select (select count(*) from public.fms_instances where tenant_id=$1)::integer instances,(select count(*) from public.fms_starter_assignments where tenant_id=$1)::integer starters,
+    (select count(*) from public.form_submissions where tenant_id=$1)::integer forms,(select count(*) from public.form_submission_files where tenant_id=$1)::integer files,(select count(*) from public.notifications where tenant_id=$1)::integer notifications,
+    (select count(*) from public.task_instances where tenant_id=$1)::integer tasks,(select last_value from public.fms_reference_sequence)::text reference`, [ids.tenant])).rows[0];
+  const beforeTest = await liveCounts();
+  await builder.getByRole("button", { name: "Test workflow", exact: true }).click();
+  const studio = builder.getByRole("complementary", { name: "Test workflow", exact: true });
+  await studio.getByRole("button", { name: "Start test", exact: true }).click();
+  await studio.getByText("Test form — no live submission", { exact: true }).waitFor({ timeout: 60000 });
+  await studio.getByLabel(/Next employee/).selectOption(ids.c);
+  await studio.getByRole("button", { name: "Submit test form", exact: true }).click();
+  await builder.locator('[data-test-state="awaiting_input"]').waitFor({ timeout: 60000 });
+  assert.equal(await builder.locator('[data-test-route="taken"]').count(), 1, "Only the crossed connection is shown as taken");
+  assert.ok(await builder.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Phone test studio has horizontal overflow");
+  await builder.screenshot({ path: path.join(output, "test-studio-phone.png"), fullPage: true });
+  await studio.getByRole("button", { name: "Stop", exact: true }).click();
+  await studio.getByText("Stopped", { exact: true }).first().waitFor();
+  assert.deepEqual(await liveCounts(), beforeTest, "A workflow test changed live data");
   assert.deepEqual(errors, [], "Browser runtime errors including builder");
-  console.log("Local guided builder, canvas and non-writing simulation verified.");
+  console.log("Local guided builder, canvas and isolated workflow test verified.");
   await writeFile(path.join(output, "results.json"), JSON.stringify({ synthetic: true, localOnly: true, checks: ["task card replaces generic metadata with previous answers", "Home and notification links open details first", "viewing details does not complete stage", "complete initial form questions and answers", "direct link opens details before current form", "context desktop and phone rendering", "private mapped attachment upload/sign/download", "phone preview writes nothing", "cancel preserves answers", "eligible replacement", "atomic successor ownership", "one saved submission", "concurrent idempotent retry race", "guided builder and canvas phone/desktop", "simulation writes no work", "clear committed outcome and next employee", "same-person exact next-stage continuation with previous answers", "no other-owner redirect", "phone overflow", "no runtime errors"], viewports: ["390x844", "1440x900"] }, null, 2));
   console.log("Local browser checks passed at phone and desktop widths.");
 } catch (error) {
