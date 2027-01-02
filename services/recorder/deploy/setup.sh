@@ -46,8 +46,8 @@ valid() { # name answer: catches an answer that belongs to another question
         *) hint="This is not a Sarvam key: those begin with sk_. ${#2} characters arrived. Paste it once only; it stays invisible" ;;
       esac
       [ "${#2}" -ge 16 ] && known_to_sarvam "$2" ;;
-    RECORDER_LIVE_ENGINE) hint="sarvam, soniox or off"
-      [[ $2 =~ ^(sarvam|soniox|off)$ ]] ;;
+    RECORDER_LIVE_ENGINE) hint="both, sarvam, soniox or off"
+      [[ $2 =~ ^(both|sarvam|soniox|off)$ ]] ;;
     PROCESSOR_SONIOX_KEY) hint="Soniox does not know this key. ${#2} characters arrived. Make one at console.soniox.com, in the project, under API keys, and paste it once only; it stays invisible"
       [ "${#2}" -ge 16 ] && known_to_soniox "$2" ;;
     PROCESSOR_HF_TOKEN) hint="That is too short for a key. Copy it again"
@@ -98,8 +98,8 @@ case $(value PROCESSOR_ENGINE) in
   indic_conformer|whisper) unused=speech; ask PROCESSOR_HF_TOKEN "Hugging Face token (starts with hf_)" "" secret; put COMPOSE_PROFILES gpu; put RECORDER_WORKERS 1; gpu=true ;;
 esac
 [ "$again" != live ] || { put RECORDER_LIVE_ENGINE ""; put PROCESSOR_SONIOX_KEY ""; rm -f .soniox-abroad; }
-ask RECORDER_LIVE_ENGINE "Live text while a chat goes on: sarvam (your Sarvam key), soniox (cheaper, its own key) or off" sarvam
-if [ "$(value RECORDER_LIVE_ENGINE)" = soniox ]; then
+ask RECORDER_LIVE_ENGINE "Live text while a chat goes on: both (Sarvam writes, Soniox tells the voices apart), sarvam, soniox or off" sarvam
+if [[ $(value RECORDER_LIVE_ENGINE) =~ ^(soniox|both)$ ]]; then
   ask PROCESSOR_SONIOX_KEY "Soniox API key" "" secret
   if [ "$(value RECORDER_SONIOX_HOST)" = stt-rt.soniox.com ] && [ ! -f .soniox-abroad ]; then
     echo "This Soniox key belongs to a project in the United States: what is said in the shop would be sent there."
@@ -108,7 +108,7 @@ if [ "$(value RECORDER_LIVE_ENGINE)" = soniox ]; then
     if [ "$answer" = yes ]; then touch .soniox-abroad; else put RECORDER_LIVE_ENGINE sarvam; put PROCESSOR_SONIOX_KEY ""; fi
   fi
 fi
-[ "$(value RECORDER_LIVE_ENGINE)" != sarvam ] || ask PROCESSOR_SARVAM_KEY "Sarvam API key" "" secret
+[[ ! $(value RECORDER_LIVE_ENGINE) =~ ^(sarvam|both)$ ]] || ask PROCESSOR_SARVAM_KEY "Sarvam API key" "" secret
 if [ "$(value RECORDER_LIVE_ENGINE)" = off ]; then unused="$unused live"; checker=analysis; else put COMPOSE_PROFILES "$(value COMPOSE_PROFILES),live"; checker=live; fi
 [ -n "$(value RECORDER_GPU_TOKEN)" ] || put RECORDER_GPU_TOKEN "$(openssl rand -hex 32)"
 [ -n "$(value RECORDER_BACKEND_SECRET)" ] || put RECORDER_BACKEND_SECRET "$(openssl rand -hex 32)"

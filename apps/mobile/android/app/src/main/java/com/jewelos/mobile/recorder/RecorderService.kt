@@ -59,7 +59,7 @@ class RecorderService : Service() {
       RecorderModule.emitter?.invoke(JSONObject().put("kind","recorder.error").put("state","needs_attention").put("error","queue_unavailable")); stopSelf(); return
     }
     initialized = true
-    worker.scheduleWithFixedDelay({ try { drain() } catch (error: Exception) { if(error is javax.crypto.AEADBadTagException || error.message in listOf("ingestion_rejected","scope_mismatch","ack_mismatch")) fail("ingestion_rejected"); failures = minOf(failures+1, 5); retryAt = System.currentTimeMillis() + minOf(30000L, 1000L shl failures); online(if(token == null && ticket == null) "ticket_required" else "offline"); emit(); tell() } }, 0, 2, java.util.concurrent.TimeUnit.SECONDS)
+    worker.scheduleWithFixedDelay({ send() }, 0, 2, java.util.concurrent.TimeUnit.SECONDS)
   }
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if(!initialized) return START_NOT_STICKY
@@ -212,6 +212,8 @@ class RecorderService : Service() {
       lastLevel = peak / 32768.0
       persist(); emit()
     }
+    // A finished piece goes out at once, not with the next round: live alerts wait for it.
+    if (!destroyed) try { worker.execute { send() } } catch (_: Exception) {}
   }
   private fun log(code: String) = RecorderLog.add(this, code)
   private fun online(next: String) { if (network != next) log(next); network = next }
@@ -326,6 +328,7 @@ class RecorderService : Service() {
       return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
     } finally { connection.disconnect() }
   }
+  private fun send() { try { drain() } catch (error: Exception) { if(error is javax.crypto.AEADBadTagException || error.message in listOf("ingestion_rejected","scope_mismatch","ack_mismatch")) fail("ingestion_rejected"); failures = minOf(failures+1, 5); retryAt = System.currentTimeMillis() + minOf(30000L, 1000L shl failures); online(if(token == null && ticket == null) "ticket_required" else "offline"); emit(); tell() } }
   private fun drain() {
     // After the phone closed the app nobody knows where to send to, until the page brings a ticket.
     if (!destroyed && uploadUrl == null && meta?.optString("state") in listOf("recording","paused","saving","needs_attention")) { if (network != "ticket_required") { online("ticket_required"); emit() }; return }

@@ -22,11 +22,13 @@ ROLE_MIN_TALK_MS = 2000
 KINDS = {
     'leaving': 'the customer is about to leave, or puts it off without buying ("we will think about it", "we will come back"), and the salesperson lets it happen',
     'price': 'the customer finds it too expensive or over the budget, and the salesperson has no good answer: no piece that fits, no reason for the price, nobody called to help. Asking the price or for a discount is not enough',
-    'asks_manager': 'the customer asks for the manager or the owner, or complains',
+    'no_answer': 'the salesperson cannot answer a question of the customer that matters for this sale, or says that only the manager knows or may decide it',
+    'asks_manager': 'the customer, in their own words, asks for the manager or the owner, or complains. Not when the salesperson speaks of the manager',
     'rude': 'the salesperson is rude, impatient or dismissive, ignores the customer, or pushes so hard that the customer is annoyed',
     'wrong_info': 'the salesperson promises or says something that is false, risky or against the shop rules (purity, certificate, return, buyback, discount, tax, bill)',
     'missed_upsell': 'the customer gives a clear opening to show more (a wedding, a second person to buy for, love for a matching piece, a higher budget) and the salesperson lets it pass',
     'competitor': 'the customer names another jeweller or an offer elsewhere, to compare or to go there',
+    'left_out': 'another customer than the one the salesperson talks to settles the purchase, and the salesperson keeps talking past them',
     'big_buyer': 'a very large purchase is being talked about for the first time (a bridal set, or ten lakh rupees or more)',
 }
 PROMPT = '''You listen to a sale that is going on right now in an Indian jewellery shop, for the store manager. The manager reads only English and can walk over within a minute.
@@ -40,14 +42,15 @@ PROMPT = '''You listen to a sale that is going on right now in an Indian jewelle
 "decides": only when a new line shows who settles this purchase, otherwise null: {"who":"1-2","n":14}. "who" is the v of a customer who settles the price or the budget, gives the final yes or no, or is asked by the others; "absent" when somebody who is not there has to agree ("my husband will decide"); "shared" when they decide together. Never because somebody is a man, a husband or older.
 "alerts": nearly always []. At most one, only when a manager who comes now could still change how this ends:
 %s
-Ordinary bargaining, questions, small talk, jokes and unclear words are no alert. In doubt, no alert. "told" lists what the manager already knows: never again, unless it became much worse. An alert is {"kind":"price","n":14,"do":"..."}: n is the line that shows it, and "do" tells the manager in at most 15 plain words what to do for this customer now.%s
+Ordinary bargaining, questions, small talk, jokes and unclear words are no alert. In doubt, no alert. "told" lists what the manager already knows: never again, unless it became much worse. An alert is {"kind":"price","n":14,"do":"..."}: n is the line that shows it, and "do" tells the manager in at most 15 plain words what to do for this customer now, starting with a verb. Never propose a discount, a price or an offer that is not in the shop rules below.
+"checks": only when the question has "check": alerts that single words have set off. For each id, {"a1":{"ok":true,"do":"..."}} when it is right as described above, "do" as for an alert, or {"a1":{"ok":false}} when it is ordinary talk, the salesperson's own words or already settled.%s
 
-Answer with JSON only, on one line: {"voices":{"1-2":"customer"},"who":{},"lines":[{"n":14,"lang":"hi","english":"..."%s}],"unclear":false,"names":{},"decides":null,"alerts":[]}'''
+Answer with JSON only, on one line: {"voices":{"1-2":"customer"},"who":{},"lines":[{"n":14,"lang":"hi","english":"..."%s}],"unclear":false,"names":{},"decides":null,"alerts":[],"checks":{}}'''
 ROMAN = ' "roman" is the same words in the everyday Roman spelling people use in messages, only when the line has other letters than English ones, otherwise null.'
 
 # Words worth looking at right away, because the next minute decides. They only ask the question sooner; the model decides. Words of every
 # sale (budget, wedding, discount) are not here: each question costs money.
-_HOT = re.compile(r"""too\ (expensive|costly|high)|very\ expensive|think\ (about|over)|come\ back|not\ interested|next\ time|manager|owner|complain|other\ (shop|store)|refund
+_HOT = re.compile(r"""discount|best\ price|last\ price|final\ price|cheaper|kam\ kar|डिस्काउंट|कम\ कर|सस्त|स्वस्त|ડિસ્કાઉન્ટ|સસ્ત|too\ (expensive|costly|high)|very\ expensive|think\ (about|over)|come\ back|not\ interested|next\ time|manager|owner|complain|other\ (shop|store)|refund
  |meh[ea]n?ga|mahaa?g|soch(te|enge|ke|na)|baad\ me|dusr[ie]\ (shop|dukaan)|chalte\ hai|jaate\ hai|rehne\ do|nahi\ chahiye|pasand\ nahi
  |tanishq|kalyan|malabar|joyalukkas|\btbz\b|tribhovandas|waman\ hari|caratlane|bluestone
  |महंग|महाग|મોંઘ|सोच(ते|ेंगे|के|ना)|विचार\ कर|વિચાર|बाद\ में|नंतर|પછી|मैनेजर|मॅनेजर|મેનેજર|मालिक|शिकायत|तक्रार|ફરિયાદ|दूसरी\ (दुकान|shop)|दुसऱ्या|બીજી\ દુકાન|चलते\ ह|जाते\ ह|रहने\ दो|नहीं\ चाहिए|नको|નથી\ જોઈ""", re.I | re.X)
@@ -56,6 +59,23 @@ _HOT = re.compile(r"""too\ (expensive|costly|high)|very\ expensive|think\ (about
 _NAME = re.compile(r"[A-Z][A-Za-z'.-]+(?: [A-Z][A-Za-z'.-]+){0,2}")
 # Ways to address anybody: not a name.
 _NO_NAME = re.compile(r'\b(sir|madam|maam|mam|bhai|bhaiya|ben|behen|didi|ji|uncle|aunty|auntie|sahab|saheb|sheth|seth|customer|client|mk|jewels|manager|owner|beta)\b', re.I)
+
+
+# Plain sentences that make an alert before the AI has looked: it then adds advice or takes the alert back. Only what customers say;
+# a line that is known to be the salesperson's never counts. What to do is general here, and never a discount.
+QUICK = {
+    'leaving': (re.compile(r"""we('ll|\ will)\ (think|come\ back|let\ you\ know|see\ later)|i('ll|\ will)\ (think\ about|come\ back)|(will|have\ to)\ think\ about\ it|not\ interested|some\ other\ (day|time)
+     |soch\ ?(ke|kar)\ (bata|aa)|sochenge|baad\ me(in)?\ (aa|dekh|soch)|phir\ (kabhi\ )?aa(yenge|te|unga|ungi)|abhi\ nahi\ (lena|chahiye)|vichar\ kar(un|to|te)|nantar\ ye|pachi\ aav|vichari\ ne
+     |सोच\ ?(के|कर)\ (बता|आ)|सोचेंगे|बाद\ में\ (आ|देख|सोच)|फिर\ (कभी\ )?आ(एंगे|येंगे|ते|ऊंगा|ऊंगी)|विचार\ कर(ून|तो|ते)|नंतर\ ये|પછી\ આવ|વિચારીને""", re.I | re.X), 'Go over now and ask what is missing.'),
+    'price': (re.compile(r"""(too|very|so)\ (expensive|costly|much)|too\ high|(over|above|out\ of)\ (my|our|the)\ budget|(bahut|bohot|kaafi|zyada|khup|bau|ghanu)\ (hi\ )?(zyada\ )?(meh[ea]n?g|mahag|mong?h)|budget\ se\ (zyada|bahar|upar)
+     |(बहुत|काफी|ज़्यादा|ज्यादा|इतना)\ (ही\ )?(ज़्यादा\ |ज्यादा\ )?महंग|बजट\ (से\ )?(ज़्यादा|ज्यादा|बाहर|ऊपर)|(खूप|फार)\ महाग|(બહુ|ઘણું|ખૂબ)\ મોંઘ|બજેટ\ (થી|ની)\ (વધ|બહાર)""", re.I | re.X), 'Go over and explain what makes the price.'),
+    'competitor': (re.compile(r"""(other|another)\ (shop|store|jeweller)s?\b.{0,40}\b(less|lower|cheaper|better|giv|offer)|cheaper\ (at|in)\ |(dusr[ie]|doosr[ie])\ (shop|dukaan|dukan|jagah).{0,40}(sast|kam|de\ rah|mil)
+     |(tanishq|kalyan|malabar|joyalukkas|\btbz\b|caratlane|bluestone).{0,40}(less|cheaper|sast|kam\b|giv|offer|de\ rah)|(दूसरी|दुसऱ्या|બીજી).{0,12}(दुकान|दुकानात|दुकानीत|shop|જગ્યા|દુકાન).{0,40}(सस्त|कम|स्वस्त|कमी|સસ્ત|ઓછ|मिल)""", re.I | re.X), 'Go over and show what is different in this piece.'),
+    'asks_manager': (re.compile(r"""(call|want|speak\ (to|with)|talk\ to|where\ is)\ (the\ |your\ )?(manager|owner)|(manager|owner|malik)\ (ko\ )?(bula|se\ baat)|(मैनेजर|मालिक)\ (को\ )?(बुला|से\ बात)|(मॅनेजर|मालक)(ला|ांना)?\ (बोलव|बोलाव)|મેનેજર(ને)?\ બોલાવ""", re.I | re.X), 'Go over now and introduce yourself.'),
+}
+# Only a customer's words: without knowing the speaker these wait for the AI.
+NEEDS_CUSTOMER = {'asks_manager'}
+AGAIN_MS = 600_000
 
 
 def prompt(kinds: Sequence[str], rules: Sequence[str] = (), roman: bool = False) -> str:
@@ -74,6 +94,8 @@ class Watcher:
     SOON = 6.0                              # Never more often than this, in seconds.
     BETWEEN_HOT = 12.0
     WATCHED, UNWATCHED = 15.0, 60.0
+    ALERTING = 30.0                         # Nobody watches, but alerts are on.
+    CHECKING = 1.0                          # An alert that only words made waits for the AI.
     FULL = 1500                             # So many characters are read without waiting any longer.
 
     def __init__(self, first: int = 1):
@@ -86,6 +108,10 @@ class Watcher:
         self.who: dict[int, str] = {}
         self.loud: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])     # voice -> [ms of talk, loudness x ms]
         self.told: list[str] = []
+        self.checks: dict[str, dict[str, Any]] = {}     # short id -> {'kind', 'n', 'id'}: made by words alone.
+        self.made = 0
+        self.rang: dict[str, int] = {}      # kind -> when words last made such an alert, in ms of the recording.
+        self.at: dict[int, tuple[float, float]] = {}    # line -> when its audio arrived and when its text was ready.
         self.roles: dict[str, str] = {}     # voice -> who it turned out to be, so that the next line has its name at once.
         self.people: dict[str, int] = {}    # voice -> which customer, or the salesperson (people.py).
         self.names: dict[str, dict[str, Any]] = {}      # voice -> {'name', 'n'}: a suggestion, until a person confirms it.
@@ -109,19 +135,55 @@ class Watcher:
             self.loud[voice][1] += level * length
         return n
 
-    def due(self, since: float, watched: bool) -> bool:
+    def due(self, since: float, watched: bool, alerting: bool = False) -> bool:
         """Whether to ask now, `since` seconds after the last question."""
+        if self.checks and since >= self.CHECKING:
+            return True
         if not self.unread or since < self.SOON:
             return False
-        return (self.hot and since >= (self.BETWEEN_HOT if self.last_hot else self.SOON)) or since >= (self.WATCHED if watched else self.UNWATCHED) or sum(len(self.lines[n]['raw_text']) for n in self.unread) >= self.FULL
+        return (self.hot and since >= (self.BETWEEN_HOT if self.last_hot else self.SOON)) or since >= (self.WATCHED if watched else self.ALERTING if alerting else self.UNWATCHED) or sum(len(self.lines[n]['raw_text']) for n in self.unread) >= self.FULL
 
     def question(self) -> tuple[list[int], str]:
         ask, self.unread, self.last_hot, self.hot = self.unread[:60], self.unread[60:], self.hot, False
+        ask = ask or sorted({check['n'] for check in self.checks.values()})
         earlier = [n for n in self.lines if n < ask[0]][-BEFORE:]
         role = {'employee': 'salesperson', 'customer': 'customer'}
         before = [{'n': n, 'who': role.get(self.lines[n]['speaker'], '?'), 't': _masked(self.lines[n]['translation_en'] or self.lines[n]['raw_text'])[:300]} for n in earlier]
         new = [{'n': n, **({'v': self.lines[n]['voice']} if self.lines[n]['voice'] else {}), 't': _masked(self.lines[n]['raw_text'])[:LINE_CHARS]} for n in ask]
-        return ask, json.dumps({'told': self.told[-4:], 'before': before, 'new': new}, ensure_ascii=False, separators=(',', ':'))
+        return ask, json.dumps({'told': self.told[-4:], **({'check': [{'id': key, 'kind': check['kind'], 'n': check['n']} for key, check in self.checks.items()]} if self.checks else {}), 'before': before, 'new': new}, ensure_ascii=False, separators=(',', ':'))
+
+    def quick(self, n: int, kinds: Sequence[str]) -> dict[str, Any] | None:
+        """An alert from the words of a new line alone, so that nobody waits for the AI."""
+        line = self.lines[n]
+        for kind, (words, advice) in QUICK.items():
+            if kind in kinds and words.search(line['raw_text']) and line['speaker'] != 'employee' and (kind not in NEEDS_CUSTOMER or line['speaker'] == 'customer') \
+                    and line['start_ms'] - self.rang.get(kind, -AGAIN_MS) >= AGAIN_MS:
+                self.rang[kind] = line['start_ms']
+                self.told.append(f'{kind} (line {n})')
+                return {'kind': kind, 'n': n, 'advice': advice, 'quick': True}
+        return None
+
+    def to_check(self, alert: dict[str, Any], alert_id: str) -> None:
+        self.made += 1
+        self.checks[f'a{self.made}'] = {'kind': alert['kind'], 'n': alert['n'], 'id': alert_id}
+
+    def verdicts(self, raw: str) -> list[dict[str, Any]]:
+        """What the AI made of the alerts that single words set off. Without an answer an alert stays as it is."""
+        found, out = _object(raw), []
+        checks = found.get('checks') if isinstance(found.get('checks'), dict) else {}
+        same = {item.get('kind'): item for item in found.get('alerts') or [] if isinstance(item, dict)}
+        for key, check in list(self.checks.items()):
+            view = checks.get(key)
+            view = view if isinstance(view, dict) and 'ok' in view else {'ok': True, 'do': same[check['kind']].get('do')} if check['kind'] in same else {}
+            self.checks.pop(key)
+            if view.get('ok') is False:
+                out.append({'alert_id': check['id'], 'withdraw': True})
+                self.told = [told for told in self.told if told != f"{check['kind']} (line {check['n']})"]
+            elif view.get('ok') is True and isinstance(view.get('do'), str):
+                advice = ' '.join(view['do'].split())[:280]
+                if re.search('[A-Za-z]{3}', advice) and not _OTHER_LETTER.search(advice):
+                    out.append({'alert_id': check['id'], 'n': check['n'], 'advice': advice})
+        return out
 
     def again(self, ask: list[int]) -> None:
         """The question got no answer: these lines go into the next one."""
@@ -167,7 +229,7 @@ class Watcher:
         for item in found.get('alerts') or []:
             if isinstance(item, dict) and item.get('kind') in kinds and item['kind'] in KINDS and item.get('n') in self.lines and item['n'] >= ask[0] - BEFORE and isinstance(item.get('do'), str):
                 advice = ' '.join(item['do'].split())[:280]
-                if re.search('[A-Za-z]{3}', advice) and not _OTHER_LETTER.search(advice):
+                if re.search('[A-Za-z]{3}', advice) and not _OTHER_LETTER.search(advice) and item['kind'] not in {check['kind'] for check in self.checks.values()}:
                     self.told.append(f"{item['kind']} (line {item['n']})")
                     return {'kind': item['kind'], 'n': item['n'], 'advice': advice}
         return None

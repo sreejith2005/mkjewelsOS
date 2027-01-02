@@ -85,11 +85,11 @@ that runs. One upload permission lasts the longest recording
 before queued audio is saved. An abrupt process/device failure can interrupt the
 current unflushed hardware buffer; recovery must remain marked interrupted.
 
-**Continue is one command** (app 1.0.32). The page sends the upload permission with it, and the phone opens the microphone without waiting for
-that permission: what is recorded is kept encrypted and sent later, and the server checks the person before it takes any of it. Up to 1.0.31 the
+**Continue is one command** (app 1.0.33). The page sends the upload permission with it, and the phone opens the microphone without waiting for
+that permission: what is recorded is kept encrypted and sent later, and the server checks the person before it takes any of it. Up to 1.0.32 the
 two were separate commands; while the phone was using the permission, Continue was refused. For those apps the page tries once more by itself. After a quick
 Pause the phone waits up to five seconds for the microphone to close. `src/features/webShell/nativeTests/jvm/run.sh` runs the real service through 200
-rounds with a slow and failing connection (1.0.31: 147 false errors; now none, and no audio lost). That is a computer, not a phone.
+rounds with a slow and failing connection (before: 147 false errors; now none, and no audio lost). That is a computer, not a phone.
 Every reason has its own sentence in `nativeCapture.ts`. `RecorderLog.kt` keeps the last 50 events (a code and a time); the page sends them to
 `recorder_report_events`, and Device tracking shows them (0684).
 
@@ -110,7 +110,10 @@ metadata, never audio, complete transcripts, tickets or provider credentials.
 Directors with `recording.coach` and `recording.review` follow a chat of their stores while it is recorded, and are told
 when a sale needs somebody now. These alerts come from live text, so they may be wrong: they ask a person to go and look,
 never enter a score or a review, and are erased with the chat. `recording_live_ingest` limits them (one of a kind in ten
-minutes, one in ten seconds, eight in an hour) and masks numbers. Live text becomes the finished transcript only when the
+minutes, one in ten seconds, eight in an hour) and masks numbers. Since 0686 plain words of trouble ("too expensive", "I will come tomorrow") make an alert
+at once, before the language model has read them (`watch.py`, `quick`); it then confirms, words the advice for this customer, or takes the alert back.
+All alerts of one chat are one group (`recording_live_group`); **Step in** answers all of them for everybody (`recording_live_step_in`). How long each step took is in
+Settings > Live, from the time the words reached the server; under five alerts it says "Too few". Live text becomes the finished transcript only when the
 owner chose that and every second was heard. The salesperson does not see it; staff and customers must have been told.
 
 **Who is speaking** (0684, `people.py`). Beside `speaker` a line may have a `person`: customers 1, 2, 3 in the order they first speak; for the shop 1 is the

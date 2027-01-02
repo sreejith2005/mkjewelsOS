@@ -11697,6 +11697,11 @@ export type Database = {
         Returns: undefined
       }
       recording_live_now: { Args: never; Returns: Json }
+      recording_live_phone_settings: {
+        Args: { p_left_out_on_phone: boolean; p_lock_names: boolean }
+        Returns: undefined
+      }
+      recording_live_step_in: { Args: { p_session_id: string }; Returns: number }
       recording_live_settings: { Args: never; Returns: Json }
       recording_live_test: { Args: never; Returns: undefined }
       recording_mark_action: {

@@ -11,7 +11,7 @@ select ok(not has_function_privilege(r,f,'execute'),r||' cannot call '||f) from 
  unnest(array['recording_live_people(uuid,uuid,uuid)','recording_live_notify(uuid,uuid[],text,text,text,uuid,text)','recording_live_text(uuid)','notification_sender_kick(uuid[])','notification_live_items(uuid,uuid,timestamptz,timestamptz)','recording_live_watching(uuid)']) f;
 select ok((select relrowsecurity from pg_class where relname=t) and not has_table_privilege('authenticated',t,'select') and not has_table_privilege('anon',t,'select'),'not readable directly: '||t) from unnest(array['recording_live_runs','recording_live_lines','recording_live_alerts']) t;
 select is((select count(*)::int from unnest(recording_live_kinds()) k where recording_live_title(k) is null),0,'every alert has a title');
-select ok((select recording_live_kinds()<@c.live_alert_kinds and c.live_alert_kinds<@recording_live_kinds() from (select array['leaving','price','asks_manager','rude','wrong_info','missed_upsell','competitor','big_buyer'] live_alert_kinds) c),'the defaults are all kinds');
+select ok((select recording_live_kinds()<@c.live_alert_kinds and c.live_alert_kinds<@recording_live_kinds() from (select array['leaving','price','asks_manager','rude','wrong_info','missed_upsell','competitor','big_buyer','no_answer','left_out'] live_alert_kinds) c),'the defaults are all kinds');
 
 -- Main and Second belong to one franchise, Third to none. director: an admin in Third who oversees the franchise. boss: an admin for everything.
 create temporary table f(name text primary key,id uuid);
@@ -94,7 +94,7 @@ select throws_ok($$select pg_temp.live('live_alert','{"kind":"price","n":2,"advi
 select is(pg_temp.live('live_alert','{"kind":"rude","n":2,"advice":"Go."}')->>'accepted','false','not one that is switched off');
 select is(pg_temp.live('live_alert','{"kind":"price","n":2,"advice":"Show a lighter set, or call 98765 43210."}')->>'accepted','true','a real one');
 select is((select string_agg((select name from f where id=user_profile_id),',' order by (select name from f where id=user_profile_id)) from notifications where event_type='live_sale_alert'),'director,keeper,manager','everybody who should know, nobody else');
-select is((select distinct title||' | '||message||' | '||link_url from notifications where event_type='live_sale_alert'),'Price worry not answered | REP, Main: “It is too expensive, [PHONE]” Show a lighter set, or call [PHONE]. | /sales-recording/live/'||pg_temp.i('s'),'who, where, the words and what to do, without a number');
+select is((select distinct title||' | '||message||' | '||link_url from notifications where event_type='live_sale_alert'),'Price worry | REP, Main: “It is too expensive, [PHONE]” Show a lighter set, or call [PHONE]. | /sales-recording/live/'||pg_temp.i('s'),'who, where, the words and what to do, without a number');
 select is(pg_temp.live('live_alert','{"kind":"price","n":2,"advice":"Go."}')->>'accepted','false','not the same again');
 select is(pg_temp.live('live_alert','{"kind":"leaving","n":2,"advice":"Go."}')->>'accepted','false','nor another within 10 seconds');
 update recording_live_alerts set created_at=now()-interval '1 minute';
@@ -115,7 +115,7 @@ insert into notifications(tenant_id,user_profile_id,event_type,title,message,cre
 update notifications set created_at=(current_date+time '22:05') at time zone 'Asia/Kolkata' where event_type='live_sale_alert';
 create function pg_temp.pull(at time,ahead int default 0) returns text language sql as $$select coalesce(string_agg(x->>'title'||coalesce('!'||(x->>'urgent'),''),', ' order by x->>'title'),'none') from jsonb_array_elements(pull_push_notifications_at(pg_temp.i('phone'),repeat('a',64),(current_date+ahead+at) at time zone 'Asia/Kolkata')) x$$;
 update push_devices set delivered_until=(current_date+time '20:59') at time zone 'Asia/Kolkata',created_at=(current_date-1+time '20:00') at time zone 'Asia/Kolkata',last_pulled_at=(current_date+time '22:05:50') at time zone 'Asia/Kolkata';
-select is(pg_temp.pull('22:06'),'Customer may leave without buying!true, Price worry not answered!true','at ten in the evening, and seconds after the last question');
+select is(pg_temp.pull('22:06'),'May leave!true, Price worry!true','at ten in the evening, and seconds after the last question');
 select is(pg_temp.pull('22:07'),'none','each once');
 select is((select delivered_until at time zone 'Asia/Kolkata' from push_devices),(current_date+time '20:59')::timestamp,'what waits for the morning still waits');
 select is(pg_temp.pull('11:05',1),'1 new notification','and comes in the morning, without the live ones');
@@ -134,7 +134,7 @@ update push_devices set user_profile_id=pg_temp.i('manager');
 -- Browsers.
 insert into web_push_subscriptions(tenant_id,user_profile_id,endpoint,p256dh,auth,created_at,delivered_until) values(pg_temp.i('tenant'),pg_temp.i('director'),'https://fcm.googleapis.com/x',repeat('p',87),repeat('a',22),(current_date-1+time '20:00') at time zone 'Asia/Kolkata',(current_date+time '20:59') at time zone 'Asia/Kolkata');
 create function pg_temp.claim(at time) returns text language sql as $$select coalesce(string_agg(x->>'title',', ' order by x->>'title'),'none') from jsonb_array_elements(web_push_claim_at(100,(current_date+at) at time zone 'Asia/Kolkata')) s, jsonb_array_elements(s->'notifications') x$$;
-select is(pg_temp.claim('22:06'),'Customer may leave without buying, Price worry not answered','a browser gets them too, at any hour');
+select is(pg_temp.claim('22:06'),'May leave, Price worry','a browser gets them too, at any hour');
 select is(pg_temp.claim('22:07'),'none','once');
 
 -- The screens.
@@ -150,7 +150,7 @@ reset role; select pg_temp.act('director'); set local role authenticated;
 select is((select (c->>'employee_name')||(c->>'state')||(c->>'text')||(c#>>'{last_line,speaker}')||(c->>'alerts') from jsonb_array_elements(recording_live_now()->'chats') c),'REPliveoncustomer2','the Director of the store does, though working in another one');
 select is(jsonb_array_length(recording_live_chat(pg_temp.i('s'))->'lines'),2,'all lines at first');
 select is((select string_agg(l->>'n',',') from jsonb_array_elements(recording_live_chat(pg_temp.i('s'),(select m from rev))->'lines') l),'2','then only what changed');
-select is((select string_agg(x->>'title',',' order by x->>'title') from jsonb_array_elements(recording_live_chat(pg_temp.i('s'))->'alerts') x),'Customer may leave without buying,Price worry not answered','with the alerts');
+select is((select string_agg(x->>'title',',' order by x->>'title') from jsonb_array_elements(recording_live_chat(pg_temp.i('s'))->'alerts') x),'May leave,Price worry','with the alerts');
 reset role; select pg_temp.srv();
 select is(pg_temp.live('live_lines')->>'watched','true','the server knows that somebody is watching');
 insert into f select 'al',id from recording_live_alerts where kind='price';
@@ -163,8 +163,8 @@ select is((select (x->>'answer')||(x->>'answered_by') from jsonb_array_elements(
 select lives_ok($$select recording_live_test()$$,'a test alert');
 select lives_ok($$select recording_live_test()$$,'a second press is quiet');
 reset role;
-select is((select count(*)::int from notifications where title='Price worry not answered' and not is_read),0,'and their alert is done');
-select is((select count(*)::int from notifications where title='Customer may leave without buying' and not is_read),3,'the other one is not');
+select is((select count(*)::int from notifications where title='Price worry' and not is_read),0,'and their alert is done');
+select is((select count(*)::int from notifications where title='May leave' and not is_read),3,'the other one is not');
 select is((select count(*)||max((select name from f where id=user_profile_id)) from notifications where title='Test alert'),'1manager','the test goes to oneself, once');
 select is((select count(*)::int from audit_logs where action='recording_live_alert_answered'),1,'answers are audited');
 

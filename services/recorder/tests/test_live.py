@@ -337,8 +337,13 @@ class TalkingEar:
     async def close(self):
         self.closed = True
 
-    def paid(self):
-        return 6.0
+    def bills(self):
+        return [(self.provider, self.model, 6.0)]
+
+
+def sent(database):
+    """The alerts without their times, which are a number each."""
+    return [{k: v for k, v in alert.items() if k not in ('heard_ms', 'text_ms')} for alert in database.of('live_alert') if alert['heard_ms'] >= alert['text_ms'] >= 0]
 
 
 class Model:
@@ -381,7 +386,7 @@ async def test_a_followed_conversation_is_written_read_alerted_and_ended():
     await follow(database, ['Aapka budget kya hai', 'Yeh bahut mehenga hai', 'Theek hai dekhte hain'], model)
     assert len(database.lines) == 3 and all(line['translation_en'] for line in database.lines.values())
     assert [database.lines[n]['speaker'] for n in (1, 2, 3)] == ['employee', 'customer', 'employee']
-    assert database.of('live_alert') == [{'kind': 'price', 'n': 2, 'advice': 'Offer a lighter piece now.'}]
+    assert sent(database) == [{'kind': 'price', 'n': 2, 'advice': 'Offer a lighter piece now.'}]
     ended = database.of('live_end')[-1]
     assert ended['complete'] is True and ended['last_sequence'] == 2 and ended['error_reason'] is None and database.calls[-1][0] == 'live_end'
     usage = [row for payload in database.of('live_lines') + database.of('live_end') for row in payload['usage']]
@@ -420,7 +425,7 @@ async def test_what_can_wait_is_asked_at_half_the_price_and_never_holds_up_what_
     quick, calm, database = Model(), Slow(), Database()
     database.watched = False
     talk = Conversation(SCOPE, database, lambda say: TalkingEar(say, []), quick, calm, beat=.01)
-    talk.watcher.SOON = talk.watcher.UNWATCHED = 0
+    talk.watcher.SOON = talk.watcher.UNWATCHED = talk.watcher.ALERTING = 0
     talk.on, talk.kinds = True, list(KINDS)
     beating = asyncio.create_task(talk._beating())
     talk._say(0, 1000, 'Yeh 22 karat hai', '1-1', 'hi')

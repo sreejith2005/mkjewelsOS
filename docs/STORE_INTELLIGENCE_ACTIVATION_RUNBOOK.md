@@ -242,8 +242,9 @@ Managers and Directors read a chat a few seconds after it is said, and their pho
 can go over while the customer is still there. Everything is off until it is switched on here.
 
 **How it works.** The server turns the audio into text while it arrives. A language model puts it into English, says who is speaking, and looks
-for eight things: the customer may leave without buying, a price worry is not answered, the customer wants the manager, the customer is not treated
-well, a wrong or risky promise, a chance to sell more is missed, the customer compares with another shop, a high-value customer. Words that sound
+for ten things: the customer may leave without buying, a price worry is not answered, the customer wants the manager, the customer is not treated
+well, a wrong or risky promise, a chance to sell more is missed, the customer compares with another shop, a high-value customer,
+the salesperson could not answer, the person who decides is left out (this one only on the page, unless you choose the phone too). Plain words of trouble, such as "बहुत महंगा है", make an alert at once; the model then confirms it or takes it back. Words that only sound
 like trouble are looked at within seconds, everything else within a minute (within 15 seconds while somebody is watching). At most one alert in ten seconds,
 one of a kind in ten minutes and eight in an hour.
 
@@ -253,19 +254,20 @@ one of a kind in ten minutes and eight in an hour.
    | --- | --- | --- |
    | `sarvam` | The Sarvam key you have. Knows Sindhi. Cannot tell voices apart: who is speaking is decided from the words | ₹29.40 |
    | `soniox` | Needs an account at console.soniox.com. Tells the voices apart. Hindi, Marathi, Gujarati, English, Urdu, Punjabi; **no Sindhi** | ₹11.40 |
+   | `both` | Soniox tells the voices apart, Sarvam writes the words. Needs both keys. Sarvam understands Indian customers better, Soniox knows who is speaking. Soniox's own words are used only where Sarvam gives none | ₹41 |
    | `off` | No live text | 0 |
 
    For Soniox: make an account, ask for **India** under **Security & compliance > Region access**, wait for the approval, make a project in India, and a
    key in it. Type the key only on the server. A key of another country is refused unless you answer `yes`, because the audio would leave India.
-   Until India is approved, take `sarvam`.
+   Until India is approved, take `sarvam`; then `both`.
 2. **JewelOS, as Super Admin: Store Intelligence > Settings > Live > Change.** **Live text while a chat goes on**, **Live alerts**, which alerts, and who is told:
    **The manager and the Directors of the store** (the store's manager in **Users > Branches & departments**, people with the role Manager in that store, and the Directors who were
    given the store or its franchise), and under **Also tell** anybody else who may review recordings. The page then names the people for each store; **Nobody** in red means that
    no one would hear of it. For a first test, untick the store's people and choose only yourself. Nobody is ever told about their own chat.
-3. **Send me a test alert** on the same page. It should reach your phone within a minute. If not: the JewelOS app needs notifications allowed and **Keep JewelOS running**;
+3. **Send me a test alert** on the same page. With app 1.0.33 it should reach your phone in a few seconds while a chat you would be told about goes on, otherwise within a minute. If not: the JewelOS app needs notifications allowed and **Keep JewelOS running**;
    an iPhone or a computer needs browser alerts allowed.
-4. **The Android app** after this change asks for alerts every 10 seconds while a chat you would be told about goes on (the older one: every minute). Publish it with `scripts/release-mobile.ps1`.
-5. **Try it:** one phone records, a manager has **Live** open on another device. Say: "यह तो बहुत महंगा है, हम बाद में सोचेंगे". The alert shows the words and what to do; **I'm on it** tells the others.
+4. **The Android app** from 1.0.33 keeps a line to Supabase open while a chat you would be told about goes on, and is told at once; 1.0.32 asks every 10 seconds. It also shows one notice for each client, and on an unlocked phone a card over other apps when **Display over other apps** is allowed. Publish it with `scripts/release-mobile.ps1`.
+5. **Try it:** one phone records, a manager has **Live** open on another device. Say: "यह तो बहुत महंगा है, हम बाद में सोचेंगे". The alert shows the words and what to do; **Step in** tells the others, as **I'm going** does on the phone's notice.
 6. **Finished transcript** decides the cost (step 13). **Listen again after the chat** keeps the transcript as it is today. **Use the live text** saves that second listening; when a part was
    missed, was garbled, or Sindhi was spoken with Soniox, the chat is listened to again by itself. Before choosing it, record five chats with **Listen again**, and compare **Live** with the finished transcript.
 
@@ -405,9 +407,11 @@ that step, so an hour with quiet stretches costs less. JewelOS shows the real fi
 | --- | --- | --- |
 | Soniox | The live text | ₹17 to ₹23 |
 | Sarvam | The live text | ₹35 to ₹41 |
+| Both | The live text | ₹47 to ₹53 |
 | No live text | as above | ₹39 |
 | Soniox | Listened to again by Sarvam | ₹54 to ₹60 |
 | Sarvam | Listened to again by Sarvam | ₹72 to ₹78 |
+| Both | Listened to again by Sarvam | ₹84 to ₹90 |
 
 A stream at Soniox is paid for as long as it is open, so it is closed when nobody has spoken for a minute. One recording can last 4 hours; for a longer day press **Record another chat**.
 
@@ -450,8 +454,10 @@ record `store`, then the old tokens (Telegram, Hugging Face, Gemini) and the old
 
 - Customer 1 and 2, names and who decides (0684) are tested with invented lines only. How often the right person is named with Soniox, and how Soniox and Sarvam compare on the same
   recordings, is not measured. Names, Decides and person numbers need the newer recorder server (step 12 "Newer code"); they add at most about ₹1 for an hour that somebody watches*, ₹0.10 otherwise*.
-- Live text and alerts (8a) have been tried only with stand-ins for Soniox, Sarvam's short clips and the model. Which of Soniox and Sarvam understands your customers better is not known: no
-  independent test compares them in Hindi, Marathi or Gujarati. Step 8a.6 is that test.
+- Live text and alerts (8a) have been tried only with stand-ins for Soniox, Sarvam's short clips and the model. Two public comparisons of 2026 (one by a competitor of both) found clearly fewer wrong words with Sarvam in
+  Hindi, Marathi and Gujarati. They used other recordings than a jewellery shop; step 8a.6 is the test with yours. `both` (0686) has never run with the real services.
+- How fast an alert reaches a phone (0686) is not measured on a phone. The goal is under 5 seconds from the words to the phone for plain words of trouble. Supabase cannot wake a phone
+  that Android or its maker has put to sleep: there it can take up to a minute or longer, so **Keep JewelOS running** and **One more switch** matter on managers' phones.
 - Sarvam, Bedrock and a real phone have not been tried with this code: the tests use stand-ins with the same interface. Steps 6 and 8 are that test.
 - The link from a chat to the client's profile. It needs a decision first: chats are erased after at most 90 days, so a
   profile can keep the summary, products, budget and outcome longer only if the consent says so.

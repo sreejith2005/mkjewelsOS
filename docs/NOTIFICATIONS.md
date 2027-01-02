@@ -186,10 +186,16 @@ for new notifications itself.
 - **Live sale alerts** (`live_sale_alert`, migration 0683, Store Intelligence). Sent to phones and browsers at any hour, because they
   are only useful while the customer is there, and never later than 15 minutes (`notification_live_items`, with a cursor of its own,
   `live_until`, so that an alert at night does not skip what waits for the morning). Browsers get them at once:
-  `recording_live_notify` calls `notification-sender` itself (`notification_sender_kick`). The Android app asks with
+  `recording_live_notify` calls `notification-sender` itself (`notification_sender_kick`). The Android app up to 1.0.32 asks with
   `pull_push_notifications_v2`, whose answer says when to ask again: every 10 seconds while a chat this person would be told
-  about goes on, else every minute. Meanwhile the app keeps the processor awake; the alert has its own channel, *Live sale alerts*. Apps before that release get them
-  with their next question, within a minute.
+  about goes on, else every minute. Meanwhile the app keeps the processor awake; the alert has its own channel, *Live sale alerts*.
+- **The open line (0686, app 1.0.33).** Everything runs on Supabase; there is no Firebase. While such a chat goes on the app also keeps one connection to
+  Supabase Realtime open (`LiveLine.kt`), on a channel whose name is 64 random characters that only this phone is told (`push_devices.live_topic`). When an
+  alert is made, changed or answered, `recording_live_knock` sends an **empty** message there; the phone then asks `pull_push_notifications_v3` with its own secret, which returns
+  all open alerts of each chat as one group. So nothing about a customer goes over the channel. The question every 10 seconds stays, for a broken line.
+  `LiveNotices.kt` shows one notice for each chat, renews it, and removes it when somebody goes. **I'm going** answers from the notice
+  (`push_live_going`), as **Step in** does on the page. `push_live_shown` records when a phone showed it: Settings > Live gives the middle and the slowest twentieth.
+  Kinds in `recorder_config.live_quiet_kinds` stay on the page. Realtime must allow public channels (Supabase > Realtime > Settings; on by default), else only the 10-second question works.
 - **Limits.** Without Google push, a sleeping phone (Doze) delays checks to Android's maintenance windows; some phone
   makers stop background apps unless JewelOS is allowed to run without battery limits (asked when the app starts:
   **Keep JewelOS running**; app 6 also opens the maker's own list, **One more switch**). Typical delay: about a minute while the phone is in use.

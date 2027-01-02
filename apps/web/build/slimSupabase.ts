@@ -29,7 +29,19 @@ function between(code: string, mark: string, next: string, stub: string): string
   // Another layout (a new version) is left exactly as it is.
   return from < 0 || until < from ? null : `${code.slice(0, from)}${stub}\n${code.slice(until)}`;
 }
-const slimStorage = (code: string) => between(code, "//#region src/packages/StorageAnalyticsClient.ts", "//#region src/StorageClient.ts", "var StorageAnalyticsClient = class {}, StorageVectorsClient = class {}, VectorBucketApi = class {}, VectorDataApi = class {}, VectorIndexApi = class {}, VectorBucketScope = class {}, VectorIndexScope = class {};");
+/** Of a file the app asks for links, and uploads, lists and removes; buckets themselves are made by migrations. Each method ends at its own closing line. */
+const STORAGE_METHODS = ["uploadToSignedUrl", "update", "move", "copy", "createSignedUrls", "download", "exists", "getPublicUrl", "purgeCache", "listBuckets", "getBucket", "createBucket", "updateBucket", "emptyBucket", "deleteBucket", "purgeBucketCache", "listBucketOptionsToQueryString"];
+function slimStorage(code: string): string | null {
+  let slim = withoutVectors(code);
+  for (const name of STORAGE_METHODS) {
+    const found = slim?.match(new RegExp(`^\\t(?:async )?${name}\\(.*\\) \\{$`, "gm")) ?? [];
+    // As above: a method that is not there, or there twice, and the file is left exactly as it is.
+    if (!slim || found.length !== 1) return null;
+    const from = slim.indexOf(`\n${found[0]!}\n`); slim = `${slim.slice(0, from)}\n\t${name}() { throw new Error("Not part of the JewelOS build"); }${slim.slice(slim.indexOf("\n\t}\n", from) + 3)}`;
+  }
+  return slim;
+}
+const withoutVectors = (code: string) => between(code, "//#region src/packages/StorageAnalyticsClient.ts", "//#region src/StorageClient.ts", "var StorageAnalyticsClient = class {}, StorageVectorsClient = class {}, VectorBucketApi = class {}, VectorDataApi = class {}, VectorIndexApi = class {}, VectorBucketScope = class {}, VectorIndexScope = class {};");
 const slimPhoenix = (code: string) => between(code, "// js/phoenix/longpoll.js", "// js/phoenix/presence.js", "var LongPoll = class {};");
 
 /**
@@ -47,7 +59,11 @@ const AUTH_METHODS: Runs = [
   [["getUserIdentities", "linkIdentity", "linkIdentityOAuth", "linkIdentityIdToken", "unlinkIdentity"], "    async _refreshAccessToken("],
   [["signInWithPasskey", "registerPasskey", "_startPasskeyRegistration", "_verifyPasskeyRegistration", "_startPasskeyAuthentication", "_verifyPasskeyAuthentication", "_listPasskeys", "_updatePasskey", "_deletePasskey"], "}\nGoTrueClient.nextInstanceID"],
   // A second step at sign-in, and being the sign-in of other sites. JewelOS has neither.
-  [["_unenroll", "_enroll", "_verify", "_challenge", "_challengeAndVerify", "_listFactors", "_getAuthenticatorAssuranceLevel", "_getAuthorizationDetails", "_approveAuthorization", "_denyAuthorization", "_listOAuthGrants", "_revokeOAuthGrant"], "    async fetchJwk("],
+  [["_unenroll", "_enroll", "_verify", "_challenge", "_challengeAndVerify", "_listFactors", "_getAuthenticatorAssuranceLevel", "_getAuthorizationDetails", "_approveAuthorization", "_denyAuthorization", "_listOAuthGrants", "_revokeOAuthGrant",
+    // Checking a sign-in token without asking the server: the database does that with every request.
+    "fetchJwk", "getClaims"], "    async signInWithPasskey("],
+  // A new password comes from an administrator or from Settings, not by mail.
+  [["resetPasswordForEmail"], "    async getUserIdentities("],
 ];
 /** Account administration needs the service key, which never reaches a browser. Its signOut stays: every sign-out goes through it. */
 const ADMIN = /\/@supabase\/auth-js\/dist\/module\/GoTrueAdminApi\.js$/;
@@ -70,7 +86,7 @@ function slimMethods(code: string, runs: Runs): string | null {
 
 /**
  * The Supabase client without passkeys, wallet sign-in, codes by mail or text, linked accounts, a second step, account administration, being the sign-in of other sites, analytics and
- * vector buckets, who is online, and live connections without WebSocket (over 12 KB gzip less). Everything else is untouched.
+ * vector buckets, managing buckets, who is online, and live connections without WebSocket (about 15 KB gzip less). Everything else is untouched.
  */
 export function slimSupabasePlugin(): Plugin {
   return { name: "jewelos:slim-supabase", apply: "build", enforce: "pre", transform(code, id) {
