@@ -91,7 +91,7 @@ function Preview({ card, onOpen }: { card: ConversationCard; onOpen: () => void 
     {a ? <dl className="space-y-3">
       {line("Customer", a.summary)}
       {facts.length ? <div className="flex flex-wrap gap-1.5">{facts.map((fact) => <Chip key={fact}>{fact}</Chip>)}</div> : null}
-      {line("Asked for", a.products.join(", "))}{line("Not in stock", a.stock_gap)}{line("Why they left", a.blocker)}
+      {line("Asked for", a.products.join(", "))}{line("Not in stock", a.stock_gap)}{line(card.outcome === "converted" ? "What worried them" : card.outcome === "lost" ? "Why they left" : "What held them back", a.blocker)}
     </dl> : <p className="text-sm text-task-text-muted">{conversationStatus(card).detail ?? "No review yet."}</p>}
     {a?.tip ? <p className="flex gap-2 rounded-xl bg-tint-gold p-3 text-sm text-tint-gold-ink"><Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />{a.tip}</p> : null}
     <Button className="w-full" onClick={onOpen} type="button">View details<ArrowRight aria-hidden className="size-4" /></Button>

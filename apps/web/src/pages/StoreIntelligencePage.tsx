@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { chatsInNeed, hasPermission } from "@jewelos/core";
 import { fetchLiveNow, fetchSiMe } from "@jewelos/data/recordingLive";
-import { ChartLine, ClipboardList, MessagesSquare, Mic, Settings, Smartphone, SquaresFour, Users, type IconType } from "@/components/icons";
+import { ChartLine, ClipboardList, ListChecks, MessagesSquare, Mic, Settings, Smartphone, SquaresFour, Users, type IconType } from "@/components/icons";
 import { useSectionTabs } from "@/components/shell/sectionChrome";
 import { useAuth } from "@/auth/AuthContext";
 import { ActionsView } from "@/features/storeIntelligence/ActionsView";
@@ -13,6 +13,7 @@ import { HomeView } from "@/features/storeIntelligence/HomeView";
 import { LiveChatView, LiveView } from "@/features/storeIntelligence/LiveView";
 import { RecordFlow } from "@/features/storeIntelligence/RecordFlow";
 import { parseSiRoute, partOf, REPORT_VIEWS, siPath, TEAM_VIEWS, type SiView } from "@/features/storeIntelligence/routes";
+import { SopView } from "@/features/storeIntelligence/SopView";
 import { SettingsView } from "@/features/storeIntelligence/SettingsView";
 import { TabBar } from "@/features/storeIntelligence/ui";
 import { useLoad } from "@/features/storeIntelligence/useLoad";
@@ -24,7 +25,7 @@ const topOf = (view: SiView): TopTab => (view === "conversation" ? "conversation
 
 /**
  * Store Intelligence. Each tab answers one question and shows nothing that another tab shows: today (Overview), who needs me now (Live),
- * what was said (Chats), what to do next (Follow-ups), who needs training (Team), what clients want and buy (Reports), are the phones
+ * what was said (Chats), what to do next (Follow-ups), who needs training (Team), how a sale should go (SOP), what clients want and buy (Reports), are the phones
  * recording (Devices). Salespeople have their own performance, chats and follow-ups. Hidden tabs are a convenience: the server
  * authorizes every read.
  */
@@ -45,8 +46,9 @@ export function StoreIntelligencePage({ path, search, navigate }: { path: string
     ...(canLive ? [{ id: "live" as const, label: "Live", ...(need ? { badge: need } : {}), Icon: Mic, href: siPath.live() }] : []),
     { id: "conversations", label: isReviewer ? "Chats" : "My chats", Icon: MessagesSquare, href: siPath.conversations() },
     { id: "actions", label: isReviewer ? "Follow-ups" : "My follow-ups", Icon: ClipboardList, href: siPath.actions() },
-    ...(isReviewer ? [{ id: "team" as const, label: "Team", Icon: Users, href: siPath.insights("coaching") },
-      { id: "insights" as const, label: "Reports", Icon: ChartLine, href: siPath.insights() },
+    ...(isReviewer ? [{ id: "team" as const, label: "Team", Icon: Users, href: siPath.insights("coaching") }] : []),
+    { id: "sop", label: "SOP", Icon: ListChecks, href: siPath.sop() },
+    ...(isReviewer ? [{ id: "insights" as const, label: "Reports", Icon: ChartLine, href: siPath.insights() },
       { id: "devices" as const, label: "Devices", Icon: Smartphone, href: siPath.devices() }] : []),
     ...(canSettings ? [{ id: "settings" as const, label: "Settings", Icon: Settings, href: siPath.settings() }] : []),
   ];
@@ -81,6 +83,7 @@ export function StoreIntelligencePage({ path, search, navigate }: { path: string
         : view === "live" ? route.sessionId ? <LiveChatView key={route.sessionId} navigate={navigate} sessionId={route.sessionId} /> : <LiveView live={live} me={me} navigate={navigate} />
         : view === "actions" ? <ActionsView isReviewer={isReviewer} navigate={navigate} />
         : view === "team" ? <AnalyticsView navigate={navigate} search={search} title="Team" view={route.insight} views={TEAM_VIEWS} />
+        : view === "sop" ? <SopView navigate={navigate} />
         : view === "insights" ? <AnalyticsView navigate={navigate} search={search} title="Reports" view={route.insight} views={REPORT_VIEWS} />
         : view === "devices" ? <DevicesView navigate={navigate} />
         : <SettingsView navigate={navigate} />}

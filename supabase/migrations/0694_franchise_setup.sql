@@ -690,6 +690,7 @@ create or replace function public.feature_registry() returns TABLE(id text, pare
     ('sales_recording.people', 'sales_recording'),
     ('sales_recording.actions', 'sales_recording'),
     ('sales_recording.coaching', 'sales_recording'),
+    ('sales_recording.sop', 'sales_recording'),
     ('sales_recording.insights', 'sales_recording'),
     ('sales_recording.devices', 'sales_recording'),
     ('sales_recording.settings', 'sales_recording'),

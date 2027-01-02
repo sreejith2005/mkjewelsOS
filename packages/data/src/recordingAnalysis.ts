@@ -1,7 +1,7 @@
 import { supabase, type Json } from "@jewelos/api-client";
 import {
-  EVIDENCE_PLAYBACK_MAX_MS, joinWav, parseAnalysisSnapshot, parseScoreVersions, readWav, skipWav, wavMs, type WavClip,
-  type AnalysisSnapshot, type ReviewAction, type SalesDimensionStatus, type SalesRubricDimension, type ScoreVersions, type SopClause, type SpeakerRole,
+  EVIDENCE_PLAYBACK_MAX_MS, joinWav, parseAnalysisSnapshot, readWav, skipWav, wavMs, type WavClip,
+  type AnalysisSnapshot, type ReviewAction, type SalesDimensionStatus, type SpeakerRole,
 } from "@jewelos/core";
 
 /**
@@ -15,9 +15,6 @@ const KNOWN: Readonly<Record<string, string>> = {
   recording_analysis_disabled: "Analysis is switched off for this business.",
   recording_reprocess_unavailable: "This recording cannot be reprocessed right now (still processing, or audio already removed).",
   recording_retention_expired: "This recording has passed its retention period.",
-  recording_sop_needs_second_reviewer: "Another person must approve an SOP version you wrote.",
-  recording_invalid_rubric: "Weights must be whole numbers that add up to 100.",
-  recording_invalid_sop: "Check the clause IDs, topics and text.",
 };
 /** Plain JSON data built from typed literals; the server validates every field. */
 const asJson = (value: readonly object[]): Json => value as unknown as Json;
@@ -72,40 +69,11 @@ export async function reviewAnalysis(analysisId: string, action: ReviewAction, n
   if (error) fail(error);
 }
 
-export async function fetchScoreVersions(): Promise<ScoreVersions> {
-  const { data, error } = await supabase.rpc("recording_list_versions");
-  if (error) fail(error);
-  return parseScoreVersions(data);
-}
-export async function createSopVersion(title: string, clauses: readonly SopClause[]): Promise<void> {
-  const { error } = await supabase.rpc("recording_create_sop_version", { p_title: title, p_clauses: asJson(clauses) });
-  if (error) fail(error);
-}
-export async function setSopStatus(id: string, status: "approved" | "retired"): Promise<void> {
-  const { error } = await supabase.rpc("recording_set_sop_status", { p_sop_version_id: id, p_status: status });
-  if (error) fail(error);
-}
-export async function createRubricVersion(name: string, dimensions: readonly SalesRubricDimension[], minAssessedWeight: number): Promise<void> {
-  const { error } = await supabase.rpc("recording_create_rubric_version", { p_name: name, p_dimensions: asJson(dimensions), p_min_assessed_weight: minAssessedWeight });
-  if (error) fail(error);
-}
-export async function activateRubricVersion(id: string): Promise<void> {
-  const { error } = await supabase.rpc("recording_activate_rubric_version", { p_rubric_version_id: id });
-  if (error) fail(error);
-}
 export async function configureAnalysis(enabled: boolean): Promise<void> {
   const { error } = await supabase.rpc("recording_configure_analysis", { p_enabled: enabled });
   if (error) fail(error);
 }
 
-export type AnalysisSettings = Readonly<{ analysis_enabled: boolean; analysis_job_version: string; can_configure: boolean; can_manage_versions: boolean }>;
-export async function fetchAnalysisSettings(): Promise<AnalysisSettings> {
-  const { data, error } = await supabase.rpc("recording_analysis_settings");
-  if (error) fail(error);
-  if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.analysis_enabled !== "boolean" || typeof data.analysis_job_version !== "string"
-    || typeof data.can_configure !== "boolean" || typeof data.can_manage_versions !== "boolean") throw new AnalysisActionError("Settings could not be read.");
-  return { analysis_enabled: data.analysis_enabled, analysis_job_version: data.analysis_job_version, can_configure: data.can_configure, can_manage_versions: data.can_manage_versions };
-}
 
 /**
  * Evidence playback (migration 0381). The server authorizes the reviewer, audits the
