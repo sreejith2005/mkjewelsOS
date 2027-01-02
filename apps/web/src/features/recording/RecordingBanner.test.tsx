@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 
-const data = vi.hoisted(() => ({ renewRecordingTicket: vi.fn(), listRecordingSessions: vi.fn(), startRecordingSession: vi.fn() }));
-vi.mock("@jewelos/data", () => ({ ...data, controlRecordingSession: vi.fn(), recordingSnapshot: vi.fn(), reportDeviceBattery: vi.fn(), RecordingStartError: class extends Error {} }));
+const data = vi.hoisted(() => ({ renewRecordingTicket: vi.fn(), listRecordingSessions: vi.fn(), startRecordingSession: vi.fn(), controlRecordingSession: vi.fn() }));
+const reportRecorderEvents = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("@jewelos/data", () => ({ ...data, reportRecorderEvents, recordingSnapshot: vi.fn(), reportDeviceBattery: vi.fn(), RecordingStartError: class extends Error {} }));
 const { RecordingBanner } = await import("./RecordingBanner");
 const { useRecorder } = await import("./useRecorder");
 
@@ -21,7 +22,7 @@ beforeEach(() => {
   Object.assign(window, { ReactNativeWebView: { postMessage: (raw: string) => { sent.push(JSON.parse(raw)); } }, __jewelosRecorderVersion: 1, __jewelosRecorderBridgeNonce: "a".repeat(64) });
   data.renewRecordingTicket.mockReset().mockResolvedValue(ticket); data.listRecordingSessions.mockReset().mockResolvedValue([]); data.startRecordingSession.mockReset().mockResolvedValue(ticket);
 });
-afterEach(async () => { await emit(idle); cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); for (const key of ["ReactNativeWebView", "__jewelosRecorderBridgeNonce", "__jewelosRecorderVersion"]) Reflect.deleteProperty(window, key); });
+afterEach(async () => { await emit(idle); cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); for (const key of ["ReactNativeWebView", "__jewelosRecorderBridgeNonce", "__jewelosRecorderVersion", "__jewelosRecorderContinue"]) Reflect.deleteProperty(window, key); });
 
 it("in the app, Start turns into a running recording that its owner controls", async () => {
   const hook = renderHook(() => useRecorder(ids.employee_id));
@@ -76,4 +77,21 @@ it("does nothing for a recording of another person on this phone", async () => {
   await emit({ ...status, state: "needs_attention", network: "ticket_required" });
   await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
   expect(data.renewRecordingTicket).not.toHaveBeenCalled();
+});
+it("goes on recording without internet in the newer app, and never after a refusal", async () => {
+  Object.assign(window, { __jewelosRecorderContinue: 1 });
+  const hook = renderHook(() => useRecorder(ids.employee_id)); await emit({ ...status, state: "paused" });
+  data.controlRecordingSession.mockReset().mockRejectedValueOnce(Object.assign(new Error("offline"), { offline: true }));
+  await act(async () => { await hook.result.current.control("resume"); });
+  expect(sent.at(-1)).toMatchObject({ kind: "recorder.resume" }); expect(sent.at(-1)).not.toHaveProperty("ticket"); expect(hook.result.current.error).toBeNull();
+  data.controlRecordingSession.mockResolvedValue(undefined); await act(async () => { window.dispatchEvent(new Event("online")); }); expect(data.controlRecordingSession).toHaveBeenCalledTimes(2);
+  const before = sent.length; data.controlRecordingSession.mockRejectedValueOnce(new Error("refused"));
+  await act(async () => { await hook.result.current.control("resume"); }); expect(sent).toHaveLength(before); expect(hook.result.current.error).toMatch(/did not answer/);
+  await act(async () => { await hook.result.current.control("resume"); }); expect(sent.at(-1)).toMatchObject({ kind: "recorder.resume", ticket: ticket.ticket });
+});
+it("sends what the recorder did to Device tracking after a change", async () => {
+  Object.assign(window, { __jewelosRecorderContinue: 1 });
+  render(<RecordingBanner hidden={false} employeeId={ids.employee_id} onOpen={() => undefined} />); await emit(status); await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(sent.some((m) => m.kind === "recorder.events")).toBe(true); await emit({ kind: "recorder.events", events: [{ at: 5, code: "microphone_on" }] });
+  expect(reportRecorderEvents).toHaveBeenCalledWith(expect.any(String), [{ at: 5, code: "microphone_on" }]);
 });

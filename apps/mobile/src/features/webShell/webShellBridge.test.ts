@@ -154,6 +154,22 @@ describe("webShellInjectedScript", () => {
   });
 });
 
+describe("Continue as one command (app 1.0.32)", () => {
+  const id = "07da35d8-42f2-4330-8395-3cde48910d01"; const scope = { id, tenant_id: id, branch_id: id, employee_id: id, device_id: id };
+  const more = { session: scope, ticket: "t".repeat(64), expires_at: "2099-01-01T00:00:00Z", upload_url: "https://rec.example", stream_url: "wss://rec.example" };
+  it("takes the upload permission with it, and still works without one", () => {
+    expect(parseWebShellMessage(message({ kind: "recorder.resume", requestId: "r", sessionId: id, ...more, words: "x" }))).toEqual({ kind: "recorder.resume", requestId: "r", sessionId: id, ...more });
+    expect(parseWebShellMessage(message({ kind: "recorder.resume", requestId: "r", sessionId: id }))).toEqual({ kind: "recorder.resume", requestId: "r", sessionId: id });
+  });
+  it("refuses a permission for another recording or to an unsafe address", () => {
+    for (const bad of [{ session: { ...scope, id: "17da35d8-42f2-4330-8395-3cde48910d01" } }, { upload_url: "http://rec.example" }, { ticket: "short" }, { session: null }]) expect(parseWebShellMessage(message({ kind: "recorder.resume", requestId: "r", sessionId: id, ...more, ...bad }))).toBeNull();
+  });
+  it("answers what the recorder did, and tells the page that it can", () => {
+    expect(parseWebShellMessage(message({ kind: "recorder.events", requestId: "r", extra: 1 }))).toEqual({ kind: "recorder.events", requestId: "r" });
+    expect(webShellInjectedScript("a".repeat(64))).toContain("__jewelosRecorderContinue = 1"); expect(webShellInjectedScript()).not.toContain("__jewelosRecorderContinue");
+  });
+});
+
 describe("screen protection (CRM data protection, 2026-12-15)", () => {
   const origin = "https://mkjewels-os.vercel.app";
   it("protects CRM, CRM V2 and the Client database", () => {

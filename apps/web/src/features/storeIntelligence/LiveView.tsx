@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { formatAudioOffset, istTime, mergeLive, SPEAKER_LABEL, type LiveAlert, type LiveChat, type LiveFeed } from "@jewelos/core";
+import { formatAudioOffset, istTime, mergeLive, speakerName, type LiveAlert, type LiveChat, type LiveFeed } from "@jewelos/core";
 import type { WorkspaceError } from "@jewelos/data";
 import { answerLiveAlert, fetchLiveChat, fetchLiveNow } from "@jewelos/data/recordingLive";
 import { ChevronLeft, TriangleAlert } from "@/components/icons";
@@ -8,6 +8,7 @@ import { PageTitle } from "@/components/shell/sectionChrome";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { Dot, Spoken, TextChoice, Words, type TextView } from "./ChatSide";
+import { PeopleBar } from "./PeopleBar";
 import { siPath } from "./routes";
 import { EmptyState, ErrorState, Panel, SkeletonRows } from "./ui";
 import { useLoad } from "./useLoad";
@@ -71,8 +72,9 @@ export function LiveChatView({ sessionId, navigate }: { sessionId: string; navig
     <div className={cn("grid gap-4", alerts.length && "lg:grid-cols-[2fr_1fr]")}>
       {alerts.length ? <ul aria-label="Alerts" aria-live="polite" className="space-y-3 lg:order-2">{alerts.map((alert) => <Alert alert={alert} key={alert.id} onAnswered={reload} />)}</ul> : null}
       <Panel action={<TextChoice onChange={setView} value={view} />} title="What is being said">
+        <PeopleBar decides={feed.decides ?? null} onChanged={reload} people={feed.people ?? []} sessionId={sessionId} />
         {lines.length ? <div className="relative"><ol className="max-h-[62vh] space-y-3 overflow-y-auto overscroll-contain" onScroll={(event) => { const box = event.currentTarget; setFollow(box.scrollHeight - box.scrollTop - box.clientHeight < 60); }} ref={list} tabIndex={0}>{lines.map((line) => <li key={line.n}>
-          <div className="flex items-center gap-2 text-[13px]"><span className="tabular-nums text-task-text-muted">{formatAudioOffset(line.start_ms)}</span><Dot of={line.speaker} /><span className="font-bold text-task-text">{SPEAKER_LABEL[line.speaker]}</span><Spoken in={line} /></div>
+          <div className="flex items-center gap-2 text-[13px]"><span className="tabular-nums text-task-text-muted">{formatAudioOffset(line.start_ms)}</span><Dot of={line.speaker} /><span className="min-w-0 truncate font-bold text-task-text">{speakerName(line, { salesperson: chat.employee_name, people: feed.people ?? [] })}</span><Spoken in={line} /></div>
           <Words of={line} view={view} />
         </li>)}</ol>
           {follow ? null : <Button className="absolute bottom-2 left-1/2 -translate-x-1/2 shadow-lift" onClick={() => setFollow(true)} type="button">Newest</Button>}</div> : <p className="text-sm text-task-text-muted">{ended ? "Nothing was heard." : "Listening…"}</p>}

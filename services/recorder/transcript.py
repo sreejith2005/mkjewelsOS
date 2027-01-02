@@ -13,6 +13,7 @@ import re
 from typing import Any
 from uuid import UUID, uuid5
 
+from people import number_people
 from recorder import Fault
 
 SEGMENT_NAMESPACE = UUID('49daa17e-cbc0-43c5-81b8-a921ae221f22')
@@ -78,7 +79,7 @@ def build_revision_segments(session_id: str, result: list[dict[str, Any]]) -> li
 
     A chunk segment may carry `utterances` ([{offset_ms, end_offset_ms, text,
     display_text?, translation_en?, language?, confidence?, speaker_role?,
-    speaker_confidence?, voice?, includes_context?}]) relative to that chunk's start.
+    speaker_confidence?, voice?, person?, includes_context?}]) relative to that chunk's start.
     Without utterances the chunk text is one segment. Silence is omitted.
     """
     out: list[dict[str, Any]] = []
@@ -121,8 +122,13 @@ def build_revision_segments(session_id: str, result: list[dict[str, Any]]) -> li
                 'language': language if isinstance(language, str) and _LANGUAGE.match(language) else None,
                 'raw_text': raw, 'display_text': _text(utterance.get('display_text')), 'translation_en': _text(utterance.get('translation_en')),
                 'stt_confidence': confidence(utterance.get('confidence')), 'voice': voices.get(utterance.get('voice')),
+                'person': utterance['person'] if role != 'unknown' and type(utterance.get('person')) is int and 1 <= utterance['person'] <= 9 else None,
             })
             previous_text = raw
+    if not any(segment['person'] for segment in out):       # Followed live, the chat has its numbers already: the same people as on the live page.
+        numbers = number_people(out)
+        for segment in out:
+            segment['person'] = numbers.get(segment['voice'] or '') if segment['speaker'] != 'unknown' else None
     if len(out) > 20000:
         raise Fault(422, 'invalid_processor_response')
     return out

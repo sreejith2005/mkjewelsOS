@@ -22,10 +22,11 @@ class RecorderModule(private val context: ReactApplicationContext) : ReactContex
     try {
       val command = JSONObject(raw)
       val kind = command.getString("kind")
-      require(kind in setOf("recorder.start", "recorder.pause", "recorder.resume", "recorder.stop", "recorder.status"))
+      require(kind in setOf("recorder.start", "recorder.pause", "recorder.resume", "recorder.stop", "recorder.status", "recorder.events"))
       if (kind == "recorder.status") {
         promise.resolve(RecorderService.snapshot(context).toString()); return
       }
+      if (kind == "recorder.events") { promise.resolve(RecorderLog.read(context).toString()); return }
       val refresh = kind == "recorder.start" && RecorderService.snapshot(context).optString("sessionId") == command.getJSONObject("session").getString("id")
       if ((kind == "recorder.start" && !refresh) || kind == "recorder.resume") {
         require(Build.VERSION.SDK_INT >= 26) { "unsupported_device" }
@@ -41,6 +42,7 @@ class RecorderModule(private val context: ReactApplicationContext) : ReactContex
       promise.resolve(null)
     } catch (error: Exception) {
       val code = error.message?.takeIf { it in setOf("permission_denied","unsupported_device","activity_required") } ?: "command_rejected"
+      RecorderLog.add(context, code)
       promise.reject(code, code)
     }
   }

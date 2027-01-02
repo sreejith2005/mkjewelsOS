@@ -2,12 +2,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mergeLive, type LiveAlert, type LiveChat, type LiveFeed, type LiveLine, type LiveSettings } from "@jewelos/core";
-import { answerLiveAlert, fetchLiveChat, fetchLiveNow, fetchLiveSettings, saveLiveSettings, sendLiveTest } from "@jewelos/data/recordingLive";
+import { answerLiveAlert, confirmPerson, fetchLiveChat, fetchLiveNow, fetchLiveSettings, saveLiveSettings, sendLiveTest } from "@jewelos/data/recordingLive";
 import { LiveSettingsPanel } from "./LiveSettings";
 import { LiveChatView, LiveView } from "./LiveView";
 import { parseSiRoute, siPath } from "./routes";
 
-vi.mock("@jewelos/data/recordingLive", () => ({ answerLiveAlert: vi.fn(async () => undefined), fetchLiveChat: vi.fn(), fetchLiveNow: vi.fn(), fetchLiveSettings: vi.fn(), saveLiveSettings: vi.fn(async () => undefined), sendLiveTest: vi.fn(async () => undefined) }));
+vi.mock("@jewelos/data/recordingLive", () => ({ answerLiveAlert: vi.fn(async () => undefined), confirmPerson: vi.fn(async () => undefined), fetchLiveChat: vi.fn(), fetchLiveNow: vi.fn(), fetchLiveSettings: vi.fn(), saveLiveSettings: vi.fn(async () => undefined), sendLiveTest: vi.fn(async () => undefined) }));
 vi.mock("@jewelos/data", () => ({ WorkspaceError: class extends Error {}, AnalysisActionError: class extends Error {} }));
 vi.mock("@/auth/AuthContext", () => ({ useAuth: () => ({ profile: null, access: null }) }));
 
@@ -69,6 +69,18 @@ describe("Live", () => {
     fireEvent.click(within(list).getByRole("button", { name: "I’m on it" }));
     await waitFor(() => expect(list.textContent).toContain("Meera: on it")); expect(answerLiveAlert).toHaveBeenCalledWith("al1", "taken");
     expect(within(list).queryByRole("button")).toBeNull();
+  });
+  it("names everybody: the salesperson, a colleague, Customer 1 and 2, and who decides", async () => {
+    const said = [line(1, { speaker: "employee", person: 1 }), line(2, { speaker: "customer", person: 1 }), line(3, { speaker: "customer", person: 2 }), line(4, { speaker: "employee", person: 2 }), line(5, { speaker: "customer", person: null }), line(6)];
+    const people = [{ person: 1, name: "Ramesh", confirmed: false, quote: "I am Ramesh" }];
+    vi.mocked(fetchLiveChat).mockResolvedValueOnce(feed({ lines: said, people, decides: { who: "person", person: 2, quote: "I settle the budget" } }))
+      .mockResolvedValue(feed({ lines: [], people: [{ ...people[0]!, confirmed: true }], decides: { who: "absent", person: null, quote: "My husband will decide" } }));
+    render(<LiveChatView navigate={vi.fn()} sessionId={ID} />); await screen.findByText("Decides: Customer 2");
+    const names = () => within(screen.getByText("शब्द 1").closest("ol")!).getAllByRole("listitem").map((li) => li.querySelector("span.font-bold")!.textContent);
+    expect(names()).toEqual(["Ravi", "Customer 1", "Customer 2", "Colleague", "Customer", "Not sure who"]);
+    expect(screen.getByText("Ramesh?")).toBeTruthy(); expect(screen.getByText("“I am Ramesh”")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, Ramesh" })); await waitFor(() => expect(confirmPerson).toHaveBeenCalledWith(ID, 1, "Ramesh", true));
+    await waitFor(() => expect(names()[1]).toBe("Ramesh")); expect(screen.queryByText("Ramesh?")).toBeNull(); expect(screen.getByText("Decides: Somebody who is not here")).toBeTruthy();
   });
   it("says plainly that there is no live text, and that the recording goes on", async () => {
     vi.mocked(fetchLiveChat).mockResolvedValue(feed({ chat: chat({ text: "speech_no_credit" }), lines: [] }));

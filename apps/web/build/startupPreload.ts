@@ -37,7 +37,7 @@ export function startupPreloadPlugin(): Plugin {
   return {
     name: "jewelos:startup-preload",
     apply: "build",
-    config: () => ({ build: { modulePreload: { resolveDependencies: (_file, deps, { hostId, hostType }) => hostType === "js" ? stillToLoad(files, startup, hostId, deps) : deps } } }),
+    config: () => ({ build: { modulePreload: { polyfill: false, resolveDependencies: (_file, deps, { hostId, hostType }) => hostType === "js" ? stillToLoad(files, startup, hostId, deps) : deps } } }),
     generateBundle: { order: "pre", handler(_options, bundle) { files = bundle as unknown as Record<string, Chunk>; startup = startupFiles(files); } },
   };
 }

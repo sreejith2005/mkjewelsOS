@@ -9,6 +9,8 @@ export type AnalysisTranscriptSegment = Readonly<{
   raw_text: string; display_text: string | null; translation_en: string | null; stt_confidence: number | null;
   /** Which voice was heard ("1", "2", …), also when nobody could be named. Absent before migration 0681. */
   voice?: string | null;
+  /** Which customer (1, 2, ...); for the shop 1 is the salesperson, 2 a colleague. Empty: not certain. Absent before migration 0684. */
+  person?: number | null;
 }>;
 export type EvidenceRef = Readonly<{ segment_id: string; quote: string }>;
 export type EvidencedClaim = Readonly<{ text: string; evidence: readonly EvidenceRef[] }>;
