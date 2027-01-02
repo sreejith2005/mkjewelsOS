@@ -136,17 +136,19 @@ class Conversation:
         watcher, batch = self.watcher, sorted(self.watcher.dirty)[:200]
         if self.now() - self.paid_at >= 60:
             self._pay()
-        if not batch and not self.usage and self.now() - self.wrote_at < STILL_HERE_SECONDS:
+        if not batch and not self.usage and not watcher.news and self.now() - self.wrote_at < STILL_HERE_SECONDS:
             return
         self.wrote_at = self.now()
         usage, self.usage = self.usage, []
         watcher.dirty -= set(batch)
+        news, watcher.news = watcher.news, False
         try:
-            self._settings(await self.call('live_lines', {'lines': [watcher.lines[n] for n in batch], 'usage': usage[:10]}))
+            self._settings(await self.call('live_lines', {'lines': [watcher.lines[n] for n in batch], 'usage': usage[:10], **({'people': watcher.seen()} if news else {})}))
             self.usage = usage[10:] + self.usage
             self.failures = 0
         except Exception:
             watcher.dirty |= set(batch)
+            watcher.news = watcher.news or news
             self.usage = usage + self.usage
             self.failures += 1
             if self.failures >= FAILURES:
@@ -194,7 +196,7 @@ class Conversation:
         complete = self.whole and not self.watcher.unread and self.watcher.trustworthy(sindhi=self.ear.provider != 'soniox')
         self._pay()
         for _ in range(8):
-            if self.watcher.dirty:
+            if self.watcher.dirty or self.watcher.news:
                 await self._write()
         for wait in (1, 3, 8, None):
             try:

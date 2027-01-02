@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { formatRecordedTotal, istDateKey, RECORDING_STATES_LABEL, relativeTime, type DeviceRecording, type DeviceRow } from "@jewelos/core";
+import { formatRecordedTotal, istDateKey, RECORDER_EVENT, RECORDING_STATES_LABEL, relativeTime, type DeviceRecording, type DeviceRow } from "@jewelos/core";
 import { siAddDays, siPeriodRange } from "@jewelos/core/salesScore/analytics";
 import { fetchDeviceOverview, nameRecordingDevice, WorkspaceError } from "@jewelos/data";
 import { fetchSiOptions } from "@jewelos/data/recordingAnalytics";
-import { Pencil, Smartphone, Zap } from "@/components/icons";
+import { fetchDeviceEvents } from "@jewelos/data/recordingLive";
+import { History, Pencil, Smartphone, Zap } from "@/components/icons";
 import { Chip, Dot, IconTile, Pills, type Tone } from "@/components/kit";
 import { PageTitle } from "@/components/shell/sectionChrome";
 import { Button, Notice } from "@/components/ui";
@@ -23,7 +24,7 @@ export function DevicesView({ navigate }: { navigate: (path: string) => void }) 
   const [custom, setCustom] = useState(today);
   const [state, setState] = useState<"all" | "online" | "offline">("all");
   const [store, setStore] = useState(""); const [offset, setOffset] = useState(0);
-  const [naming, setNaming] = useState<DeviceRow | null>(null);
+  const [naming, setNaming] = useState<DeviceRow | null>(null); const [log, setLog] = useState<DeviceRow | null>(null);
   const range = when === "today" ? { from: today, to: today } : when === "yesterday" ? { from: siAddDays(today, -1), to: siAddDays(today, -1) } : when === "week" ? siPeriodRange("week") : { from: custom, to: custom };
   const page = useLoad(() => fetchDeviceOverview({ ...range, ...(store ? { branch_ids: [store] } : {}) }, state === "all" ? null : state, offset, LIMIT), [range.from, range.to, store, state, offset], 30_000);
   const options = useLoad(fetchSiOptions, []);
@@ -54,10 +55,22 @@ export function DevicesView({ navigate }: { navigate: (path: string) => void }) 
           {row.battery_percent === null ? null : <Chip tone={row.battery_percent <= 20 && !row.battery_charging ? "rose" : "slate"} {...(row.battery_charging ? { icon: Zap } : {})}><span title={row.battery_at ? `Battery, ${relativeTime(row.battery_at)}` : "Battery"}><span className="sr-only">Battery </span>{row.battery_percent}%</span></Chip>}
           <span className="text-xs text-task-text-muted">{row.online ? "Online" : `Seen ${relativeTime(row.last_seen_at)}`}</span>
           {row.can_manage ? <Button aria-label={`Name ${row.employee_name}'s device`} className="ml-auto size-11 p-0" onClick={() => setNaming(row)} type="button" variant="ghost"><Pencil aria-hidden className="size-4" /></Button> : null}
+          {row.can_manage ? <Button aria-label={`What ${row.employee_name}'s recorder did`} className="size-11 p-0" onClick={() => setLog(row)} type="button" variant="ghost"><History aria-hidden className="size-4" /></Button> : null}
         </span>
       </li>)}</ul><Pager busy={page.loading} limit={LIMIT} offset={offset} onOffset={setOffset} total={d.total} /></>}
+    {log ? <LogDrawer device={log} onClose={() => setLog(null)} /> : null}
     {naming ? <NameDrawer device={naming} onClose={() => setNaming(null)} onSaved={() => { setNaming(null); page.reload(); }} /> : null}
   </div>;
+}
+
+/** The last 50 things the recorder on this phone did, newest first. */
+function LogDrawer({ device, onClose }: { device: DeviceRow; onClose: () => void }) {
+  const { data, error, reload } = useLoad(() => fetchDeviceEvents(device.device_id), [device.device_id]);
+  return <Drawer onClose={onClose} title={`${device.employee_name}'s recorder`}>
+    {error && !data ? <ErrorState message={error} onRetry={reload} /> : !data ? <SkeletonRows label="Loading" rows={5} /> : !data.length ? <EmptyState title="Nothing reported yet" />
+      : <ol className="divide-y divide-task-border">{[...data].reverse().map((event, i) => <li className="flex items-baseline gap-3 py-2 text-[15px]" key={`${event.at}-${i}`}>
+        <time className="shrink-0 tabular-nums text-task-text-muted">{new Date(event.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "Asia/Kolkata" })}</time><span className="text-task-text">{RECORDER_EVENT[event.code] ?? event.code}</span></li>)}</ol>}
+  </Drawer>;
 }
 
 function NameDrawer({ device, onClose, onSaved }: { device: DeviceRow; onClose: () => void; onSaved: () => void }) {

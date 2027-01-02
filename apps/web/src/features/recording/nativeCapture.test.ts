@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
-import { nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
-afterEach(() => { cleanup(); vi.restoreAllMocks(); for (const key of ["ReactNativeWebView", "__jewelosRecorderBridgeNonce", "__jewelosRecorderVersion"]) Reflect.deleteProperty(window, key); });
+import { askNativeEvents, continueNativeRecorder, nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
+afterEach(() => { cleanup(); vi.restoreAllMocks(); for (const key of ["ReactNativeWebView", "__jewelosRecorderBridgeNonce", "__jewelosRecorderVersion", "__jewelosRecorderContinue"]) Reflect.deleteProperty(window, key); });
 function shell() {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("JewelOSApp/1");
   const postMessage = vi.fn(); Object.defineProperty(window, "ReactNativeWebView", { configurable: true, value: { postMessage } }); return postMessage;
@@ -57,4 +57,49 @@ it("says why the phone stopped, and only while it is stopped by it", () => {
   emit({ ...status, state: "needs_attention", error: "interrupted" }); expect(hook.result.current.error).toContain("A call or another app took the microphone");
   emit({ ...status, state: "needs_attention", error: "something_new" }); expect(hook.result.current.error).toContain("That did not work");
   emit({ ...status, state: "saving", error: "interrupted" }); expect(hook.result.current.error).toBeNull();
+});
+
+// Continue. What an app up to 1.0.31 does when the ticket is still being used: it refuses, and a second later takes the same button.
+const ticket = { session: { ...ids, status: "paused" as const, next_sequence: 3, created_at: "2027-01-02T06:30:00Z", error_reason: null }, ticket: "t".repeat(64), expires_at: "2099-01-01T00:00:00Z", upload_url: "https://rec.example", stream_url: "wss://rec.example" };
+function app(one: boolean) {
+  const post = shell();
+  Object.defineProperty(window, "__jewelosRecorderVersion", { configurable: true, value: 1 });
+  Object.defineProperty(window, "__jewelosRecorderBridgeNonce", { configurable: true, value: "a".repeat(64) });
+  if (one) Object.defineProperty(window, "__jewelosRecorderContinue", { configurable: true, value: 1 });
+  return () => post.mock.calls.map(([raw]) => JSON.parse(raw as string) as { kind: string; ticket?: string; sessionId?: string });
+}
+const refused = { ...status, state: "needs_attention", error: "command_rejected" };
+it("sends Continue and its ticket as one command to the newer app, also without a ticket", () => {
+  const sent = app(true); continueNativeRecorder(ids.id, ticket); continueNativeRecorder(ids.id, null);
+  expect(sent().map(({ kind, sessionId, ticket: t }) => [kind, sessionId, Boolean(t)])).toEqual([["recorder.resume", ids.id, true], ["recorder.resume", ids.id, false]]);
+});
+it("tries Continue once more by itself on an older app, before it says anything", () => {
+  vi.useFakeTimers(); const sent = app(false); const hook = renderHook(useNativeCapture);
+  emit({ ...status, state: "paused" }); act(() => continueNativeRecorder(ids.id, ticket)); emit(refused);
+  expect(hook.result.current).toMatchObject({ state: "paused", error: null });
+  act(() => { vi.advanceTimersByTime(1500); }); expect(sent().map((m) => m.kind)).toEqual(["recorder.start", "recorder.resume", "recorder.resume"]);
+  emit(status); expect(hook.result.current).toMatchObject({ state: "recording", error: null });
+  act(() => continueNativeRecorder(ids.id, ticket)); emit(refused); act(() => { vi.advanceTimersByTime(1500); }); emit(refused);
+  expect(hook.result.current).toMatchObject({ state: "needs_attention", error: "The phone did not take that. Press Continue again." }); expect(sent()).toHaveLength(6);
+  vi.useRealTimers();
+});
+it("does not open the microphone by itself after Pause or Finish", () => {
+  vi.useFakeTimers(); const sent = app(false); renderHook(useNativeCapture);
+  emit({ ...status, state: "paused" }); act(() => continueNativeRecorder(ids.id, ticket)); emit(refused); act(() => sendNativeRecorder("recorder.stop", ids.id)); act(() => { vi.advanceTimersByTime(9000); });
+  expect(sent().at(-1)?.kind).toBe("recorder.stop"); vi.useRealTimers();
+});
+it("has its own words for every reason, and speaks of the internet or the permission only when that is the cause", () => {
+  const hook = renderHook(useNativeCapture); const said = new Set<string>();
+  const codes = ["audio_busy", "microphone_unavailable", "command_rejected", "ticket_required", "capture_stopping", "foreground_timeout", "queue_unavailable", "device_busy", "interrupted", "queue_full", "session_limit", "storage_failed", "capture_failed", "ingestion_rejected"];
+  for (const error of codes) {
+    emit({ ...status, state: "needs_attention", error }); const words = hook.result.current.error!; said.add(words);
+    expect(words, error).not.toContain("That did not work"); expect(/internet/i.test(words), error).toBe(["ticket_required", "queue_full"].includes(error)); expect(words, error).not.toMatch(/permission/i);
+  }
+  expect(said.size).toBe(codes.length);
+});
+it("hands on what the recorder did, codes and times only", () => {
+  const sent = app(true); renderHook(useNativeCapture); const heard = vi.fn(); const stop = askNativeEvents(heard);
+  expect(sent().at(-1)?.kind).toBe("recorder.events");
+  emit({ kind: "recorder.events", events: [{ at: 1, code: "continue" }, { at: "x", code: "pause" }, { at: 2, code: "Ramesh Shah" }, 7] }); expect(heard).toHaveBeenCalledWith([{ at: 1, code: "continue" }]);
+  stop(); emit({ kind: "recorder.events", events: [] }); expect(heard).toHaveBeenCalledTimes(1);
 });

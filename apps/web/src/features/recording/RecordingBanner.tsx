@@ -2,7 +2,9 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { formatAudioOffset } from "@jewelos/core";
 import { renewRecordingTicket } from "@jewelos/data";
 import { browserRecorder } from "./browserRecorder";
-import { nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
+import { reportRecorderEvents } from "@jewelos/data/recordingLive";
+import { askNativeEvents, nativeRecorderAvailable, sendNativeRecorder, useNativeCapture } from "./nativeCapture";
+import { deviceId } from "./useRecorder";
 import { recordingStatus, useRunning } from "./status";
 
 /** Always visible across routes; capture belongs to the signed-in shell, not a page mount. */
@@ -43,6 +45,14 @@ export function RecordingBanner({ employeeId, hidden, onOpen }: { employeeId: st
     const timer = setInterval(() => { void renew(); }, 45_000); void renew();
     return () => { cancelled = true; clearInterval(timer); };
   }, [unfinished, needsTicket, native.state, session]);
+  // What the recorder did goes to Device tracking a few seconds after every change, so that a failure can be explained later.
+  const mine = isNative && session?.employee_id === employeeId;
+  useEffect(() => {
+    if (!mine) return;
+    let stop: (() => void) | undefined;
+    const timer = setTimeout(() => { stop = askNativeEvents((events) => { stop?.(); if (events.length) void reportRecorderEvents(deviceId(), events).catch(() => undefined); }); }, 3000);
+    return () => { clearTimeout(timer); stop?.(); };
+  }, [mine, native.state, native.error]);
   const capture = isNative ? native : browser; const state = capture.state;
   const elapsed = useRunning(capture.elapsedMs, state === "recording");
   if (hidden || !["recording", "paused", "saving", "needs_attention"].includes(state) || (isNative && !native.sessionId)) return null;

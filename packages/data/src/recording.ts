@@ -32,6 +32,8 @@ export async function renewRecordingTicket(session: RecordingOwner): Promise<Rec
 }
 export async function controlRecordingSession(id: string, action: "pause" | "resume" | "stop", lastSequence?: number): Promise<void> {
   const { error } = await supabase.rpc("recorder_control_session", { p_session_id: id, p_action: action, ...(lastSequence === undefined ? {} : { p_last_sequence: lastSequence }) });
+  // Without a code nobody answered: no internet. The phone may go on recording then; a refusal stops it.
+  if (error && !error.code) throw Object.assign(new Error("offline"), { offline: true });
   if (error) return refused();
 }
 export async function listRecordingSessions(): Promise<RecordingSession[]> {

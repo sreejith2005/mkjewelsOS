@@ -17,6 +17,24 @@ export type TranscriptSegment = Readonly<{ segment_id: string; sequence: number;
 export type CoachingAlert = Readonly<{ id: string; segment_id: string; message: string; created_at: string }>;
 export type RecordingSnapshot = Readonly<{ session: RecordingSession; segments: readonly TranscriptSegment[]; alerts: readonly CoachingAlert[] }>;
 
+/** What a phone's recorder did (RecorderLog.kt), in words. A code that is not here is shown as it is. */
+export const RECORDER_EVENT: Readonly<Record<string, string>> = {
+  ticket: "Permission to send received", continue: "Continue pressed", pause: "Pause pressed", finish: "Finish pressed", microphone_on: "Microphone on", saved: "All audio saved",
+  connected: "Connected", offline: "No internet", ticket_required: "Waiting for permission to send", ticket_refused: "Permission to send not usable",
+  audio_busy: "Sound in use by another app", microphone_unavailable: "Microphone not given", capture_failed: "Microphone stopped answering", capture_stopping: "Microphone still closing",
+  interrupted: "Microphone taken by a call or another app", command_rejected: "Button not accepted", device_busy: "Another recording waits on this phone", queue_full: "Too much audio waiting", queue_unavailable: "Storage of the phone not readable",
+  session_limit: "Four hours reached", storage_failed: "No room left on the phone", ingestion_rejected: "Server refused audio", foreground_timeout: "Android stopped the sending",
+  permission_denied: "Microphone not allowed", activity_required: "JewelOS was not open", unsupported_device: "Phone cannot record",
+};
+export type RecorderEvent = Readonly<{ at: number; code: string }>;
+/** Only a time and a fixed code; anything else is left out. */
+export function parseRecorderEvents(raw: unknown): readonly RecorderEvent[] {
+  return (Array.isArray(raw) ? raw : []).flatMap((item: unknown) => {
+    const { at, code } = item && typeof item === "object" ? item as Record<string, unknown> : {}; // Both are checked next.
+    return typeof at === "number" && Number.isFinite(at) && typeof code === "string" && /^[a-z_]{1,40}$/.test(code) ? [{ at, code }] : [];
+  }).slice(-50);
+}
+
 export function recordingObject(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid_response");
   return value as Record<string, unknown>; // Narrowed JSON object; fields validated by consumers.

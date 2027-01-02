@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisTranscriptSegment, SalesAnalysisOutput, SalesCheck } from "./analysis";
-import { checkState, coachingNotes, languagesOf, speakerName, speakerShare, speechBars, starsOf, strengthsOf, visitLabel, voicesOf } from "./coaching";
+import { checkState, coachingNotes, languagesOf, speakerShare, speechBars, starsOf, strengthsOf, visitLabel, voicesOf } from "./coaching";
+import { decidesLabel, speakerName } from "./people";
+import { parseRecorderEvents, RECORDER_EVENT } from "../recording";
 
 const check = (key: string, rating: number | null, gap: string | null = null): SalesCheck => ({ area: "greeting_sop", key, label: key, rating, gap, coach: gap && "Do it", evidence: [] });
 // Only the fields these helpers read.
@@ -46,6 +48,16 @@ describe("who spoke", () => {
     expect(voicesOf(chat)).toEqual([{ voice: "1", speaker: "unknown", sample: "Which budget do you have" }, { voice: "2", speaker: "unknown", sample: "I want a ring" }]);
     expect([speakerName({ speaker: "customer", voice: "2" }), speakerName({ speaker: "unknown" })]).toEqual(["Customer", "Not sure who"]);
     expect(voicesOf(segments), "a transcript from before voices were kept").toEqual([]);
+  });
+  it("says who it is only as far as it is certain", () => {
+    const naming = { salesperson: "Priya", people: [{ person: 1, name: "Ramesh", confirmed: true, quote: null }, { person: 2, name: "Meena", confirmed: false, quote: null }] };
+    const names = [{ speaker: "employee", person: 1 }, { speaker: "employee" }, { speaker: "employee", person: 2 }, { speaker: "customer", person: 1 }, { speaker: "customer", person: 2 }, { speaker: "customer", person: null }, { speaker: "unknown", voice: "3" }, { speaker: "unknown" }] as const;
+    expect(names.map((line) => speakerName(line, naming))).toEqual(["Priya", "Priya", "Colleague", "Ramesh", "Customer 2", "Customer", "Voice 3", "Not sure who"]);
+    expect([decidesLabel({ who: "person", person: 1, quote: null }, naming.people), decidesLabel({ who: "person", person: 2, quote: null }, naming.people), decidesLabel({ who: "absent", person: null, quote: null }), decidesLabel({ who: "shared", person: null, quote: null })]).toEqual(["Ramesh", "Customer 2", "Somebody who is not here", "Together"]);
+  });
+  it("has words for what a recorder did and keeps nothing but codes", () => {
+    expect(parseRecorderEvents([{ at: 1, code: "continue", words: "x" }, { at: 2, code: "Ramesh" }, null])).toEqual([{ at: 1, code: "continue" }]); expect(parseRecorderEvents("x")).toEqual([]);
+    expect(RECORDER_EVENT.microphone_on).toBe("Microphone on");
   });
   it("draws one bar for each stretch, tallest where most was said", () => {
     const bars = speechBars(segments, 5000, 5);

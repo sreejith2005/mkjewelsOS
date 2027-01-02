@@ -85,6 +85,14 @@ that runs. One upload permission lasts the longest recording
 before queued audio is saved. An abrupt process/device failure can interrupt the
 current unflushed hardware buffer; recovery must remain marked interrupted.
 
+**Continue is one command** (app 1.0.32). The page sends the upload permission with it, and the phone opens the microphone without waiting for
+that permission: what is recorded is kept encrypted and sent later, and the server checks the person before it takes any of it. Up to 1.0.31 the
+two were separate commands; while the phone was using the permission, Continue was refused. For those apps the page tries once more by itself. After a quick
+Pause the phone waits up to five seconds for the microphone to close. `src/features/webShell/nativeTests/jvm/run.sh` runs the real service through 200
+rounds with a slow and failing connection (1.0.31: 147 false errors; now none, and no audio lost). That is a computer, not a phone.
+Every reason has its own sentence in `nativeCapture.ts`. `RecorderLog.kt` keeps the last 50 events (a code and a time); the page sends them to
+`recorder_report_events`, and Device tracking shows them (0684).
+
 Web capture depends on browser background support and does not continue after
 closing a tab. Native capture starts only after a deliberate action with the
 activity visible and permission granted, then uses a persistent foreground
@@ -104,6 +112,14 @@ when a sale needs somebody now. These alerts come from live text, so they may be
 never enter a score or a review, and are erased with the chat. `recording_live_ingest` limits them (one of a kind in ten
 minutes, one in ten seconds, eight in an hour) and masks numbers. Live text becomes the finished transcript only when the
 owner chose that and every second was heard. The salesperson does not see it; staff and customers must have been told.
+
+**Who is speaking** (0684, `people.py`). Beside `speaker` a line may have a `person`: customers 1, 2, 3 in the order they first speak; for the shop 1 is the
+salesperson, 2 a colleague. A voice becomes a person after four seconds of talk in two lines, so noise is nobody. After a break the speech service
+counts its voices again: one client before and one after stay Customer 1, otherwise the number is left empty. Nothing of a voice is kept. Numbers need
+voices, so Sarvam's live clips give none: lines then say Customer or the salesperson's name, from the words. A customer's name is a suggestion with its line
+until somebody presses Yes (`recording_people`; the reviewer or the recorded person). **Decides** comes from a line that shows who settles the purchase, never from who
+somebody is; "somebody who is not there" works without voices too. Only chats that were followed live have names and Decides. All of it is erased with the chat.
+Developer Mode: **Customer names and who decides**.
 
 Stable segment IDs and
 monotonic revisions prevent duplication; final text supersedes provisional text.

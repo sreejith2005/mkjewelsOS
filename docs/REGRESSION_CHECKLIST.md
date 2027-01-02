@@ -820,3 +820,12 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 
 - [ ] After 12:00 the last card on Attendance > Team is **Absent today**; before it, **Not in yet**. Someone on an 11:00 shift is in it from 12:00.
 - [ ] A task of someone absent goes to the primary buddy; with that buddy absent to the secondary buddy; with neither it is under Coverage required. A buddy who checks in later gets it; the person's own check-in brings it back.
+
+### Store Intelligence: Continue, and who is speaking (0684, app 1.0.32)
+
+- [ ] On a phone, 20 times: **Pause**, then **Continue**, also at once and with flight mode on. It goes on every time; the finished chat has no gap.
+- [ ] Play sound in a call app and press **Continue**: the message names the sound, not the internet. End it, **Continue** works.
+- [ ] Device tracking > the clock button of that phone: Pause pressed, Continue pressed, Microphone on, with times.
+- [ ] A chat with one client shows no Customer 2. With two clients and Soniox: Customer 1 and 2 stay the same from the live page to the finished chat.
+- [ ] A client says a name: **Yes** puts it on every line of that person; **No** takes the question away for good.
+- [ ] A salesperson sees names only in own chats; a manager only in own stores. Developer Mode > **Customer names and who decides** off: no names, no Decides.

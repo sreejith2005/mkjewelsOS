@@ -256,6 +256,9 @@ cd android
 .\gradlew.bat :app:connectedDebugAndroidTest --no-daemon
 ```
 
+`src/features/webShell/nativeTests/jvm/run.sh` runs the real `RecorderService.kt` on a computer, 200 rounds of Pause and Continue with a bad
+connection (needs `kotlinc` and the `org.json` jar). It proves the order of commands, not a phone's microphone.
+
 Physical test matrix before the documented release script:
 
 | Test | Required observation |

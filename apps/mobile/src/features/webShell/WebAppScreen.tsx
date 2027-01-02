@@ -161,6 +161,7 @@ function WebApp({ origin }: { origin: string }) {
       case "recorder.resume":
       case "recorder.stop":
       case "recorder.status":
+      case "recorder.events":
         if (!isRecorderBridgeAuthorized(event.nativeEvent.data, recorderNonce ?? null)) return;
         void sendRecorderCommand(message).then(raw => { if (raw) emitRecorder(raw); }).catch((error: unknown) => {
           const code = error instanceof Error && ["permission_denied","unsupported_device","activity_required","recorder_unavailable"].includes(error.message) ? error.message : "command_rejected";
