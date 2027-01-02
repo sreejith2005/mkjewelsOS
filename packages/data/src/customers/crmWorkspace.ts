@@ -248,8 +248,17 @@ export async function submitCrmWalkin(queueId: string, templateId: string, answe
   return data as unknown as CrmSubmitResult;
 }
 
-export async function saveCrmFormBinding(formFamilyId: string, fieldMap: Readonly<Record<string, string | readonly string[]>>): Promise<CrmFormBinding> {
-  const { data, error } = await db().rpc(crmRpc("crm_form_binding_save"), { p_form_family_id: formFamilyId, p_field_map: asJson(fieldMap) });
+/** A franchise's own walk-in form in this CRM (0694). */
+export async function loadCrmFranchiseForm(franchise: string): Promise<CrmFormBinding> {
+  const { data, error } = await db().rpc(crmRpc("crm_franchise_form"), { p_franchise: franchise });
+  if (error) throw error;
+  return data as unknown as CrmFormBinding;
+}
+
+/** The walk-in form for every franchise, or with `franchise` that franchise's own. */
+export async function saveCrmFormBinding(formFamilyId: string, fieldMap: Readonly<Record<string, string | readonly string[]>>, franchise: string | null = null): Promise<CrmFormBinding> {
+  const form = { p_form_family_id: formFamilyId, p_field_map: asJson(fieldMap) };
+  const { data, error } = franchise ? await db().rpc(crmRpc("crm_franchise_form_save"), { ...form, p_franchise: franchise }) : await db().rpc(crmRpc("crm_form_binding_save"), form);
   if (error) throw error;
   return data as unknown as CrmFormBinding;
 }

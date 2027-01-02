@@ -184,6 +184,8 @@ export type CustomerMasterFunctions = {
   crm_walkin_save_draft: { Args: { p_queue_id: string; p_template_id: string; p_answers: Json; p_expected_version: number }; Returns: Json };
   crm_walkin_submit: { Args: { p_queue_id: string; p_template_id: string; p_answers: Json; p_idempotency_key: string }; Returns: Json };
   crm_form_binding: { Args: Record<string, never>; Returns: Json };
+  crm_franchise_form: { Args: { p_franchise: string }; Returns: Json };
+  crm_franchise_form_save: { Args: { p_form_family_id: string; p_field_map: Json; p_franchise: string }; Returns: Json };
   crm_form_binding_save: { Args: { p_form_family_id: string; p_field_map: Json }; Returns: Json };
   crm_add_referrals: { Args: { p_request: Json }; Returns: Json };
   crm_referrals: { Args: { p_filters?: Json; p_offset?: number; p_limit?: number }; Returns: Json };

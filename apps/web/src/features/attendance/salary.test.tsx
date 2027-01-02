@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { shiftMonths, type SalarySlip } from "@jewelos/core/attendance";
 import { afterEach, expect, it, vi } from "vitest";
-const api = vi.hoisted(() => ({ loadSalary: vi.fn(), loadSalaryDays: vi.fn(), loadPayslips: vi.fn(), loadLetterhead: vi.fn(), publishSalary: vi.fn(), unpublishSalary: vi.fn(), saveSalaryAdjust: vi.fn(), loadSalaryPeople: vi.fn(), saveSalaryPay: vi.fn(), loadSalaryHistory: vi.fn(), loadSalaryGroups: vi.fn(), saveSalaryGroup: vi.fn(), removeSalaryGroup: vi.fn(), loadSalarySettings: vi.fn(), saveSalarySettings: vi.fn(), loadSalaryAccess: vi.fn(), saveSalaryAccess: vi.fn(), removeSalaryAccess: vi.fn(), saveSalaryDirectors: vi.fn() }));
+const api = vi.hoisted(() => ({ loadSalary: vi.fn(), loadSalaryDays: vi.fn(), loadPayslips: vi.fn(), loadLetterheads: vi.fn(), publishSalary: vi.fn(), unpublishSalary: vi.fn(), saveSalaryAdjust: vi.fn(), loadSalaryPeople: vi.fn(), saveSalaryPay: vi.fn(), loadSalaryHistory: vi.fn(), loadSalaryGroups: vi.fn(), saveSalaryGroup: vi.fn(), removeSalaryGroup: vi.fn(), loadSalarySettings: vi.fn(), saveSalarySettings: vi.fn(), loadSalaryAccess: vi.fn(), saveSalaryAccess: vi.fn(), removeSalaryAccess: vi.fn(), saveSalaryDirectors: vi.fn() }));
 vi.mock("@jewelos/data/attendance/salary", () => api);
 vi.mock("@jewelos/data/profile/photos", () => ({ loadProfilePhotos: vi.fn().mockResolvedValue({}) }));
 import { indiaToday } from "./parts";
@@ -24,7 +24,7 @@ const tabs = () => ["Payroll", "Calculation", "Monthly salary", "PF and PT", "Sl
 afterEach(() => { cleanup(); Object.values(api).forEach((mock) => mock.mockReset()); });
 
 it("shows somebody without access their own slips only, also when the address asks for more", async () => {
-  api.loadPayslips.mockResolvedValue([]); api.loadLetterhead.mockResolvedValue({});
+  api.loadPayslips.mockResolvedValue([]); api.loadLetterheads.mockResolvedValue({});
   open(0, "pay");
   await screen.findByText("My salary slips");
   expect(tabs()).toEqual([]);
@@ -32,7 +32,7 @@ it("shows somebody without access their own slips only, also when the address as
 });
 
 it("shows the parts each level has", async () => {
-  api.loadSalary.mockResolvedValue([]); api.loadLetterhead.mockResolvedValue({});
+  api.loadSalary.mockResolvedValue([]); api.loadLetterheads.mockResolvedValue({});
   open(1); await screen.findByText("Nobody here"); expect(tabs()).toEqual(["Payroll", "Calculation", "Monthly salary"]); cleanup();
   open(2); await screen.findByText("Nobody here"); expect(tabs()).toEqual(["Payroll", "Calculation", "Monthly salary", "PF and PT", "Slip details"]); cleanup();
   open(3); await screen.findByText("Nobody here"); expect(tabs()).toHaveLength(6);
@@ -90,7 +90,7 @@ it("counts hours for someone paid by the hour, in both slips", () => {
 });
 
 it("switches between the two slips and saves an incentive for the month", async () => {
-  api.loadSalary.mockResolvedValue([sheet()]); api.loadLetterhead.mockResolvedValue(letterhead); api.saveSalaryAdjust.mockResolvedValue(null);
+  api.loadSalary.mockResolvedValue([sheet()]); api.loadLetterheads.mockResolvedValue({ common: letterhead }); api.saveSalaryAdjust.mockResolvedValue(null);
   open(3);
   fireEvent.click(await screen.findByRole("button", { name: /Asha Demo/ }));
   const dialog = within(await screen.findByRole("dialog"));
@@ -104,7 +104,7 @@ it("switches between the two slips and saves an incentive for the month", async 
 
 const payroll = async () => {
   const of = (user_id: string, name: string, over: Partial<SalarySlip> = {}) => sheet({ user_id, name, ...over });
-  api.loadLetterhead.mockResolvedValue(letterhead); api.publishSalary.mockResolvedValue(1); api.unpublishSalary.mockResolvedValue(1);
+  api.loadLetterheads.mockResolvedValue({ common: letterhead }); api.publishSalary.mockResolvedValue(1); api.unpublishSalary.mockResolvedValue(1);
   api.loadSalary.mockResolvedValue([of("u", "Asha Demo"), of("v", "Bina Demo", { published: { at: "2026-03-01", net: 55_757, version: 1 } }), of("w", "Chetan Demo", { ready: false }), of("x", "Dev Demo", { can_change: false })]);
   open(3); await screen.findByText("Bina Demo");
 };
@@ -152,7 +152,7 @@ it("names the saved PDF after the person and the month until the person is back"
 
 it("takes how a person is paid from their shift", async () => {
   const shift = { id: "s", name: "Nine hours", kind: "hours", shift_start: null, shift_end: null, grace_minutes: 0, full_day_minutes: 540, half_day_minutes: 270 };
-  api.loadSalaryPeople.mockResolvedValue({ ...people, people: [{ ...people.people[1], can_change: true, gross: 27_000, shift }] }); api.loadLetterhead.mockResolvedValue({});
+  api.loadSalaryPeople.mockResolvedValue({ ...people, people: [{ ...people.people[1], can_change: true, gross: 27_000, shift }] }); api.loadLetterheads.mockResolvedValue({});
   open(3, "pay");
   expect(await screen.findByText("Nine hours, 9 hours")).toBeTruthy();
   expect(screen.queryByLabelText("Paid by, Bina Demo")).toBeNull();
@@ -161,7 +161,7 @@ it("takes how a person is paid from their shift", async () => {
 
 const lastMonth = shiftMonths(indiaToday(), -1);
 it("has no slip for a month without attendance, but still takes back a published one", async () => {
-  api.loadLetterhead.mockResolvedValue({});
+  api.loadLetterheads.mockResolvedValue({});
   api.loadSalary.mockResolvedValue([sheet({ month: lastMonth, ready: false, salary_set: true, has_attendance: false, published: { at: "2026-12-01T00:00:00Z", net: 100, version: 1 } }), sheet({ user_id: "v", name: "Bina Demo", month: lastMonth, ready: false, salary_set: false, has_attendance: true })]);
   open(3);
   expect(await screen.findByText("No attendance in this month")).toBeTruthy(); expect(screen.getByText("Monthly salary not set")).toBeTruthy();
@@ -174,7 +174,7 @@ it("has no slip for a month without attendance, but still takes back a published
 });
 
 it("prints and publishes nothing of a month that is not over", async () => {
-  api.loadLetterhead.mockResolvedValue({}); api.loadSalary.mockImplementation((month: string) => Promise.resolve([sheet({ month })]));
+  api.loadLetterheads.mockResolvedValue({}); api.loadSalary.mockImplementation((month: string) => Promise.resolve([sheet({ month })]));
   open(3); await screen.findByText("Asha Demo");
   expect((screen.getByRole("button", { name: "Print all slips" }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Next month" }));

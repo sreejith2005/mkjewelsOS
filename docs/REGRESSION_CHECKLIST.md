@@ -850,3 +850,5 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 - [ ] Live > **My alerts** > **Silent for 1 hour**: this phone is quiet, a colleague's is not.
 - [ ] Live > **Past alerts**: who went and after how long; "Too few" under five.
 - [ ] A salesperson sees no colleague's name, score or chat.
+
+- [ ] Setup by franchise (0694): with everything on **Same for all**, walk-ins, check-in, slips and Forms Library are as before. **Different**: both franchises start with today's setup; a change for one does not reach the other; a walk-in opens its store's form; **Same for all** brings the common setup back.

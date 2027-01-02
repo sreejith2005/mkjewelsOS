@@ -99,6 +99,9 @@ export const ORG_AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   cross_location_task_assigned: "Task assigned to another location",
   cross_location_recipient_selected: "Form answer named another location",
   definition_owner_franchise_set: "Form or workflow owner set",
+  franchise_section_changed: "Setup by franchise changed",
+  franchise_section_copied: "Setup copied to a franchise",
+  attendance_franchise_rules_saved: "Attendance rules of a franchise changed",
 };
 
 export type OrgAuditEntry = Readonly<{ id: string; action: string; label: string; actorName: string | null; createdAt: string }>;

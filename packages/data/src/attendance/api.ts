@@ -18,7 +18,7 @@ export type AttendanceSettings = Readonly<{
   paid_leave: boolean; pay_off_day_work: boolean; version: number;
 }>;
 export type HolidayScope = Readonly<{ department_ids: readonly string[]; person_ids: readonly string[]; /** People of those departments who do not have it. */ except_ids: readonly string[] }>;
-export type Holiday = Readonly<{ id: string; day: string; name: string; branch_id: string | null; branch: string | null }> & Partial<HolidayScope>;
+export type Holiday = Readonly<{ id: string; day: string; name: string; branch_id: string | null; branch: string | null; /** For one franchise (0694). */ franchise_id?: string | null; franchise?: string | null }> & Partial<HolidayScope>;
 export type AttendanceSetup = Readonly<{
   settings: AttendanceSettings;
   locations: readonly Readonly<{ id: string; name: string; branch_id: string | null; branch: string | null; latitude: number; longitude: number; radius_m: number; people: number }>[];
@@ -28,6 +28,7 @@ export type AttendanceSetup = Readonly<{
   departments: readonly Readonly<{ id: string; name: string; branch: string | null }>[];
   approvers: readonly Readonly<{ id: string; approver_id: string; approver: string; branch_id: string | null; branch: string | null; department_id: string | null; department: string | null }>[];
   started_on: string;
+  franchises?: readonly Readonly<{ id: string; name: string }>[];
   /** Whether Process Coordinators see the team, and who they are (0664). Older servers leave it out. */
   coordinators?: Readonly<{ on: boolean; names: readonly string[] }>;
 }>;
@@ -130,12 +131,16 @@ export const loadAttendanceRequests = (view: "mine" | "review", status: "pending
   call<AttendanceRequest[]>("attendance_requests", { p_view: view, p_status: status });
 
 export const loadAttendanceSetup = () => call<AttendanceSetup>("attendance_setup");
+/** A franchise's own rules (0694). Saving takes any of them. */
+export type FranchiseRules = Readonly<{ settings: AttendanceSettings; started_on: string; face_mode: FaceMode; check_in_first: boolean }>;
+export const loadFranchiseRules = (franchise: string) => call<FranchiseRules>("attendance_franchise_rules", { p_franchise: franchise });
+export const saveFranchiseRules = (franchise: string, changes: Partial<AttendanceSettings & Omit<FranchiseRules, "settings">>) => call<null>("attendance_franchise_rules_save", { p_franchise: franchise, p: changes as unknown as Json });
 export const saveAttendanceSettings = (settings: AttendanceSettings) => call<null>("attendance_settings_save", { p: settings as unknown as Json });
 export const saveAttendanceLocation = (location: Readonly<{ id?: string | null; name: string; branch_id: string | null; latitude: number; longitude: number; radius_m: number }>) =>
   call<string>("attendance_location_save", { p: location as unknown as Json });
 export const removeAttendanceLocation = (id: string) => call<null>("attendance_location_remove", { p_id: id });
 /** `some`: for chosen departments and people. The server refuses it when nobody is chosen, so it never becomes everyone's. */
-export const saveHoliday = (holiday: Readonly<{ id: string | null; day: string; name: string; branch_id: string | null; some: boolean }> & HolidayScope) => call<string>("attendance_holiday_set", { p: holiday as unknown as Json });
+export const saveHoliday = (holiday: Readonly<{ id: string | null; day: string; name: string; branch_id: string | null; franchise_id?: string | null; some: boolean }> & HolidayScope) => call<string>("attendance_holiday_set", { p: holiday as unknown as Json });
 export const removeAttendanceHoliday = (id: string) => call<null>("attendance_holiday_remove", { p_id: id });
 export const loadAttendancePeople = (branch: string | null) => call<AttendancePerson[]>("attendance_people", branch ? { p_branch: branch } : {});
 export const saveAttendancePerson = (user: string, changes: PersonChanges) => call<null>("attendance_person_save", { p_user: user, p: changes as unknown as Json });

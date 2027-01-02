@@ -226,6 +226,7 @@ export function changedFields(change: Pick<AttendanceChange, "old" | "new">): re
 
 export type SalaryUnit = "days" | "hours";
 type SlipHead = Readonly<{
+  /** The franchise whose slip details and letterhead it is on; none for the common ones (0694). */ franchise_id?: string | null;
   user_id: string; name: string; code: string | null; designation: string | null; department: string | null; joined_on: string | null; month: string; unit: SalaryUnit;
   /** Has a salary and attendance in the month (0675): there is something to pay and to publish. */ ready: boolean; salary_set?: boolean; has_attendance?: boolean; complete: boolean; group: string | null; full_day_hours: number; divisor: number;
   units: Readonly<{ total: number; present: number; late: number; effective: number; credit: number; absent: number; open: number }>;
@@ -269,12 +270,17 @@ export type SalaryAdjust = Readonly<{ arrears_a: number; voucher_a: number; ot_a
 export type SalaryPerson = Readonly<{
   id: string; name: string; code: string | null; branch: string | null; department: string | null; designation: string | null;
   unit: SalaryUnit; gross: number | null; joined_on: string | null; group_id: string | null; can_change: boolean; /** Their shift today; it decides "Paid by" and the hours of a day (0671). */ shift?: AttendanceShift | null;
+  /** As their franchise counts them (0694). */ full_day_hours?: number; month_days?: "calendar" | "fixed_30";
 }>;
 export type SalaryPeople = Readonly<{ level: number; all: number; full_day_hours: number; month_days: "calendar" | "fixed_30"; groups: readonly Readonly<{ id: string; name: string }>[]; people: readonly SalaryPerson[] }>;
 export type SalaryGroup = Readonly<{
   id: string | null; name: string; basic_percent: number; pf_percent: number; pf_cap: number | null; pt_amount: number; pt_february: number; esic_percent: number; esic_limit: number | null; members: readonly string[];
 }>;
 export type SalaryLetterhead = Readonly<Partial<Record<"company" | "cin" | "address" | "phone" | "email" | "website" | "instagram" | "facebook" | "approved_by" | "logo", string>>>;
+/** The common letterhead under "common", a franchise's own under its id (0694). */
+export type SalaryLetterheads = Readonly<Record<string, SalaryLetterhead>>;
+export const letterheadOf = (heads: SalaryLetterheads, slip: unknown): SalaryLetterhead =>
+  heads[(slip as { franchise_id?: string | null }).franchise_id ?? ""] ?? heads.common ?? {};
 export type SalarySettings = Readonly<{ basic_percent: number; hra_percent: number; leave_credit: number; late_count: number; late_days: number; letterhead: SalaryLetterhead; month_days: "calendar" | "fixed_30" }>;
 type Named = Readonly<{ id: string; name: string }>;
 export type SalaryAccessKind = "person" | "department" | "designation" | "role";

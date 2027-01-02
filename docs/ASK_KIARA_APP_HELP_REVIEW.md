@@ -763,3 +763,5 @@ Replaces the matching lines of 2026-12-22.
 - [ ] **Team**: **Training**, **Ranking**. **Reports**: **Sales**, **Clients**, **Stores**; **Day by day**.
 - [ ] Users > **Edit** > **Section access** > **Store Intelligence**: **Nothing**, **Own performance**, **Alerts and chats of stores**, **Everything**, **Let the role decide**.
 - No new Kiara tool (chats stay out of Kiara) and no new permission: the choice writes **Open Store Intelligence**, **Review branch recordings**, **Follow chats live and get live alerts** and **See Store Intelligence analytics for every branch**.
+
+- [ ] Setup by franchise (2027-01-02, migration 0694, Super Admin): Users > **Franchises** > **Setup by franchise**: **CRM V1 walk-in form**, **CRM V2 walk-in form**, **Attendance rules**, **Salary slip details and letterhead**, each **Same for all** / **Different** and **Open**; **Forms** / **Workflows** with **Find by name**, **Mumbai uses**, **Duplicate for Ahmedabad**, **Save**. On the pages: **Same for all** / **Different by franchise**, the franchise buttons, **Copy from**. Holidays: **For** has each franchise (every store). Kiara: no new read tool.

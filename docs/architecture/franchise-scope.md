@@ -526,3 +526,27 @@ Mumbai and Ahmedabad customers are kept apart, like tasks, forms and FMS.
   A list row looks in its own city first and otherwise uses the person's
   record in the city where they walked in, so lists never recreate a person
   in the wrong city.
+
+## Each franchise's own setup (migration 0694, owner request 2027-01-02)
+
+Isolation decides who sees what. This decides whose setup applies, and works with isolation off.
+
+- `franchise_sections` holds the sections that differ: `crm.v1.walkin_form`, `crm.v2.walkin_form`, `attendance.rules`, `attendance.salary`.
+  No row or `is_separate` false: the common setup, kept where it always was. `franchise_section_save` (Super Admin, `franchise.manage`)
+  switches; switching on copies the common setup to each active franchise without one. Switching off keeps the franchises' rows.
+- Own rows: `attendance.franchise_rules` (rules, start date, face check, check in first), `attendance.franchise_pay_settings`,
+  `customer.crm_franchise_forms`. Read them only through the resolvers: `attendance.settings_of(user)`, `face_mode_of`, `lock_of`,
+  `pay_settings_of`, `customer.walkin_form_of(tenant, store, franchise)`. Never read `attendance.settings` for a person directly.
+- A person follows the franchise of their own store (`branches.franchise_group_id`), a walk-in the franchise it was registered in. No
+  franchise, or a franchise added later without a row: the common setup.
+- Who changes one: the section's usual permission (`attendance.rules`, the salary list for every store, `crm.manage_forms`) **and**
+  `franchise_mine`: company scope, or a scope covering every store of the franchise. No new permission.
+- Forms and workflows: `owner_franchise_group_id` now counts with isolation off too (`org_definition_visible`); null is for everyone.
+  `franchise_definition_links` keeps the versions of the franchises together. An automatic workflow of a franchise starts only for events
+  of that franchise. `assert_form_can_be_of` refuses to give one franchise a form that a CRM or Calls still uses for others.
+- Holidays: `attendance.holidays.franchise_group_id`. Shifts, approvers, locations and PF / PT groups were already per store or person.
+- To add a section: its key in the check constraint, its rows in `franchise_section_copy_rows`, a resolver, `ByFranchise` on the screen and
+  a line in `FranchiseSetupPanel`.
+- Still one for the company: task penalty points, Process Coordinator reminders, notification rules, the after-call form, Dropdown Master,
+  Marketing settings, Not Bought start date, report definitions.
+- Developer Mode: `users.franchise_setup`. Tests: `supabase/tests/0694_franchise_setup.test.sql`.

@@ -2,6 +2,11 @@ import type { Json } from "../database.types";
 
 /** The Attendance functions of migration 0587, kept apart from the generated types like the Marketing ones. */
 export type AttendanceFunctions = {
+  attendance_franchise_rules: { Args: { p_franchise: string }; Returns: Json };
+  attendance_franchise_rules_save: { Args: { p: Json; p_franchise: string }; Returns: undefined };
+  salary_franchise_settings: { Args: { p_franchise: string }; Returns: Json };
+  salary_franchise_settings_save: { Args: { p: Json; p_franchise: string }; Returns: undefined };
+  salary_letterheads: { Args: Record<PropertyKey, never>; Returns: Json };
   attendance_alert_check: { Args: { p_id: string; p_note?: string }; Returns: undefined };
   attendance_alerts: { Args: { p_limit?: number; p_open?: boolean }; Returns: Json };
   attendance_coordinators_save: { Args: { p_on: boolean }; Returns: undefined };

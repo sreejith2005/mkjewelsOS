@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ClipboardList, Hourglass, UserRound, Users, type LucideIcon } from "@/components/icons";
 import { toast } from "sonner";
 import {
-  hasPermission, type FormTemplateDefinition,
+  currentCrmStore, hasPermission, type FormTemplateDefinition,
 } from "@jewelos/core";
 import { CRM_WALKIN_TARGETS, checkCrmFormBinding, crmLinkedQuestions, crmTargetCandidates, suggestCrmFieldMap } from "@jewelos/core/crmForms";
 import { useOptionalAuth } from "@/auth/AuthContext";
+import { copyFranchiseDefinition } from "@jewelos/data/users/franchiseSetup";
+import { ByFranchise } from "@/components/ByFranchise";
 import { Avatar } from "@/components/kit";
 import { Button, Notice } from "@/components/ui";
 import { errorMessage } from "@/lib/format";
@@ -15,9 +17,9 @@ import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime } from "@/features/customers/format";
 import { Drawer, EmptyState, Pager, Panel, Pill } from "@/features/customers/crmUi";
 import {
-  CRM_PAGE_SIZE, cancelCrmWalkin, loadCrmAvailability, loadCrmQueue, loadFormVersion, loadPublishedForms, reassignCrmWalkin, takeOverCrmWalkin,
+  CRM_PAGE_SIZE, cancelCrmWalkin, loadCrmAvailability, loadCrmFranchiseForm, loadCrmQueue, loadFormVersion, loadPublishedForms, reassignCrmWalkin, takeOverCrmWalkin,
   saveCrmAvailability, saveCrmBranchPool, saveCrmFormBinding, saveCrmSettings,
-  type CrmQueueEntry, type CrmQueueFilters, type CrmWorkspaceInfo,
+  type CrmFormBinding, type CrmQueueEntry, type CrmQueueFilters, type CrmWorkspaceInfo,
 } from "./api";
 import { ReadState, formatPhone, indiaToday, resetCrmWorkspaceCache, useServerRead } from "./CrmShared";
 
@@ -284,45 +286,72 @@ export function AvailabilityPanel({ info }: { info: CrmWorkspaceInfo }) {
 }
 
 export function FormSetupPanel({ info, onSaved }: { info: CrmWorkspaceInfo; onSaved: () => void }) {
+  return (
+    <div className="space-y-6">
+      <ByFranchise section={`crm.${currentCrmStore()}.walkin_form`}>{(franchise, setup) => franchise
+        ? <FranchiseForm canCopy={!!setup?.can_switch} franchise={franchise} />
+        : <WalkinForm bound={info.walkin_form} onSaved={onSaved} />}</ByFranchise>
+      <NotBoughtFrom info={info} onSaved={onSaved} />
+    </div>
+  );
+}
+
+/** One franchise's walk-in form (0694). Duplicate makes its own form from the one it uses, ready to change in Forms Library. */
+function FranchiseForm({ franchise, canCopy }: { franchise: Readonly<{ id: string; name: string }>; canCopy: boolean }) {
+  const read = useServerRead(() => loadCrmFranchiseForm(franchise.id), [franchise.id]);
+  const [busy, setBusy] = useState(false);
+  const bound = read.data;
+  const duplicate = async () => {
+    if (!bound?.form_family_id) return;
+    setBusy(true);
+    try {
+      const copy = await copyFranchiseDefinition("form", bound.form_family_id, null, franchise.id);
+      await saveCrmFormBinding(copy.id, bound.field_map ?? {}, franchise.id);
+      resetCrmWorkspaceCache(); read.reload(); toast.success(`${copy.name} is now ${franchise.name}'s form. Change its questions in Forms Library.`);
+    } catch (caught) { toast.error(errorMessage(caught)); } finally { setBusy(false); }
+  };
+  return (
+    <ReadState error={read.error} hasData={!!bound} label="Loading the walk-in form" loading={read.loading} onRetry={read.reload}>
+      {bound ? <WalkinForm action={canCopy && bound.form_family_id ? <Button disabled={busy} onClick={() => void duplicate()} variant="secondary">{busy ? "Duplicating…" : `Duplicate for ${franchise.name}`}</Button> : null}
+        bound={bound} franchise={franchise} key={bound.form_family_id ?? ""} onSaved={read.reload} /> : null}
+    </ReadState>
+  );
+}
+
+function WalkinForm({ bound, onSaved, franchise = null, action = null }: { bound: CrmFormBinding; onSaved: () => void; franchise?: Readonly<{ id: string; name: string }> | null; action?: ReactNode }) {
   const forms = useServerRead(loadPublishedForms, []);
   const families = useMemo(() => {
     const seen = new Map<string, { id: string; familyId: string; name: string; version: number }>();
     for (const item of forms.data ?? []) if (!seen.has(item.familyId) || seen.get(item.familyId)!.version < item.version) seen.set(item.familyId, item);
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [forms.data]);
-  const [family, setFamily] = useState(info.walkin_form.form_family_id ?? "");
+  const [family, setFamily] = useState(bound.form_family_id ?? "");
   const chosen = families.find((item) => item.familyId === family) ?? null;
   const version = useServerRead(() => chosen ? loadFormVersion(chosen.id) : Promise.resolve(null), [chosen?.id]);
   const definition: FormTemplateDefinition | null = version.data?.definition ?? null;
   const [map, setMap] = useState<Record<string, string | readonly string[]>>({});
   useEffect(() => {
     if (!definition) return;
-    const current = family === info.walkin_form.form_family_id ? info.walkin_form.field_map ?? {} : {};
+    const current = family === bound.form_family_id ? bound.field_map ?? {} : {};
     setMap(suggestCrmFieldMap(definition, CRM_WALKIN_TARGETS, current));
-  }, [definition, family, info.walkin_form]);
+  }, [definition, family, bound]);
   const issues = definition ? checkCrmFormBinding(definition, map, CRM_WALKIN_TARGETS) : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [from, setFrom] = useState(info.not_bought_from);
 
   const saveBinding = async () => {
     setBusy(true); setError(null);
-    try { await saveCrmFormBinding(family, map); resetCrmWorkspaceCache(); toast.success("Walk-in form saved."); onSaved(); }
+    try { await saveCrmFormBinding(family, map, franchise?.id); resetCrmWorkspaceCache(); toast.success("Walk-in form saved."); onSaved(); }
     catch (caught) { setError(errorMessage(caught)); } finally { setBusy(false); }
   };
-  const saveFrom = async () => {
-    setBusy(true); setError(null);
-    try { await saveCrmSettings(from); resetCrmWorkspaceCache(); toast.success("Not Bought start date saved."); onSaved(); }
-    catch (caught) { setError(errorMessage(caught)); } finally { setBusy(false); }
-  };
-
   return (
     <div className="space-y-6">
       {error ? <Notice tone="danger">{error}</Notice> : null}
-      <Panel title="Walk-in form">
+      <Panel title={franchise ? `Walk-in form of ${franchise.name}` : "Walk-in form"}>
         <p className="mb-3 text-sm text-task-text-muted">
-          {info.walkin_form.configured ? <>Now: <span className="font-semibold text-task-text">{info.walkin_form.form_name}</span>. The newest published version is always used. CRM V1 and CRM V2 each have their own form.</> : "No form chosen yet: walk-ins can be registered, but the visit form cannot open."}
+          {bound.configured ? <>Now: <span className="font-semibold text-task-text">{bound.form_name}</span>. The newest published version is always used. CRM V1 and CRM V2 each have their own form.</> : "No form chosen yet: walk-ins can be registered, but the visit form cannot open."}
         </p>
+        {action ? <div className="mb-3">{action}</div> : null}
         <ReadState error={forms.error} hasData={!!forms.data} label="Loading forms" loading={forms.loading} onRetry={forms.reload}>
           <label className="block max-w-md"><span className="label">Forms Library form</span>
             <select className="field" onChange={(event) => setFamily(event.target.value)} value={family}>
@@ -360,6 +389,22 @@ export function FormSetupPanel({ info, onSaved }: { info: CrmWorkspaceInfo; onSa
           </ReadState>
         ) : null}
       </Panel>
+    </div>
+  );
+}
+
+function NotBoughtFrom({ info, onSaved }: { info: CrmWorkspaceInfo; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [from, setFrom] = useState(info.not_bought_from);
+  const saveFrom = async () => {
+    setBusy(true); setError(null);
+    try { await saveCrmSettings(from); resetCrmWorkspaceCache(); toast.success("Not Bought start date saved."); onSaved(); }
+    catch (caught) { setError(errorMessage(caught)); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      {error ? <Notice tone="danger">{error}</Notice> : null}
       <Panel title="Not Bought start date">
         <p className="mb-2 text-sm text-task-text-muted">The Not Bought list and lifecycle count visits from this day (India time).</p>
         <div className="flex flex-wrap items-end gap-2">
@@ -367,6 +412,6 @@ export function FormSetupPanel({ info, onSaved }: { info: CrmWorkspaceInfo; onSa
           <Button className="min-h-10" disabled={busy || !from || from === info.not_bought_from} onClick={() => void saveFrom()} variant="secondary">Save date</Button>
         </div>
       </Panel>
-    </div>
+    </>
   );
 }
