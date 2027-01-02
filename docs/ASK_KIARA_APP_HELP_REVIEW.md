@@ -764,7 +764,7 @@ Replaces the matching lines of 2026-12-22.
 - [ ] Users > **Edit** > **Section access** > **Store Intelligence**: **Nothing**, **Own performance**, **Alerts and chats of stores**, **Everything**, **Let the role decide**.
 - No new Kiara tool (chats stay out of Kiara) and no new permission: the choice writes **Open Store Intelligence**, **Review branch recordings**, **Follow chats live and get live alerts** and **See Store Intelligence analytics for every branch**.
 
-## 2 January 2027: Workflow Test Studio (0689)
+## 2 January 2027: Workflow Test Studio (0691)
 
 **Test workflow** replaces **Simulate** in the FMS builder. Check on screen:
 

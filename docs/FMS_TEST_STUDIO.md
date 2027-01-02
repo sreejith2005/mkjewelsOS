@@ -1,6 +1,6 @@
 # FMS Workflow Test Studio
 
-Migration 0689. **Test workflow** in the FMS builder runs a workflow, saved or not, step by step on the builder's own
+Migration 0691. **Test workflow** in the FMS builder runs a workflow, saved or not, step by step on the builder's own
 canvas. It replaced **Simulate**. Nothing live is created or changed.
 
 ## How a test runs
@@ -23,13 +23,13 @@ from it, so the studio does not have one.
 | Contract, states, coverage, checks | `packages/core/src/fms/testRun.ts` |
 | Data access | `packages/data/src/fms/testRuns.ts` |
 | Screens | `apps/web/src/features/fms/test/`, `execution` on `FmsGraphCanvas`, `testing` on `FormRenderer` |
-| Proof | `supabase/tests/0689_fms_workflow_test_studio.test.sql` |
+| Proof | `supabase/tests/0691_fms_workflow_test_studio.test.sql` |
 
 ## Why it cannot touch live work
 
 1. The copies belong to the role `fms_test_engine`. It has no INSERT, UPDATE, DELETE or TRUNCATE on any JewelOS table outside
    `fms_test`, no live sequence and no live function that could write. Supabase gives every role some rights in its platform
-   schemas (`net`, `cron`, `storage`); no copied function names those, and the 0689 test fails if one ever does. PostgreSQL refuses a live write, whatever a future
+   schemas (`net`, `cron`, `storage`); no copied function names those, and the 0691 test fails if one ever does. PostgreSQL refuses a live write, whatever a future
    function tries. The tester then reads "Stopped: this step tried to reach live data".
 2. Notifications, tasks, CRM capture, realtime, calendar and process-coordinator work come from triggers on the live tables.
    Those triggers are not copied. What they would do is recorded as `effect_simulated`.
@@ -71,7 +71,7 @@ who manage it; only the starter can continue it. Scenarios belong to the workflo
 - **A function:** nothing to do. End the migration with `select fms_test.rebuild_engine();` if you want the copy built then.
 - **A new table the engine writes:** add it to `fms_test.shadow_tables()` in the same migration. Until then tests stop at the boundary.
 - **A new trigger on a copied table:** add it to `fms_test.engine_triggers()` (part of how work runs) or
-  `fms_test.left_out_triggers()` (a side effect). The 0689 test fails until you do.
+  `fms_test.left_out_triggers()` (a side effect). The 0691 test fails until you do.
 - A rebuild ends tests that are open; their events stay readable.
 
 ## Limits
@@ -87,7 +87,7 @@ who manage it; only the starter can continue it. Scenarios belong to the workflo
 
 ## Release and undo
 
-Apply 0689 before the web release. It only adds: the published web version does not use it. Follow
+Apply 0691 before the web release. It only adds: the published web version does not use it. Follow
 `PRODUCTION_SWITCH_PLAYBOOK.md`. The role is created with `BYPASSRLS` (it reads reference tables across RLS inside functions that
 already authorised the tester); confirm in the dry run that the hosted `postgres` role may create it.
 

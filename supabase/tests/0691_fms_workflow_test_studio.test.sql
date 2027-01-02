@@ -1,4 +1,4 @@
--- Workflow Test Studio (0689): the copied engine behaves like the live one, writes nothing live, and is closed to others.
+-- Workflow Test Studio (0691): the copied engine behaves like the live one, writes nothing live, and is closed to others.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
