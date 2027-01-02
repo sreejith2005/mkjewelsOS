@@ -763,3 +763,16 @@ Replaces the matching lines of 2026-12-22.
 - [ ] **Team**: **Training**, **Ranking**. **Reports**: **Sales**, **Clients**, **Stores**; **Day by day**.
 - [ ] Users > **Edit** > **Section access** > **Store Intelligence**: **Nothing**, **Own performance**, **Alerts and chats of stores**, **Everything**, **Let the role decide**.
 - No new Kiara tool (chats stay out of Kiara) and no new permission: the choice writes **Open Store Intelligence**, **Review branch recordings**, **Follow chats live and get live alerts** and **See Store Intelligence analytics for every branch**.
+
+## 2 January 2027: Workflow Test Studio (0691)
+
+**Test workflow** replaces **Simulate** in the FMS builder. Check on screen:
+
+- [ ] **Test workflow** (phone: **Test**) opens **Step**, **Timeline**, **Results**, **Tests** beside the same canvas.
+- [ ] **Who starts the workflow**, **Start test**, **Submit test form**, **Test as employee**, **Mark as done**, **Approve** / **Reject** / **Request revision**, **Stop**, **Hold** / **Resume**, **Run again**, **New test**, **Replay**.
+- [ ] On a step: **Edit step**, **Test this step**, **Run until here**, **Pause here**; **Input**, **Output**, **Logic**, **Logs**, **JSON**.
+- [ ] Test clock: **+1 hour**, **+1 day**, **To due time**, **1 day late**.
+- [ ] **Tests**: **Save this input**, **Scenario name**, **Expected results**, **Add check**, **Save scenario**, **Run**, **Test history**.
+
+Kiara gets no read tool for test results: they are a builder's working notes, kept 30 days, and quoting them as facts about
+live work would mislead. Kiara explains the screens only.

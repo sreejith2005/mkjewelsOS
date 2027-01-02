@@ -1,6 +1,6 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { CheckSquare, CircleHelp, ClipboardPaste, Copy, CopyPlus, FileText, Flag, GitBranch, Hand, Info, Layers, LayoutGrid, Maximize, Merge, Minus, MousePointer2, Pencil, Plus, Repeat, Scissors, ShieldCheck, Trash2, Waypoints, X, Zap } from "@/components/icons";
-import { FMS_MIN_ZOOM as MIN_ZOOM, FMS_MAX_ZOOM as MAX_ZOOM, fmsFollowUpGroups, fmsWheelZoomFactor, routeFmsGraphEdges, fmsOutgoingStageKeys, hasFmsStageRouting, zoomFmsViewport, type FmsFlowDefinition, type FmsFormFieldRef, type FmsStageDefinition, type FmsViewport } from "@jewelos/core";
+import { AlertTriangle, Ban, CheckCircle2, CheckSquare, CircleHelp, ClipboardPaste, Copy, CopyPlus, FileText, Flag, GitBranch, Hand, Hourglass, Info, Layers, LayoutGrid, LoaderCircle, Maximize, Merge, Minus, MousePointer2, Pause, Pencil, Plus, Repeat, Scissors, ShieldCheck, SkipForward, Trash2, Waypoints, X, Zap } from "@/components/icons";
+import { FMS_MIN_ZOOM as MIN_ZOOM, FMS_MAX_ZOOM as MAX_ZOOM, fmsFollowUpGroups, fmsWheelZoomFactor, routeFmsGraphEdges, fmsOutgoingStageKeys, hasFmsStageRouting, zoomFmsViewport, FMS_TEST_NODE_LABELS, fmsTestRouteMatches, type FmsTestEdgeUse, type FmsTestNode, type FmsTestNodeState, type FmsFlowDefinition, type FmsFormFieldRef, type FmsStageDefinition, type FmsViewport } from "@jewelos/core";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { fmsCanvasOvershoot, fmsGraphEdges, fmsStageSummary, fmsTimingSummary, layoutFmsDefinition, type FmsGraphEdge, type FmsGraphPosition } from "./graph";
@@ -32,6 +32,7 @@ const appearance: Record<FmsStageDefinition["type"], { Icon: typeof CheckSquare;
 
 /** Short outcome words for the End Node badge; the full outcome is on the summary line. */
 const END_BADGE: Readonly<Record<string, string>> = { won: "Won", lost: "Lost", do_not_contact: "No contact", other: "Other" };
+const IDLE_NODE: FmsTestNode = { state: "idle", visits: 0 };
 const clamp = (value: number, minimum: number, maximum: number) => Math.min(maximum, Math.max(minimum, value));
 const edgeId = (edge: FmsGraphEdge) => `${edge.from}->${edge.to}:${edge.ruleId ?? "default"}`;
 
@@ -61,6 +62,24 @@ const WHEEL_EXEMPT = "input, select, textarea, [data-canvas-scroll]";
 const readTipSeen = () => { try { return window.localStorage.getItem(TIP_KEY) === "1"; } catch { return true; } };
 const writeTipSeen = () => { try { window.localStorage.setItem(TIP_KEY, "1"); } catch { /* storage unavailable: the tip simply shows again */ } };
 
+/** What a test has done so far, taken from its events (fmsTestNodes, fmsTestRoutes). */
+export type FmsCanvasExecution = Readonly<{ nodes: ReadonlyMap<string, FmsTestNode>; routes: readonly FmsTestEdgeUse[]; pauseAt?: ReadonlySet<string> | undefined }>;
+
+const executionStyle: Readonly<Record<FmsTestNodeState, { Icon: typeof CheckSquare; card: string; chip: string }>> = {
+  idle: { Icon: Minus, card: "", chip: "" },
+  queued: { Icon: Hourglass, card: "border-dashed border-gold/70", chip: "text-gold-secondary" },
+  running: { Icon: LoaderCircle, card: "border-gold outline outline-2 outline-offset-2 outline-gold/60 animate-pulse", chip: "text-gold-secondary" },
+  awaiting_input: { Icon: FileText, card: "border-2 border-warning", chip: "text-warning" },
+  awaiting_approval: { Icon: ShieldCheck, card: "border-2 border-warning", chip: "text-warning" },
+  waiting_branches: { Icon: Merge, card: "border-2 border-dashed border-warning", chip: "text-warning" },
+  completed: { Icon: CheckCircle2, card: "border-2 border-success", chip: "text-success" },
+  failed: { Icon: AlertTriangle, card: "border-2 border-danger", chip: "text-danger" },
+  skipped: { Icon: SkipForward, card: "border-dashed border-soft-grey/50 opacity-70", chip: "text-soft-grey" },
+  on_hold: { Icon: Pause, card: "border-2 border-dashed border-warning", chip: "text-warning" },
+  cancelled: { Icon: Ban, card: "border-soft-grey/50 opacity-70", chip: "text-soft-grey" },
+  ended: { Icon: Flag, card: "border-2 border-success", chip: "text-success" },
+};
+
 type CanvasProps = Readonly<{
   definition: FmsFlowDefinition;
   /** The linked Forms' questions, so a route edge reads as its question and answer labels. */
@@ -88,12 +107,17 @@ type CanvasProps = Readonly<{
   onMove: (positions: Readonly<Record<string, FmsGraphPosition>>) => void;
   /** Opens the route's full editor: the source step's settings, focused on that route. */
   onEditRoute?: ((from: string, ruleId: string | undefined) => void) | undefined;
+  /** A workflow test is shown (0691): steps and connections carry its recorded state, and the canvas cannot be edited. */
+  execution?: FmsCanvasExecution | undefined;
+  /** The person moved the canvas themselves, so following the test should stop. */
+  onNavigate?: (() => void) | undefined;
   /** Fill the parent workspace edge to edge (desktop builder) instead of the bounded card. */
   fill?: boolean;
 }>;
 
 export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function FmsGraphCanvas(props, handleRef) {
-  const { definition, formFields, selectedKeys, onSelectionChange, inspectedKey, focusRequest, invalidKeys, fill = false } = props;
+  const { definition, formFields, selectedKeys, onSelectionChange, inspectedKey, focusRequest, invalidKeys, fill = false, execution } = props;
+  const observing = !!execution;
   /** Handlers change on every builder render; cards read them through a ref so they never re-render for it. */
   const actions = useRef(props);
   actions.current = props;
@@ -243,6 +267,7 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
     const onWheel = (event: WheelEvent) => {
       if ((event.target as HTMLElement | null)?.closest?.(WHEEL_EXEMPT)) return;
       event.preventDefault();
+      actions.current.onNavigate?.();
       pending.factor *= fmsWheelZoomFactor(event, viewport.clientHeight);
       pending.clientX = event.clientX; pending.clientY = event.clientY;
       if (pending.frame !== null) return;
@@ -269,6 +294,8 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
       if (!fmsShortcutContext(event.target, viewportRef.current)) return;
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
+      // A shown test is a record: no shortcut may change the workflow behind it.
+      if (actions.current.execution && (command || ["Delete", "Backspace"].includes(event.key))) return;
       const run = (name: FmsCanvasCommand) => { event.preventDefault(); actions.current.onCommand(name, { anchor: lastPointerWorld.current ?? undefined }); };
       if (event.key === " " && !command) { event.preventDefault(); if (!spaceRef.current) { spaceRef.current = true; setSpaceDown(true); } return; }
       if (command && key === "z") { run(event.shiftKey ? "redo" : "undo"); return; }
@@ -305,7 +332,7 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
     const onKeyUp = (event: KeyboardEvent) => { if (event.key === " " && spaceRef.current) { spaceRef.current = false; setSpaceDown(false); } };
     const onBlur = () => { spaceRef.current = false; setSpaceDown(false); };
     const onPaste = (event: ClipboardEvent) => {
-      if (!fmsShortcutContext(event.target, viewportRef.current)) return;
+      if (actions.current.execution || !fmsShortcutContext(event.target, viewportRef.current)) return;
       if (pastePending !== null) { window.clearTimeout(pastePending); pastePending = null; }
       event.preventDefault();
       actions.current.onCommand("paste", { anchor: lastPointerWorld.current ?? undefined, text: event.clipboardData?.getData("text/plain") ?? undefined });
@@ -333,7 +360,7 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
     const [first, second] = [...pointersRef.current.values()];
     const rect = viewportRef.current?.getBoundingClientRect();
     if (!first || !second || !rect) return;
-    cancelLongPress();
+    cancelLongPress(); actions.current.onNavigate?.();
     dragRef.current = null; setConnecting(null); setDropTarget(null); setMarquee(null); setMarqueeKeys(null); marqueeKeysRef.current = null; setOffsets({});
     const midX = (first.x + second.x) / 2 - rect.left; const midY = (first.y + second.y) / 2 - rect.top;
     pinchRef.current = { distance: Math.max(1, Math.hypot(first.x - second.x, first.y - second.y)), zoom, worldX: (midX - pan.x) / zoom, worldY: (midY - pan.y) / zoom };
@@ -361,6 +388,7 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
       return;
     }
     const edgeHit = target.closest<SVGElement>("[data-edge-hit]")?.dataset.edgeHit;
+    if (edgeHit && observing) { dragRef.current = null; return; }
     if (edgeHit) { setSelectedEdge(edgeHit); setEdgeInfo(false); setHoveredEdge(edgeHit); dragRef.current = null; return; }
     setSelectedEdge(null);
     const handle = target.closest<HTMLElement>("[data-node-output]");
@@ -375,6 +403,7 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
     if (card?.dataset.nodeKey && event.button === 0) {
       const key = card.dataset.nodeKey;
       const world = toWorld(event.clientX, event.clientY);
+      if (observing) { dragRef.current = { kind: "node", keys: [], origins: new Map(), worldX: world.x, worldY: world.y, moved: false, primary: key, additive: false }; return; }
       // While choosing a route's new destination, the click picks the step on release.
       if (retarget) { dragRef.current = { kind: "node", keys: [], origins: new Map(), worldX: world.x, worldY: world.y, moved: false, primary: key, additive: false }; return; }
       const additive = event.shiftKey || event.ctrlKey || event.metaKey;
@@ -398,7 +427,7 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
       return;
     }
     if (event.button !== 0) return;
-    if (mode === "hand") { beginPan(event.clientX, event.clientY); return; }
+    if (mode === "hand" || observing) { beginPan(event.clientX, event.clientY); return; }
     const world = toWorld(event.clientX, event.clientY);
     dragRef.current = { kind: "marquee", additive: event.shiftKey || event.ctrlKey || event.metaKey, base: actions.current.selectedKeys, startX: world.x, startY: world.y, moved: false };
   };
@@ -408,7 +437,7 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
     if (!drag) return;
     if (drag.kind === "pan") {
       const moved = drag.moved || Math.hypot(clientX - drag.pointerX, clientY - drag.pointerY) >= DRAG_THRESHOLD;
-      if (moved !== drag.moved) dragRef.current = { ...drag, moved };
+      if (moved !== drag.moved) { dragRef.current = { ...drag, moved }; actions.current.onNavigate?.(); }
       setCamera((current) => ({ ...current, x: drag.panX + (clientX - drag.pointerX), y: drag.panY + (clientY - drag.pointerY) }));
       return;
     }
@@ -539,6 +568,7 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
     const target = event.target as HTMLElement;
     if (target.closest("[data-canvas-control]") || target.closest("input, textarea, select")) return;
     event.preventDefault();
+    if (observing) return;
     const rect = viewportRef.current?.getBoundingClientRect();
     const local = { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
     const world = toWorld(event.clientX, event.clientY);
@@ -557,14 +587,14 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
   const viewportWidth = viewportRef.current?.clientWidth ?? 0;
   const toScreen = (point: FmsGraphPosition) => ({ x: pan.x + point.x * zoom, y: pan.y + point.y * zoom });
   /** The bulk toolbar sits just above the selection, kept inside the canvas. */
-  const selectionBar = selectedKeys.length > 1 || (selectedKeys.length === 1 && isPhone && mode === "select") ? (() => {
+  const selectionBar = observing ? null : selectedKeys.length > 1 || (selectedKeys.length === 1 && isPhone && mode === "select") ? (() => {
     const points = selectedKeys.map((key) => positionMap.get(key)).filter((point): point is FmsGraphPosition => !!point);
     if (!points.length) return null;
     const left = toScreen({ x: Math.min(...points.map((point) => point.x)), y: Math.min(...points.map((point) => point.y)) });
     const right = toScreen({ x: Math.max(...points.map((point) => point.x + NODE_WIDTH)), y: 0 });
     return { x: clamp((left.x + right.x) / 2, 120, Math.max(120, viewportWidth - 120)), y: Math.max(56, left.y - 12) };
   })() : null;
-  const edgePopover = edgeDetails && !connecting ? (() => {
+  const edgePopover = edgeDetails && !connecting && !observing ? (() => {
     const route = routeById.get(edgeId(edgeDetails));
     if (!route) return null;
     const point = toScreen(route.label);
@@ -599,10 +629,10 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
       <span className="hidden min-w-11 place-items-center text-xs text-champagne sm:grid">{Math.round(zoom * 100)}%</span>
       <button aria-label="Zoom in" className="rounded p-2 text-gold-secondary hover:bg-gold/10 max-md:p-2.5" onClick={() => zoomAt(ZOOM_STEP)} title="Zoom in" type="button"><Plus className="size-4" /></button>
       <button aria-label="Fit workflow to view" className="rounded p-2 text-gold-secondary hover:bg-gold/10 max-md:p-2.5" onClick={fitView} title="Fit workflow (1)" type="button"><Maximize className="size-4" /></button>
-      <button aria-label="Auto-arrange workflow" className="hidden rounded p-2 text-gold-secondary hover:bg-gold/10 sm:block" onClick={() => { setOffsets({}); actions.current.onMove(Object.fromEntries(layout)); }} title="Auto-arrange" type="button"><LayoutGrid className="size-4" /></button>
-      <button aria-expanded={tipOpen} aria-label="Canvas tips" className={cn("rounded p-2 text-gold-secondary hover:bg-gold/10 max-md:p-2.5", tipOpen && "bg-gold/15")} onClick={() => setTipOpen((open) => !open)} title="Tips" type="button"><CircleHelp className="size-4" /></button>
+      {observing ? null : <button aria-label="Auto-arrange workflow" className="hidden rounded p-2 text-gold-secondary hover:bg-gold/10 sm:block" onClick={() => { setOffsets({}); actions.current.onMove(Object.fromEntries(layout)); }} title="Auto-arrange" type="button"><LayoutGrid className="size-4" /></button>}
+      {observing ? null : <button aria-expanded={tipOpen} aria-label="Canvas tips" className={cn("rounded p-2 text-gold-secondary hover:bg-gold/10 max-md:p-2.5", tipOpen && "bg-gold/15")} onClick={() => setTipOpen((open) => !open)} title="Tips" type="button"><CircleHelp className="size-4" /></button>}
     </div>
-    {tipOpen ? <div className="absolute left-3 top-3 z-30 flex max-w-[min(26rem,calc(100%-1.5rem))] items-start gap-2 rounded-xl border border-gold/25 bg-charcoal/95 px-3 py-2 text-xs leading-relaxed text-soft-grey shadow-xl max-sm:top-16" data-canvas-control role="note">
+    {tipOpen && !observing ? <div className="absolute left-3 top-3 z-30 flex max-w-[min(26rem,calc(100%-1.5rem))] items-start gap-2 rounded-xl border border-gold/25 bg-charcoal/95 px-3 py-2 text-xs leading-relaxed text-soft-grey shadow-xl max-sm:top-16" data-canvas-control role="note">
       <MousePointer2 aria-hidden className="mt-0.5 size-3.5 shrink-0 text-gold-secondary" />
       <p className="min-w-0">{isPhone
         ? "Tap a step to edit it · pinch to zoom · drag to move around · switch to Select, then press and hold steps to pick several"
@@ -626,10 +656,12 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
             const label = `${route.isReturn ? "↩ " : ""}${edge.label ?? (route.isReturn ? "Return" : "")}`;
             const maxLabelChars = Math.max(5, Math.floor((labelWidth - 16) / 6.4));
             const description = `${route.isReturn ? "Return: " : ""}${nameOf(edge.from)} → ${nameOf(edge.to)}${edge.label ? `: ${edge.label}` : ""}`;
-            return <g className={edge.kind === "branch" ? "text-danger" : edge.kind === "parallel" ? "text-champagne" : "text-gold-secondary"} key={id}>
-              <path aria-label={description} aria-pressed={selectedRoute} role="button" tabIndex={0} className="cursor-pointer" d={path} data-edge-hit={id} fill="none" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); setSelectedEdge(id); setEdgeInfo(false); } }} onPointerEnter={() => setHoveredEdge(id)} onPointerLeave={(event) => { if (event.pointerType === "mouse") setHoveredEdge((current) => current === id ? null : current); }} stroke="transparent" strokeLinecap="round" strokeWidth={EDGE_HIT_PX / zoom} style={{ pointerEvents: "stroke" }}><title>{description}</title></path>
+            const used = execution?.routes.find((item) => fmsTestRouteMatches(edge, item));
+            return <g className={used ? "text-success" : execution ? "text-soft-grey" : edge.kind === "branch" ? "text-danger" : edge.kind === "parallel" ? "text-champagne" : "text-gold-secondary"} data-test-route={used ? "taken" : undefined} key={id} opacity={execution && !used ? 0.45 : undefined}>
+              <path aria-label={used ? `${description}. Taken${used.count > 1 ? ` ${used.count} times` : ""} in this test` : description} aria-pressed={selectedRoute} role="button" tabIndex={0} className="cursor-pointer" d={path} data-edge-hit={id} fill="none" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); setSelectedEdge(id); setEdgeInfo(false); } }} onPointerEnter={() => setHoveredEdge(id)} onPointerLeave={(event) => { if (event.pointerType === "mouse") setHoveredEdge((current) => current === id ? null : current); }} stroke="transparent" strokeLinecap="round" strokeWidth={EDGE_HIT_PX / zoom} style={{ pointerEvents: "stroke" }}><title>{description}</title></path>
               {selectedRoute ? <path className="pointer-events-none" d={path} fill="none" stroke="currentColor" strokeOpacity={0.25} strokeWidth={8 / zoom} /> : null}
-              <path className="pointer-events-none" d={path} fill="none" markerEnd="url(#fms-arrow)" stroke="currentColor" strokeDasharray={edge.kind === "parallel" ? "4 4" : undefined} strokeOpacity={active ? 1 : selectedEdge ? 0.2 : connected ? 0.95 : 0.7} strokeWidth={selectedRoute ? 2.75 : active ? 2.25 : 1.8} />
+              <path className="pointer-events-none" d={path} fill="none" markerEnd="url(#fms-arrow)" stroke="currentColor" strokeDasharray={edge.kind === "parallel" ? "4 4" : undefined} strokeOpacity={active ? 1 : selectedEdge ? 0.2 : connected ? 0.95 : 0.7} strokeWidth={used ? 2.5 : selectedRoute ? 2.75 : active ? 2.25 : 1.8} />
+              {used?.last ? <path className="fms-test-flow pointer-events-none" d={path} fill="none" stroke="rgb(var(--color-charcoal))" strokeDasharray="3 15" strokeLinecap="round" strokeWidth={2} /> : null}
               {label ? <g className="pointer-events-none" opacity={selectedEdge && !selectedRoute ? 0.35 : 1}><rect fill="rgb(var(--color-charcoal))" height="18" rx="9" stroke="currentColor" strokeOpacity={selectedRoute ? 1 : 0.4} strokeWidth={selectedRoute ? 1.5 : 1} width={labelWidth} x={midX - labelWidth / 2} y={midY - 9} /><text fill="currentColor" fontSize="11" fontWeight={selectedRoute ? 600 : 400} textAnchor="middle" x={midX} y={midY + 4}>{label.length > maxLabelChars ? `${label.slice(0, maxLabelChars - 1)}…` : label}</text></g> : null}
               {selectedRoute ? <circle className="pointer-events-auto cursor-crosshair" cx={route.end.x - 10} cy={route.end.y} data-edge-from={edge.from} data-edge-rule={edge.ruleId ?? ""} data-edge-to={edge.to} fill="rgb(var(--color-charcoal))" r="7" stroke="currentColor" strokeWidth="2"><title>Drag to move this connection onto another step</title></circle> : null}
             </g>;
@@ -644,7 +676,9 @@ export const FmsGraphCanvas = forwardRef<FmsCanvasHandle, CanvasProps>(function 
             actions={actions}
             dropTarget={dropTarget === stage.key}
             endCount={stage.type === "end" ? props.endCounts?.get(stage.key) : undefined}
+            execution={execution ? execution.nodes.get(stage.key) ?? IDLE_NODE : undefined}
             followUp={followUpLabels.get(stage.key)}
+            pauseHere={execution?.pauseAt?.has(stage.key) ?? false}
             highlighted={edgeDetails?.from === stage.key || edgeDetails?.to === stage.key || retarget?.from === stage.key}
             inspected={stage.key === inspectedKey}
             invalid={invalidKeys.has(stage.key)}
@@ -714,12 +748,14 @@ function MenuItem({ icon: Icon, label, shortcut, onClick, danger = false }: { ic
  * One workflow step. Memoised on its own data and position, so dragging one
  * step or panning re-renders only what moved, even in a 100-step workflow.
  */
-const StageCard = memo(function StageCard({ stage, x, y, selected, inspected, highlighted, invalid, dropTarget, isFirst, actions, endCount, followUp }: {
-  stage: FmsStageDefinition; x: number; y: number; selected: boolean; inspected: boolean; highlighted: boolean; invalid: boolean; dropTarget: boolean; isFirst: boolean; endCount?: number | undefined;
+const StageCard = memo(function StageCard({ stage, x, y, selected, inspected, highlighted, invalid, dropTarget, isFirst, actions, endCount, followUp, execution, pauseHere = false }: {
+  stage: FmsStageDefinition; x: number; y: number; selected: boolean; inspected: boolean; highlighted: boolean; invalid: boolean; dropTarget: boolean; isFirst: boolean; endCount?: number | undefined; execution?: FmsTestNode | undefined; pauseHere?: boolean;
   followUp?: Readonly<{ chip: string; title: string }> | undefined;
   actions: Readonly<{ current: Pick<CanvasProps, "onDuplicate" | "onDelete" | "onAddAfter"> }>;
 }) {
   const item = appearance[stage.type];
+  const shown = execution ? executionStyle[execution.state] : null;
+  const shownLabel = execution ? `${FMS_TEST_NODE_LABELS[execution.state]}${execution.visits > 1 ? `, visit ${execution.visits}` : ""}${execution.overdue ? ", overdue" : execution.late ? ", late" : ""}` : null;
   const canOutput = stage.type !== "end";
   const canAppend = !["end", "branch", "parallel_start"].includes(stage.type);
   const isLeaf = fmsOutgoingStageKeys(stage).length === 0 && stage.type !== "end";
@@ -731,7 +767,7 @@ const StageCard = memo(function StageCard({ stage, x, y, selected, inspected, hi
   // An End Node is a terminal outcome: coloured by its outcome, with an incoming handle only.
   const endStyle = stage.type === "end" ? FMS_OUTCOME_STYLE[stage.sla.terminal?.outcome ?? "other"] ?? FMS_OUTCOME_STYLE.other : null;
   return <article
-    aria-label={stage.name || "Untitled stage"}
+    aria-label={`${stage.name || "Untitled stage"}${shownLabel ? `. ${shownLabel}` : ""}`}
     aria-selected={selected}
     className={cn(
       "absolute cursor-grab select-none rounded-xl border p-3 text-left shadow-lg transition-colors active:cursor-grabbing",
@@ -740,8 +776,10 @@ const StageCard = memo(function StageCard({ stage, x, y, selected, inspected, hi
       endStyle && (selected || inspected || highlighted) && "rounded-3xl border-2",
       invalid && "border-danger",
       dropTarget && "border-success outline outline-2 outline-success",
+      shown && !selected && !inspected && shown.card, shown && (selected || inspected) && "border-2", execution?.state === "idle" && "opacity-60",
     )}
     data-node-key={stage.key}
+    data-test-state={execution?.state}
     style={{ height: NODE_HEIGHT, left: x, top: y, width: NODE_WIDTH }}
   >
     {isFirst ? <span className="pointer-events-none absolute -top-7 left-0 rounded-md border border-gold/30 bg-charcoal px-2 py-1 text-xs font-semibold text-gold-secondary">Starts here</span> : null}
@@ -753,21 +791,22 @@ const StageCard = memo(function StageCard({ stage, x, y, selected, inspected, hi
         : followUp ? <span className="inline-flex min-w-0 items-center gap-1 whitespace-nowrap rounded-full border border-gold/30 px-2 py-0.5 text-xs font-semibold text-gold-secondary" data-testid="fms-follow-up-chip" title={followUp.title}><Repeat className="size-3 shrink-0" />{followUp.chip}</span>
         : badge ? <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold", item.className)}><item.Icon className="size-3" />{badge}</span> : <item.Icon aria-hidden className="size-4 text-gold-secondary" />}
       {endStyle && endCount !== undefined ? <span className="rounded-full border border-gold/30 bg-charcoal px-2 py-0.5 text-xs font-semibold tabular-nums text-white" title="Finished workflows that reached this ending">{endCount}</span> : null}
-      <span className="flex gap-0.5" data-canvas-control>
+      {shown && execution ? execution.state === "idle" ? null : <span className={cn("inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold", shown.chip)} title={shownLabel ?? undefined}><shown.Icon aria-hidden className="size-4" />{execution.visits > 1 ? `×${execution.visits}` : null}</span> : <span className="flex gap-0.5" data-canvas-control>
         <button aria-label={`Duplicate ${stage.name}`} className="rounded p-1 text-soft-grey hover:bg-gold/10 hover:text-gold-secondary" onClick={() => actions.current.onDuplicate(stage.key)} title="Duplicate" type="button"><Copy className="size-3.5" /></button>
         <button aria-label={`Delete ${stage.name}`} className="rounded p-1 text-soft-grey hover:bg-danger/10 hover:text-danger" onClick={() => actions.current.onDelete(stage.key)} title="Delete" type="button"><Trash2 className="size-3.5" /></button>
-      </span>
+      </span>}
     </div>
     <span className="block truncate text-sm font-semibold text-white" title={stage.sla.pipelineName ? `${stage.sla.pipelineName} / ${stage.name}` : stage.name}>{stage.sla.pipelineName ? `${stage.sla.pipelineName} / ` : ""}{stage.name || "Untitled stage"}</span>
-    <span className="mt-1 block truncate text-xs text-soft-grey">{fmsStageSummary(stage)} &middot; {fmsTimingSummary(stage)}</span>
-    {invalid ? <span className="mt-1 block truncate text-xs font-medium text-danger">Needs attention</span> : null}
+    <span className="mt-1 block truncate text-xs text-soft-grey">{execution && execution.state !== "idle" ? execution.reason ?? `${shownLabel}${execution.people ? ` · ${execution.people}` : ""}` : <>{fmsStageSummary(stage)} &middot; {fmsTimingSummary(stage)}</>}</span>
+    {pauseHere ? <span className="absolute -top-7 right-0 inline-flex items-center gap-1 rounded-md border border-warning/40 bg-charcoal px-2 py-1 text-xs font-semibold text-warning"><Pause aria-hidden className="size-3" />Pauses here</span> : null}
+    {invalid && !execution ? <span className="mt-1 block truncate text-xs font-medium text-danger">Needs attention</span> : null}
     <span aria-hidden="true" className="pointer-events-none absolute -left-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 border-charcoal bg-gold/70" />
-    {canOutput ? <button
+    {canOutput && !execution ? <button
       aria-label={`Drag to connect ${stage.name} to another step`}
       className="absolute -right-4 top-1/2 grid size-8 -translate-y-1/2 cursor-crosshair place-items-center rounded-full"
       data-node-output={stage.key}
       type="button"
     ><span className={cn("size-4 rounded-full border-2 border-charcoal shadow transition hover:scale-125", routed ? "bg-danger" : "bg-gold")} /></button> : null}
-    {canAppend ? <button aria-label={`Add next step after ${stage.name}`} className="absolute -right-14 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-gold/40 bg-charcoal text-gold-secondary shadow transition hover:bg-gold hover:text-on-gold" data-canvas-control onClick={() => actions.current.onAddAfter(stage.key)} type="button"><Plus className="size-4" /></button> : null}
+    {canAppend && !execution ? <button aria-label={`Add next step after ${stage.name}`} className="absolute -right-14 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-gold/40 bg-charcoal text-gold-secondary shadow transition hover:bg-gold hover:text-on-gold" data-canvas-control onClick={() => actions.current.onAddAfter(stage.key)} type="button"><Plus className="size-4" /></button> : null}
   </article>;
 });

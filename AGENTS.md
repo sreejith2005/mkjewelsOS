@@ -29,6 +29,7 @@ maintained documents:
 | `docs/ASK_KIARA_APP_HELP_REVIEW.md`, `docs/ASK_KIARA_PRODUCTION_TESTING.md` | Kiara's app-help content and owner test guide |
 | `docs/architecture/` | Hosted data inventory and franchise scope |
 | `docs/FMS_AI_ASSISTANT.md`, `docs/FMS_FOLLOW_UP_GROUPS.md`, `docs/FMS_SHEET_WORKFLOWS.md`, `docs/FMS_DATA_MIGRATION.md`, `docs/LEAVE_APPLICATIONS.md` | Feature notes still in use |
+| `docs/FMS_TEST_STUDIO.md` | Workflow Test Studio: how a test runs the live engine in an isolated schema, what a migration that changes FMS functions, tables or triggers must do, access, limits, rollback |
 | `docs/RECORDING_PILOT.md`, `docs/STORE_INTELLIGENCE_ACTIVATION_RUNBOOK.md` | Store Intelligence: recording rules; the owner's steps from release to daily use (AWS server in `services/recorder/deploy`, secrets, first recording, changing models, costs) |
 | `docs/REPORTS.md` | Reports catalogue, data sources and every KPI formula |
 | `docs/TASK_COUNTS.md` | Task counts: the one counting rule, what Today and All time mean, why two screens can differ, the read-only check script, FMS deletion from Task Control |
@@ -447,7 +448,7 @@ Authorization:
 - Add deferred-response regression tests for loading dependencies you change.
   Check desktop and phone navigation, slow/failing optional requests, and saves.
 - After the production build run `pnpm.cmd check:web-performance`. CI enforces
-  gzip budgets: startup JS/CSS 300 KiB, each JS chunk 280 KiB, total JS 1540 KiB (raised by the owner from 1420 to 1520 on 2026-12-22 for the premium design, and to 1540 on 2027-01-02 for FMS Data migration).
+  gzip budgets: startup JS/CSS 300 KiB, each JS chunk 280 KiB. Total JS is printed but has no limit (removed by the owner on 2027-01-02).
   Do not raise budgets to make a regression pass; investigate the import graph.
   Bundle checks do not prove authenticated API/database or interaction timing.
 

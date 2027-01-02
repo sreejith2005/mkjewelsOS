@@ -10,15 +10,7 @@ export function stableFmsJson(value: unknown): string {
   return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableFmsJson(item)}`).join(",")}}`;
 }
 
-/**
- * A short, stable content fingerprint of a normalized definition. It detects
- * "the draft changed while the assistant was working"; it is not a security hash.
- * Builder-only questionnaire metadata is left out, so a server compiled with an
- * older normalizer that drops it still produces the same fingerprint.
- */
-export function fmsDefinitionFingerprint(definition: FmsFlowDefinition): string {
-  const normalized = normalizeFmsDefinition(definition);
-  const text = stableFmsJson({ ...normalized, stages: normalized.stages.map(({ sla: { questionnaire: _questionnaire, ...sla }, ...stage }) => ({ ...stage, sla })) });
+export function hashFmsText(text: string): string {
   // cyrb53: two 32-bit lanes, enough to make accidental collisions negligible.
   let h1 = 0xdeadbeef; let h2 = 0x41c6ce57;
   for (let index = 0; index < text.length; index += 1) {
@@ -28,6 +20,18 @@ export function fmsDefinitionFingerprint(definition: FmsFlowDefinition): string 
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return `fms1-${(h2 >>> 0).toString(16).padStart(8, "0")}${(h1 >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+/**
+ * A short, stable content fingerprint of a normalized definition. It detects
+ * "the draft changed while the assistant was working"; it is not a security hash.
+ * Builder-only questionnaire metadata is left out, so a server compiled with an
+ * older normalizer that drops it still produces the same fingerprint.
+ */
+export function fmsDefinitionFingerprint(definition: FmsFlowDefinition): string {
+  const normalized = normalizeFmsDefinition(definition);
+  const text = stableFmsJson({ ...normalized, stages: normalized.stages.map(({ sla: { questionnaire: _questionnaire, ...sla }, ...stage }) => ({ ...stage, sla })) });
+  return hashFmsText(text);
 }
 
 export type FmsStageChange = Readonly<{ field: string; label: string; before: string; after: string }>;

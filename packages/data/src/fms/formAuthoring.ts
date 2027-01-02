@@ -1,5 +1,5 @@
-import { resolveFormOptions, type FormTemplateDefinition, type FmsFlowDefinition } from "@jewelos/core";
-import { loadForms, loadFormDynamicOptions, loadTaskForms } from "../forms/api";
+import type { FmsFlowDefinition } from "@jewelos/core";
+import { loadForms, loadFormDynamicOptions } from "../forms/api";
 export type FmsFormAuthoringAction = "create" | "edit" | "preview" | "published";
 export type FmsFormAuthoringTarget = Readonly<{ flowId: string; stageKey: string; action: FmsFormAuthoringAction; formTemplateId?: string | undefined }>;
 
@@ -23,12 +23,4 @@ export async function loadFmsFormAuthoring(target: FmsFormAuthoringTarget) {
     : pinned;
   if (target.action === "published" && !bundle) throw new Error("This Form has no published version.");
   return { bundle, dynamicOptions };
-}
-
-export async function loadFmsSimulationForms(definition: FmsFlowDefinition): Promise<Readonly<Record<string, FormTemplateDefinition>>> {
-  const ids = [...new Set(definition.stages.flatMap(stage => stage.formTemplateId ? [stage.formTemplateId] : []))];
-  if (!ids.length) return {};
-  const [forms, options] = await Promise.all([loadTaskForms(ids, []), loadFormDynamicOptions()]);
-  if (ids.some(id => !forms.bundles.some(form => form.id === id))) throw new Error("A linked Form is unavailable in your authorized scope. Refresh the workflow before simulating.");
-  return Object.fromEntries(forms.bundles.map(form => [form.id, resolveFormOptions({ name: form.name, description: form.description ?? undefined, sections: form.sections, fields: form.fields }, options.masters)]));
 }

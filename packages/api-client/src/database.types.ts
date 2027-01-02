@@ -1,3 +1,4 @@
+import type { FmsTestFunctions } from "@jewelos/core";
 import type { CallingFunctions } from "@jewelos/core/calling/rpc";
 import type { CustomerMasterFunctions } from "@jewelos/core";
 import type { MarketingFunctions } from "@jewelos/core/marketing/rpc";
@@ -9680,7 +9681,7 @@ export type Database = {
         ]
       }
     }
-    Functions: CustomerMasterFunctions & MarketingFunctions & CallingFunctions & {
+    Functions: CustomerMasterFunctions & MarketingFunctions & CallingFunctions & FmsTestFunctions & {
       append_fms_upload_rows: {
         Args: { p_batch_id: string; p_first_row: number; p_rows: Json }
         Returns: number

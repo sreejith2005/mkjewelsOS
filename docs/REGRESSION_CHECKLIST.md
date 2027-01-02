@@ -257,7 +257,12 @@ and at phone width (also inside the Android app).
       draft**, reload the page: the step shows "Unpublished changes" and
       **Continue editing** reopens it. **Use in workflow**: the step pins the
       new published version and its question appears in **Add condition**.
-- [ ] Simulate Yes -> Proposal / No -> Follow-up on that question.
+- [ ] **Test workflow** with Yes -> Proposal, then a new test with
+      No -> Follow-up: only the crossed connection turns green, and Tasks,
+      Notifications, Forms submissions and Clients show nothing new.
+- [ ] While a test is open the canvas cannot be edited; **Close test** returns
+      to the draft with the same undo history and "Unsaved changes" state.
+- [ ] Reload during a test, reopen it and press **Continue**.
 - [ ] **Edit a copy** of a Forms Library form on a step: the library form and
       other workflows using it are unchanged.
 - [ ] **Import section** (copy) from a three-section Form: only that section

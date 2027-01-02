@@ -63,6 +63,7 @@ export const FEATURE_REGISTRY: readonly FeatureNode[] = [
   node("fms_builder.runs", "fms_builder", "Runs"),
   node("fms_builder.ai_assistant", "fms_builder", "AI assistant"),
   node("fms_builder.data_migration", "fms_builder", "Data migration", true),
+  node("fms_builder.test_studio", "fms_builder", "Test workflow", true),
   node("notifications.inbox", "notifications", "Inbox"),
   node("notifications.reminders", "notifications", "Reminders", true),
   node("notifications.templates", "notifications", "Templates", true),

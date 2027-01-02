@@ -1,7 +1,6 @@
 import { upgradeFmsAssignmentContract } from "@jewelos/core";
-import { FmsSimulation } from "./FmsSimulation";
 import { suggestFmsAssignment } from "@jewelos/core";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDownUp, ArrowLeft, CheckCircle2, ChevronDown, FileText, FlaskConical, PanelLeftOpen, Plus, Redo2, Repeat, Save, Send, ShieldCheck, Sparkles, TestTube2, Undo2, UserRoundPlus, X, Zap } from "@/components/icons";
 import { remapFmsStatusMoves, validateFmsStatusMoves, validateFmsUploadSchema, describeFmsStartTrigger, validateFmsStartTrigger, type FmsStartMode, type FmsUploadSchema } from "@jewelos/core";
 import { FmsStartTriggerPanel, fmsTriggerFields, latestFormVersions } from "./FmsStartTriggerPanel";
@@ -28,6 +27,11 @@ import { FmsQuestionnairePreview, FmsQuestionnaireStudio } from "./FmsQuestionna
 import { FmsWorkflowTransfer, type FmsImportRequest } from "./FmsWorkflowTransfer";
 import { blankQuestionnaire } from "./questionnaire";
 import { loadFmsFlowReport } from "@jewelos/data/fms/outcomes";
+import { useFeature } from "@/lib/features";
+import { useFmsTestRun } from "./test/useFmsTestRun";
+
+/** The studio loads when a test is opened; building a workflow does not wait for it. */
+const FmsTestPanel = lazy(() => import("./test/FmsTestPanel"));
 
 function issueControlSelector(code: string, message: string): string {
   if (code === "invalid_assignment_field") return '[data-fms-focus="assignment"]';
@@ -77,6 +81,8 @@ export type FmsBuilderAiOptions = Readonly<{ settings: FmsAiSettings; published?
 type Studio = Readonly<{ stageKey: string; seed?: FormTemplateDefinition | undefined }>;
 type PendingDelete = Readonly<{ keys: readonly string[]; connections: number }>;
 const COPY_OFFSET = { x: 40, y: 140 };
+const NO_KEYS: readonly string[] = [];
+const ignore = () => undefined;
 
 /**
  * `readOnly`: a per-workflow View grant (migration 0390). Every change goes through `commit` and
@@ -128,7 +134,6 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [assigning, setAssigning] = useState(false);
-  const [simulating, setSimulating] = useState(false);
   const [transfer, setTransfer] = useState<"import" | "export" | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [studio, setStudio] = useState<Studio | null>(null);
@@ -151,6 +156,19 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
     if (normalized.startMode !== "automatic") return stageIssues;
     return [...validateFmsStartTrigger(normalized.startTrigger, triggerFields, normalized.stages[0]?.type).map((issue) => ({ code: issue.code, message: `Start trigger: ${issue.message}`, stageKey: undefined })), ...stageIssues];
   }, [data.formFields, data.formSections, data.forms, normalized, triggerFields]);
+  /** Workflow Test Studio (0691): the test runs on this same canvas, which then shows the tested version and cannot be edited. */
+  const canTest = useFeature("fms_builder.test_studio") && !readOnly;
+  const [testing, setTesting] = useState(false);
+  const [testKey, setTestKey] = useState<string | null>(null);
+  const [following, setFollowing] = useState(true);
+  const test = useFmsTestRun(normalized, persistedId);
+  const shownDefinition = testing ? test.run?.definition ?? normalized : normalized;
+  const selectTestStage = useCallback((key: string | null) => {
+    setTestKey(key);
+    if (key) setFocusRequest((current) => ({ key, id: (current?.id ?? 0) + 1 }));
+  }, []);
+  const stopFollowing = useCallback(() => setFollowing(false), []);
+  const openTest = () => { setSelectedKey(null); setSelectedKeys([]); setToolsOpen(false); setIssuesOpen(false); setAiOpen(false); setTestKey(null); setFollowing(true); setTesting(true); };
   const invalidKeys = useMemo(() => new Set(issues.flatMap((issue) => issue.stageKey ? [issue.stageKey] : [])), [issues]);
   const selected = normalized.stages.find((stage) => stage.key === selectedKey) ?? null;
   const dirty = JSON.stringify(normalized) !== savedSnapshot;
@@ -498,12 +516,13 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
     {startLines.map((line, index) => <span className={cn("mt-1 block text-xs", index === 1 ? "text-champagne" : "font-semibold text-white")} key={`${line}-${index}`}>{line}</span>)}
     <span className="mt-2 block text-xs text-soft-grey">→ {normalized.stages[0]?.name || "First step"} · tap to edit</span>
   </button>;
-  const canvas = <FmsGraphCanvas definition={normalized} endCounts={endCounts} fill={!isPhone} formFields={data.formFields} focusRequest={focusRequest} inspectedKey={selected?.key ?? null} invalidKeys={invalidKeys} onAddAfter={(key) => add("task", key)} onAddFollowUpAfter={readOnly ? undefined : (key) => addFollowUpGroup(key)} onCommand={runCommand} onConnect={connect} onDelete={(key) => requestDelete([key])} onDisconnect={disconnect} onDuplicate={duplicateStage} onEditRoute={editRoute} onMove={moveStages} onOpen={openStage} onReconnect={reconnect} onSelectionChange={changeSelection} ref={canvasRef} selectedKeys={selectedKeys} />;
+  const canvas = <FmsGraphCanvas definition={shownDefinition} endCounts={endCounts} execution={testing ? test.execution : undefined} fill={!isPhone || testing} formFields={data.formFields} focusRequest={testing && !following ? null : focusRequest} inspectedKey={testing ? testKey : selected?.key ?? null} invalidKeys={invalidKeys} onAddAfter={(key) => add("task", key)} onAddFollowUpAfter={readOnly ? undefined : (key) => addFollowUpGroup(key)} onCommand={testing ? ignore : runCommand} onConnect={connect} onDelete={(key) => requestDelete([key])} onDisconnect={disconnect} onDuplicate={duplicateStage} onEditRoute={editRoute} onMove={testing ? ignore : moveStages} onNavigate={testing ? stopFollowing : undefined} onOpen={testing ? setTestKey : openStage} onReconnect={reconnect} onSelectionChange={testing ? ignore : changeSelection} ref={canvasRef} selectedKeys={testing ? NO_KEYS : selectedKeys} />;
+  const testPanel = testing ? <Suspense fallback={<p className="p-4 text-sm text-soft-grey" role="status">Loading…</p>}><FmsTestPanel data={data} definition={normalized} flowId={persistedId} following={following} onClose={() => setTesting(false)}
+    onEdit={(key) => { setTesting(false); openStage(key); }} onFollow={() => { setFollowing(true); if (testKey) selectTestStage(testKey); }} onSelect={selectTestStage} phone={isPhone} selectedKey={testKey} test={test} /></Suspense> : null;
   const studioStage = studio ? normalized.stages.find((stage) => stage.key === studio.stageKey) : undefined;
   const sectionStage = sectionPicker ? normalized.stages.find((stage) => stage.key === sectionPicker.stageKey) : undefined;
   const previewStage = previewKey ? normalized.stages.find((stage) => stage.key === previewKey) : undefined;
   const overlays = <>
-    {simulating ? <FmsSimulation definition={normalized} data={data} onClose={() => setSimulating(false)} /> : null}
     {assigning ? <DefaultAssigneesDialog data={data} definition={normalized} onChange={(stages) => commit((current) => ({ ...current, stages }))} onClose={() => setAssigning(false)} /> : null}
     {transfer ? <FmsWorkflowTransfer currentFlowId={persistedId} data={data} definition={normalized} initialTab={transfer} onClose={() => setTransfer(null)} onImport={importWorkflow} positions={positions} selectedKeys={selectedKeys} /> : null}
     {pendingDelete ? <Modal onClose={() => setPendingDelete(null)} title="Delete steps"><div className="space-y-4"><p className="text-sm text-champagne">Delete {pendingDelete.keys.length} steps{pendingDelete.connections ? ` and ${pendingDelete.connections} related connection${pendingDelete.connections === 1 ? "" : "s"}` : ""}?</p><p className="text-xs text-soft-grey">Other steps are not reconnected automatically. Running work is not affected. You can undo.</p><div className="flex justify-end gap-2"><Button onClick={() => setPendingDelete(null)} variant="ghost">Cancel</Button><Button autoFocus onClick={confirmDelete} variant="danger">Delete</Button></div></div></Modal> : null}
@@ -555,26 +574,27 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
         {aiAvailable ? <Button aria-label="AI assistant" aria-pressed={aiOpen} className="shrink-0 px-3" onClick={toggleAi} variant={aiOpen ? "primary" : "ghost"}><Sparkles className="size-5" /></Button> : null}
         <Button aria-label="Start trigger" className="shrink-0 px-3" onClick={() => setTriggerOpen(true)} variant="ghost"><Zap className="size-5" /></Button>
         {onCoordinators ? <Button aria-label="Process Coordinators" className="shrink-0 px-3" onClick={onCoordinators} variant="ghost"><ShieldCheck className="size-5" /></Button> : null}
-        <Button aria-label="Simulate workflow" className="shrink-0 px-3" onClick={() => setSimulating(true)} variant="ghost"><FlaskConical className="size-5" /></Button>
+        {canTest ? <Button aria-label="Test workflow" aria-pressed={testing} className="shrink-0 px-3" disabled={!normalized.stages.length} onClick={testing ? () => setTesting(false) : openTest} variant={testing ? "primary" : "secondary"}><FlaskConical className="size-5" />Test</Button> : null}
         {readOnly ? null : <><Button aria-label="Import or export" className="shrink-0 px-3" onClick={() => setTransfer("import")} variant="ghost"><ArrowDownUp className="size-5" /></Button>
         <Button aria-label="Default assignees" className="ml-auto shrink-0 px-3" onClick={() => setAssigning(true)} variant="ghost"><UserRoundPlus className="size-5" /></Button></>}
       </div>
     </header>
     {normalized.assignmentVersion !== 2 ? <Notice>This draft uses legacy assignment behavior. Existing running workflows keep their published contract. <Button variant="secondary" onClick={() => commit(upgradeFmsAssignmentContract(normalized, data.formFields))}>Upgrade this draft to stage-specific assignment</Button></Notice> : null}
     {error ? <Notice tone="danger">{error}</Notice> : null}{success ? <Notice>{success}</Notice> : null}
-    {emptyStart ?? <div className="relative">
+    {emptyStart ?? <div className={cn("relative", testing && "h-[38dvh] min-h-[15rem] overflow-hidden rounded-2xl border border-gold/20")}>
       {canvas}
-      {startAnchor}
-      {readOnly ? null : <div className="absolute bottom-3 left-3 z-30 flex gap-2"><Button className="shadow-lg" onClick={() => add("task")} type="button"><Plus className="size-4" />Add Step</Button><Button aria-label="Add Follow-Up Group" className="shadow-lg" onClick={() => addFollowUpGroup()} type="button" variant="secondary"><Repeat className="size-4" />Follow-Up</Button></div>}
+      {testing ? null : startAnchor}
+      {readOnly || testing ? null : <div className="absolute bottom-3 left-3 z-30 flex gap-2"><Button className="shadow-lg" onClick={() => add("task")} type="button"><Plus className="size-4" />Add Step</Button><Button aria-label="Add Follow-Up Group" className="shadow-lg" onClick={() => addFollowUpGroup()} type="button" variant="secondary"><Repeat className="size-4" />Follow-Up</Button></div>}
     </div>}
-    <section className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 -mx-2 mt-auto rounded-t-2xl border border-b-0 border-gold/30 bg-charcoal/95 backdrop-blur">
+    {testPanel ? <aside aria-label="Test workflow" className="-mx-2 mt-2 border-t border-gold/20 bg-obsidian">{testPanel}</aside> : null}
+    {testing ? null : <section className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 -mx-2 mt-auto rounded-t-2xl border border-b-0 border-gold/30 bg-charcoal/95 backdrop-blur">
       <button aria-expanded={issues.length ? issuesOpen : undefined} className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left" onClick={() => { if (issues.length) setIssuesOpen((open) => !open); else checkWorkflow(); }} type="button">
         <span className="mr-auto"><span className="block font-semibold text-white">Publish readiness</span><span className="block text-xs text-soft-grey">{issues.length ? `${issues.length} issue${issues.length === 1 ? "" : "s"} to resolve · tap to ${issuesOpen ? "hide" : "review"}` : "Ready to publish"}</span></span>
         {issues.length ? <ChevronDown className={cn("size-5 text-soft-grey transition", issuesOpen && "rotate-180")} /> : <CheckCircle2 className="size-5 text-success" />}
       </button>
       {issuesOpen && issues.length ? <ul className="max-h-[35dvh] space-y-2 overflow-y-auto px-4 pb-3">{issues.map((issue, index) => <li key={`${issue.code}-${issue.stageKey ?? index}`}><button className="min-h-11 w-full rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-left text-xs text-danger" onClick={() => openIssue(issue)} type="button">{issueLabel(issue)}</button></li>)}</ul> : null}
-    </section>
-    {rightPanels}
+    </section>}
+    {testing ? null : rightPanels}
     {overlays}
   </div>;
 
@@ -598,7 +618,7 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
       <Button aria-label="Start trigger" className={toolbarButton} onClick={() => setTriggerOpen(true)} title="How this workflow starts" variant="secondary"><Zap className="size-4" /><span className="hidden xl:inline">Start trigger</span></Button>
       {onCoordinators ? <Button aria-label="Process Coordinators" className={toolbarButton} onClick={onCoordinators} title="Who follows up this workflow" variant="secondary"><ShieldCheck className="size-4" /><span className="hidden xl:inline">Coordinators</span></Button> : null}
       <Button aria-label="Check workflow" className={toolbarButton} onClick={checkWorkflow} variant="secondary"><TestTube2 className="size-4" /><span className="hidden xl:inline">Check workflow</span></Button>
-      <Button aria-label="Simulate workflow" className={toolbarButton} onClick={() => setSimulating(true)} variant="secondary"><FlaskConical className="size-4" /><span className="hidden xl:inline">Simulate</span></Button>
+      {canTest ? <Button aria-label="Test workflow" aria-pressed={testing} className={toolbarButton} disabled={!normalized.stages.length} onClick={testing ? () => setTesting(false) : openTest} variant={testing ? "primary" : "secondary"}><FlaskConical className="size-4" /><span className="hidden md:inline">Test workflow</span></Button> : null}
       {readOnly ? null : <Button aria-label={busy === "save" ? "Saving..." : "Save draft"} className={toolbarButton} disabled={!!busy} onClick={() => void save()} variant="secondary"><Save className="size-4" /><span aria-hidden className="hidden lg:inline">{busy === "save" ? "Saving..." : "Save draft"}</span></Button>}
       {!readOnly && canPublish ? <Button className={toolbarButton} disabled={!!busy || issues.length > 0} onClick={() => void publish()}><Send className="size-4" />{busy === "publish" ? "Publishing..." : "Publish"}</Button> : null}
     </header>
@@ -611,17 +631,17 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
     {workspaceHeight === undefined ? null : <div className="relative flex min-h-0 flex-1">
       <nav aria-label="Workflow tools" className="z-30 flex w-12 shrink-0 flex-col items-center gap-2 border-r border-gold/15 bg-charcoal/80 py-3">
         <button aria-controls="fms-workflow-tools" aria-expanded={toolsOpen} aria-label="Open workflow tools" className={cn("grid size-9 place-items-center rounded-lg border text-gold-secondary transition hover:bg-gold/10", toolsOpen ? "border-gold bg-gold/15" : "border-gold/25")} onClick={() => setToolsOpen((open) => !open)} ref={toolsButtonRef} title="Workflow tools" type="button"><PanelLeftOpen className="size-4" /></button>
-        {readOnly ? null : <button aria-label="Add Step" className="grid size-9 place-items-center rounded-lg bg-gold text-on-gold shadow transition hover:brightness-110" onClick={() => add("task")} title="Add Step" type="button"><Plus className="size-4" /></button>}
-        {readOnly ? null : <button aria-label="Add Follow-Up Group" className="grid size-9 place-items-center rounded-lg border border-gold/40 bg-charcoal text-gold-secondary shadow transition hover:bg-gold/15" onClick={() => addFollowUpGroup()} title="Add Follow-Up Group after the selected step" type="button"><Repeat className="size-4" /></button>}
+        {readOnly || testing ? null : <button aria-label="Add Step" className="grid size-9 place-items-center rounded-lg bg-gold text-on-gold shadow transition hover:brightness-110" onClick={() => add("task")} title="Add Step" type="button"><Plus className="size-4" /></button>}
+        {readOnly || testing ? null : <button aria-label="Add Follow-Up Group" className="grid size-9 place-items-center rounded-lg border border-gold/40 bg-charcoal text-gold-secondary shadow transition hover:bg-gold/15" onClick={() => addFollowUpGroup()} title="Add Follow-Up Group after the selected step" type="button"><Repeat className="size-4" /></button>}
       </nav>
       <div className="relative min-w-0 flex-1" style={{ "--fms-canvas-overlay-bottom": "5rem" } as CSSProperties}>
-        {emptyStart ? <div className="grid h-full place-items-center overflow-y-auto p-6"><div className="max-w-md">{emptyStart}</div></div> : <>{canvas}{startAnchor}</>}
-        <section aria-label="Publish readiness" className={cn("absolute bottom-3 left-3 z-30 rounded-2xl border border-gold/30 bg-charcoal/95 px-3 py-2 shadow-xl backdrop-blur", rightOpen ? "max-w-[calc(100%-min(30rem,100%-3.5rem)-1.5rem)]" : "max-w-[min(56rem,calc(100%-1.5rem))]")}>
+        {emptyStart ? <div className="grid h-full place-items-center overflow-y-auto p-6"><div className="max-w-md">{emptyStart}</div></div> : <div className={cn("h-full", testing && "mr-[min(28rem,45%)]")}>{canvas}{testing ? null : startAnchor}</div>}
+        {testing ? <aside aria-label="Test workflow" className="absolute inset-y-0 right-0 z-40 w-[min(28rem,45%)] border-l border-gold/30 bg-obsidian shadow-2xl">{testPanel}</aside> : <section aria-label="Publish readiness" className={cn("absolute bottom-3 left-3 z-30 rounded-2xl border border-gold/30 bg-charcoal/95 px-3 py-2 shadow-xl backdrop-blur", rightOpen ? "max-w-[calc(100%-min(30rem,100%-3.5rem)-1.5rem)]" : "max-w-[min(56rem,calc(100%-1.5rem))]")}>
           <div className="flex flex-wrap items-center gap-3">
             <div className="shrink-0"><p className="text-sm font-semibold text-white">Publish readiness</p><p className="text-xs text-soft-grey">{issues.length ? `${issues.length} issue${issues.length === 1 ? "" : "s"} to resolve` : "Ready to publish"}</p></div>
             {issues.length ? <div className="no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto">{issues.map((issue, index) => <button className="shrink-0 rounded-lg border border-danger/30 bg-danger/5 px-3 py-1.5 text-left text-xs text-danger" key={`${issue.code}-${issue.stageKey ?? index}`} onClick={() => openIssue(issue)} type="button">{issueLabel(issue)}</button>)}</div> : <CheckCircle2 aria-hidden className="size-5 text-success" />}
           </div>
-        </section>
+        </section>}
         {toolsOpen ? <>
           <div aria-hidden="true" className="absolute inset-0 z-30 bg-obsidian/40" onPointerDown={() => setToolsOpen(false)} />
           <aside aria-label="Workflow tools drawer" className="absolute inset-y-0 left-0 z-40 flex w-[min(18rem,calc(100%-1rem))] flex-col border-r border-gold/30 bg-charcoal shadow-2xl" id="fms-workflow-tools">
@@ -635,7 +655,7 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
             </div>
           </aside>
         </> : null}
-        {rightPanels}
+        {testing ? null : rightPanels}
       </div>
     </div>}
     {overlays}

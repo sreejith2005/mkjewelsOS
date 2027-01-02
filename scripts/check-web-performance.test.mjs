@@ -29,3 +29,19 @@ test("an oversized production startup fails the budget", async () => {
     assert.ok(result.violations.some((message) => message.startsWith("Chunk")));
   } finally { await rm(dist, { recursive: true }); }
 });
+
+test("total JavaScript is reported but has no limit", async () => {
+  const dist = await mkdtemp(path.join(tmpdir(), "jewelos-budget-"));
+  try {
+    await mkdir(path.join(dist, ".vite"));
+    const lazy = Array.from({ length: 10 }, (_, index) => `lazy${index}`);
+    const manifest = { main: { isEntry: true, file: "main.js", dynamicImports: lazy } };
+    for (const key of lazy) manifest[key] = { isDynamicEntry: true, file: `${key}.js` };
+    await writeFile(path.join(dist, ".vite/manifest.json"), JSON.stringify(manifest));
+    await writeFile(path.join(dist, "main.js"), "export {};");
+    for (const key of lazy) await writeFile(path.join(dist, `${key}.js`), randomBytes(200 * 1024));
+    const result = await checkWebPerformance(dist);
+    assert.ok(result.totalBytes > 1900 * 1024);
+    assert.deepEqual(result.violations, []);
+  } finally { await rm(dist, { recursive: true }); }
+});

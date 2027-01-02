@@ -705,6 +705,9 @@
   @media (min-width: 640px) { .focus-orbit { --orbit-radius: -5.5rem; } }
   .focus-orbit > li > span { animation: focus-orbit-counter 60s linear infinite; }
   .focus-orbit:hover, .focus-orbit:focus-within, .focus-orbit:hover > li > span, .focus-orbit:focus-within > li > span { animation-play-state: paused; }
+  /* A workflow test's newest connection: data moving towards the next step (reduced motion stops it above). */
+  @keyframes fms-test-flow { to { stroke-dashoffset: -18; } }
+  .fms-test-flow { animation: fms-test-flow 0.7s linear infinite; }
   @keyframes focus-orbit { to { transform: rotate(360deg); } }
   @keyframes focus-orbit-counter { to { transform: rotate(-360deg); } }
   @media (prefers-reduced-motion: reduce) { .focus-orbit, .focus-orbit > li > span { animation: none; } }
