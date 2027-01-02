@@ -3,10 +3,9 @@ import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-// Total raised from 1420 to 1520 KiB by the owner on 2026-12-22 (premium design, docs/design/premium) and to 1540 KiB on 2027-01-02 (FMS Data
-// migration, loaded only when opened); removing one of the two spreadsheet
-// libraries (xlsx, exceljs) would free about 130 KiB.
-export const WEB_BUDGETS = { startup: 300 * 1024, chunk: 280 * 1024, total: 1540 * 1024 };
+// The owner removed the total JavaScript limit on 2027-01-02: the total is still printed, but only startup and single
+// chunks, which are what people wait for, can fail the check.
+export const WEB_BUDGETS = { startup: 300 * 1024, chunk: 280 * 1024 };
 
 // The face check's engine and models (public/assets/face-*, about 7 MB) are static files outside this count: they are fetched only on
 // the check-in screen, only when Attendance's face check is on (docs/ATTENDANCE.md). Nothing else may load them.
@@ -38,7 +37,6 @@ export async function checkWebPerformance(dist) {
   const totalBytes = [...allJs].reduce((sum, file) => sum + sizes.get(file), 0);
   const violations = [];
   if (startupBytes > WEB_BUDGETS.startup) violations.push(`Startup ${startupBytes} > ${WEB_BUDGETS.startup} bytes gzip`);
-  if (totalBytes > WEB_BUDGETS.total) violations.push(`Total JS ${totalBytes} > ${WEB_BUDGETS.total} bytes gzip`);
   for (const file of allJs) if (sizes.get(file) > WEB_BUDGETS.chunk) violations.push(`Chunk ${file} exceeds ${WEB_BUDGETS.chunk} bytes gzip`);
   return { startupBytes, totalBytes, violations };
 }
