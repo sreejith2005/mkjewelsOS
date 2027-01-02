@@ -1,5 +1,5 @@
 import { supabase, type Json } from "@jewelos/api-client";
-import type { ChatPeople, LiveFeed, LiveNow, LiveSettings, RecorderEvent } from "@jewelos/core";
+import type { ChatPeople, DayPerson, LiveFeed, LiveNow, LiveSettings, PastAlerts, RecorderEvent, SiAccess, SiAccessLevel, SiMe } from "@jewelos/core";
 import { recordingFail } from "./recordingWorkspace";
 
 /** Following a chat while it is recorded, and live alerts (migration 0683). The server checks the person on every read. */
@@ -20,6 +20,13 @@ export const fetchDeviceEvents = async (deviceId: string) => (await read<{ event
 export const answerLiveAlert = (alertId: string, answer: "taken" | "not_useful") => read<void>(supabase.rpc("recording_live_answer", { p_alert_id: alertId, p_answer: answer }));
 /** One person goes: every open alert of the chat is answered for the others. */
 export const stepIn = (sessionId: string) => read<number>(supabase.rpc("recording_live_step_in", { p_session_id: sessionId }));
+export const fetchSiMe = () => read<SiMe>(supabase.rpc("recording_me"));
+export const saveMyAlerts = (asked: boolean, mutedUntil: string | null) => read<SiMe>(supabase.rpc("recording_live_mine", { p_asked: asked, p_muted_until: mutedUntil as string })); // The SQL argument accepts NULL; the generated type marks it required.
+export const fetchPastAlerts = (offset: number) => read<PastAlerts>(supabase.rpc("recording_live_history", { p_offset: offset }));
+export const fetchDay = async () => (await read<{ people: readonly DayPerson[] }>(supabase.rpc("recording_day"))).people;
+/** Store Intelligence on a person's page in Users. `level` null: the role decides again. */
+export const fetchSiAccess = (profileId: string) => read<SiAccess>(supabase.rpc("recording_access_get", { p_profile_id: profileId }));
+export const saveSiAccess = (profileId: string, level: SiAccessLevel | null, stores: readonly string[]) => read<SiAccess>(supabase.rpc("recording_access_set", { p_profile_id: profileId, p_level: level as string, p_branch_ids: [...stores] })); // As above.
 export const saveLivePhone = (lockNames: boolean, leftOut: boolean) => read<void>(supabase.rpc("recording_live_phone_settings", { p_lock_names: lockNames, p_left_out_on_phone: leftOut }));
 export const fetchLiveSettings = () => read<LiveSettings>(supabase.rpc("recording_live_settings"));
 export const sendLiveTest = () => read<void>(supabase.rpc("recording_live_test"));

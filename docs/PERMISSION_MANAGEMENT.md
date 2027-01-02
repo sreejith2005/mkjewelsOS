@@ -87,3 +87,22 @@ ones. It gives no sight of clients or fields a person may not see.
 **Delete clients** (`customers.delete`, section CRM) is a Super Admin's by default and can be given like any other action.
 It covers deleting one client or many in the Client database, the list of deleted clients and putting them back.
 Changing a client's status, stage and details from the list needs **Edit customers**, as on the client's page.
+
+## Store Intelligence: one choice per person (0688)
+
+Users > Edit > Section access > **Store Intelligence** is the place to choose. `recording_access_set` writes four ordinary permissions of the person through
+`save_user_access_with_audit` and keeps only the level and the chosen stores in `recording_access`.
+
+| Choice | Open Store Intelligence | Review, follow live | Every branch |
+| --- | --- | --- | --- |
+| Nothing | no | no | no |
+| Own performance | yes | no | no |
+| Alerts and chats of stores | yes | yes, in the ticked stores | no |
+| Everything | yes | yes | yes, with the costs |
+
+- **Let the role decide** removes the four exceptions and the stores. Without a choice nothing changed: managers their store, Directors their stores, Admin and Super Admin all.
+- A person who is not a manager by role needs the choice **and** the permission. Giving "Review branch recordings" to a department or a role opens nothing for salespeople.
+- The stores count only inside Store Intelligence (`recording_branch_ids`); they give no access to people, tasks or customers of a store.
+- A permission taken away later in Permission management wins, and the card then shows what is true.
+- "See Store Intelligence analytics for every branch", which Admins have by role, no longer opens all stores to a Director (an Admin of some stores), unless **Everything** was chosen.
+- Changing recording settings, the score rules and deleting chats keep their own permissions.

@@ -91,7 +91,7 @@ two were separate commands; while the phone was using the permission, Continue w
 Pause the phone waits up to five seconds for the microphone to close. `src/features/webShell/nativeTests/jvm/run.sh` runs the real service through 200
 rounds with a slow and failing connection (before: 147 false errors; now none, and no audio lost). That is a computer, not a phone.
 Every reason has its own sentence in `nativeCapture.ts`. `RecorderLog.kt` keeps the last 50 events (a code and a time); the page sends them to
-`recorder_report_events`, and Device tracking shows them (0684).
+`recorder_report_events`, and Devices shows them (0684).
 
 Web capture depends on browser background support and does not continue after
 closing a tab. Native capture starts only after a deliberate action with the
@@ -188,8 +188,8 @@ analyzer, then enable analysis for the pilot tenant.
 
 ## Store Intelligence workspace (migrations 0383 and 0650)
 
-Menu entry **Store Intelligence** (page id `sales_recording`, path `/sales-recording`). Tabs: Home, Customer
-chats, Device tracking, Action items, Analytics and Settings; a chat opens at
+Menu entry **Store Intelligence** (page id `sales_recording`, path `/sales-recording`). Tabs: Overview, Live,
+Chats, Follow-ups, Team, Reports, Devices and Settings, each with a job of its own (0688); salespeople have My performance, My chats and My follow-ups; a chat opens at
 `/sales-recording/conversations/<id>`, the recorder at `/sales-recording/record`. The functions behind them
 (`recording_today`, `recording_chats_page`, `recording_conversation_card`, `recording_action_items`,
 `recording_devices_overview`, `recording_analytics`, `recording_workspace_settings`) reuse
@@ -197,7 +197,7 @@ chats, Device tracking, Action items, Analytics and Settings; a chat opens at
 
 - Outcome: Converted, Follow up or Lost. AI suggests, a person decides (`recording_set_outcome`, append-only
   `recording_outcomes`). It is what was said, not a bill.
-- Action items: `recording_create_action_task` turns a suggestion into one task or FMS run (unique per review and
+- Follow-ups: `recording_create_action_task` turns a suggestion into one task or FMS run (unique per review and
   action, so a second tap returns the same work); `recording_mark_action` ticks it off without a task.
 - Useful / Not useful on a coaching note (`recording_rate_note`) is kept to judge the prompt and the rubric later.
 - Device status is from heartbeats; location is not collected. A manager can name a phone.
@@ -245,3 +245,6 @@ reconnect and ACK replay; final partial/notification Stop; provisional-to-final
 replacement; dead-letter/readiness/retention alarms; optional walk-in and coaching
 authorization; mobile layout and native interruption matrix. Merge, hosted
 migration/function/web deployment and signed APK publication are distinct gates.
+
+**Which stores** (0688). `recording_branch_ids(person)` is the only answer: the stores chosen in Users, else the own store, the stores of a Director's grants, or all. `recording_may_lead` says
+who may be a reviewer at all: a leader by role, or somebody chosen in Users. New functions use these two; never `branch_id = a.branch_id`. `recording_live_people` adds who is told of an alert.

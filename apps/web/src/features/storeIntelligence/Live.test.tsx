@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mergeLive, type LiveAlert, type LiveChat, type LiveFeed, type LiveGroup, type LiveLine, type LiveNow, type LiveSettings } from "@jewelos/core";
-import { answerLiveAlert, confirmPerson, fetchLiveChat, fetchLiveSettings, saveLivePhone, saveLiveSettings, sendLiveTest, stepIn } from "@jewelos/data/recordingLive";
+import { mergeLive, type LiveAlert, type LiveChat, type LiveFeed, type LiveGroup, type LiveLine, type LiveNow, type LiveSettings, type SiMe } from "@jewelos/core";
+import { answerLiveAlert, confirmPerson, fetchLiveChat, fetchLiveSettings, fetchPastAlerts, saveLivePhone, saveLiveSettings, saveMyAlerts, sendLiveTest, stepIn } from "@jewelos/data/recordingLive";
 import { AlertGroups } from "./AlertGroups";
 import { LiveSettingsPanel } from "./LiveSettings";
 import { LiveChatView, LiveView } from "./LiveView";
 import { parseSiRoute, siPath } from "./routes";
 
-vi.mock("@jewelos/data/recordingLive", () => ({ answerLiveAlert: vi.fn(async () => undefined), confirmPerson: vi.fn(async () => undefined), fetchLiveChat: vi.fn(), fetchLiveSettings: vi.fn(), saveLivePhone: vi.fn(async () => undefined), stepIn: vi.fn(async () => 2), saveLiveSettings: vi.fn(async () => undefined), sendLiveTest: vi.fn(async () => undefined) }));
+vi.mock("@jewelos/data/recordingLive", () => ({ answerLiveAlert: vi.fn(async () => undefined), confirmPerson: vi.fn(async () => undefined), fetchLiveChat: vi.fn(), fetchLiveSettings: vi.fn(), fetchPastAlerts: vi.fn(async () => ({ days: 7, total: 0, answered: 0, not_useful: 0, middle_seconds: null, rows: [] })), saveMyAlerts: vi.fn(async () => undefined), saveLivePhone: vi.fn(async () => undefined), stepIn: vi.fn(async () => 2), saveLiveSettings: vi.fn(async () => undefined), sendLiveTest: vi.fn(async () => undefined) }));
 vi.mock("@jewelos/data", () => ({ WorkspaceError: class extends Error {}, AnalysisActionError: class extends Error {} }));
 vi.mock("@/auth/AuthContext", () => ({ useAuth: () => ({ profile: null, access: null }) }));
 
@@ -19,6 +19,7 @@ const alert = (patch: Partial<LiveAlert> = {}): LiveAlert => ({ id: "al1", title
 const feed = (patch: Partial<LiveFeed> = {}): LiveFeed => ({ chat: chat(), rev: 2, lines: [line(1), line(2)], alerts: [], ...patch });
 
 const group = (patch: Partial<LiveGroup> = {}): LiveGroup => ({ client: null, open: 1, at_risk: false, going: null, list: [alert()], ...patch });
+const me = (patch: Partial<SiMe> = {}) => ({ data: { reviewer: true, live: true, asked: false, told: true, muted_until: null, ...patch }, error: null, errorKind: null, loading: false, reload: vi.fn() });
 const now = (data: LiveNow) => ({ data, error: null, errorKind: null, loading: false, reload: vi.fn() });
 
 beforeEach(() => { vi.clearAllMocks(); });
@@ -32,14 +33,33 @@ describe("Live", () => {
     expect(parseSiRoute("/sales-recording/live/else", "").sessionId).toBeUndefined();
   });
   it("lists what is going on, with the last words, and opens one", () => {
-    const navigate = vi.fn(); render(<LiveView live={now({ live_on: true, chats: [chat({ last_line: { speaker: "customer", text: "We will think about it." } })] })} navigate={navigate} />);
+    const navigate = vi.fn(); render(<LiveView me={me()} live={now({ live_on: true, chats: [chat({ last_line: { speaker: "customer", text: "We will think about it." } })] })} navigate={navigate} />);
     expect(screen.getByText("No client needs you now")).toBeTruthy(); const row = screen.getByRole("button", { name: /Ravi/ });
     expect(row.textContent).toContain("We will think about it."); expect(row.textContent).toContain("Live");
     fireEvent.click(row); expect(navigate).toHaveBeenCalledWith(`/sales-recording/live/${ID}`);
   });
   it("says so when nobody is recording and when live text is off", () => {
-    render(<LiveView live={now({ live_on: false, chats: [] })} navigate={vi.fn()} />);
+    render(<LiveView me={me()} live={now({ live_on: false, chats: [] })} navigate={vi.fn()} />);
     expect(screen.getByText("No chat is going on")).toBeTruthy(); expect(screen.getByText("Live text is switched off in Settings.")).toBeTruthy();
+  });
+  it("lists a chat once: with its alerts, or as going on", () => {
+    render(<LiveView live={now({ live_on: true, chats: [chat({ group: group({ client: "Anita Test" }) }), chat({ id: "c2", employee_name: "Priya" })] })} me={me()} navigate={vi.fn()} />);
+    expect(screen.getByRole("article", { name: "Anita Test" })).toBeTruthy(); expect(screen.getAllByText(/Ravi/)).toHaveLength(1); expect(screen.getByRole("button", { name: /Priya/ })).toBeTruthy();
+  });
+  it("lets a person silence their own alerts, or ask for them, and nobody else's", async () => {
+    const mine = me(); const { rerender } = render(<LiveView live={now({ live_on: true, chats: [] })} me={mine} navigate={vi.fn()} />);
+    const select = () => screen.getByLabelText<HTMLSelectElement>("My alerts"); const names = () => [...select().options].map((option) => option.textContent);
+    expect(names()).toEqual(["My alerts: on", "Silent for 1 hour", "Silent until 9 am"]);
+    fireEvent.change(select(), { target: { value: "day" } }); await waitFor(() => expect(mine.reload).toHaveBeenCalled()); expect(saveMyAlerts).toHaveBeenLastCalledWith(false, expect.stringMatching(/T09:00:00\+05:30$/));
+    rerender(<LiveView live={now({ live_on: true, chats: [] })} me={me({ told: false })} navigate={vi.fn()} />); expect(names()).toEqual(["My alerts: on", "My alerts: off"]); expect(select().value).toBe("off");
+    fireEvent.change(select(), { target: { value: "on" } }); await waitFor(() => expect(saveMyAlerts).toHaveBeenLastCalledWith(true, null));
+  });
+  it("shows what became of past alerts, and no figure from too few", async () => {
+    vi.mocked(fetchPastAlerts).mockResolvedValueOnce({ days: 7, total: 2, answered: 1, not_useful: 0, middle_seconds: null, rows: [{ id: "p1", session_id: ID, title: "May leave", serious: true, created_at: "2027-01-01T10:31:00Z", employee_name: "Ravi", branch_name: "Bandra", answer: "taken", answered_by: "Meera", seconds: 40, outcome: "converted" },
+      { id: "p2", session_id: ID, title: "Price worry", serious: false, created_at: "2027-01-01T10:31:00Z", employee_name: "Ravi", branch_name: "Bandra", answer: null, answered_by: null, seconds: null, outcome: null }] });
+    const navigate = vi.fn(); render(<LiveView live={now({ live_on: true, chats: [] })} me={me()} navigate={navigate} />);
+    const first = await screen.findByRole("button", { name: /May leave/ }); expect(first.textContent).toContain("Meera went after 40 s"); expect(first.textContent).toContain("Converted"); expect(screen.getByRole("button", { name: /Price worry/ }).textContent).toContain("Nobody went"); expect(screen.getByText("Too few")).toBeTruthy();
+    fireEvent.click(first); expect(navigate).toHaveBeenCalledWith(`/sales-recording/conversations/${ID}`);
   });
   it("takes a newer form of a line and keeps the order", () => {
     const merged = mergeLive(feed(), feed({ rev: 5, lines: [line(3), line(1, { translation_en: "Word one" })] }));
@@ -126,10 +146,10 @@ describe("Live settings", () => {
   it("saves what was chosen", async () => {
     vi.mocked(fetchLiveSettings).mockResolvedValue(settings()); const onSaved = vi.fn(); render(<LiveSettingsPanel onSaved={onSaved} />);
     fireEvent.click(await screen.findByRole("button", { name: "Change" }));
-    for (const name of ["Live text while a chat goes on", "Customer is not treated well", "The manager and the Directors of the store", "Sreejith"]) fireEvent.click(screen.getByRole("checkbox", { name }));
+    for (const name of ["Live text while a chat goes on", "Customer is not treated well"]) fireEvent.click(screen.getByRole("checkbox", { name }));
     fireEvent.click(screen.getByRole("radio", { name: /Use the live text/ })); fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(saveLiveSettings).toHaveBeenCalledWith({ enabled: true, alerts: true, kinds: ["price", "rude"], toStore: false, people: ["u2"], final: true });
+    expect(saveLiveSettings).toHaveBeenCalledWith({ enabled: true, alerts: true, kinds: ["price", "rude"], toStore: true, people: [], final: true });
   });
   it("shows how fast alerts are, never a figure from too few, and keeps names off a locked phone until chosen", async () => {
     vi.mocked(fetchLiveSettings).mockResolvedValue(settings({ lock_names: false, left_out_on_phone: false, speed: [{ part: "all", n: 9, middle_ms: 4200, slow_ms: 8100 }, { part: "phone", n: 2, middle_ms: null, slow_ms: null }] }));

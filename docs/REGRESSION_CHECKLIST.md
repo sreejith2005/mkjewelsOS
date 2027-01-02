@@ -525,14 +525,13 @@ without a second page scroll bar.
 
 ### Store Intelligence (0379, 0650) - 2026-12-26
 
-- Tabs: a salesperson has Home, Customer chats and Action items; a manager also Device tracking, Analytics and
-  Settings. A manager's address opened by a salesperson opens Home. Old `/coaching` links open Analytics > Coaching.
+- Tabs: see 0688 below. A manager's address opened by a salesperson opens My performance.
 - Recording: consent first; "Recording" only once the clock runs; Pause, Continue, Finish and save; a second recording right after the first; a message tone does not stop it, a call does and says so; airplane mode for a minute, then the audio still arrives; Saved
   only after the last piece.
 - A finished chat goes from Being prepared to Ready with a title, score and outcome. With analysis off it still gets
   its transcript. Under 25 words there is no score.
 - The manager approves; only then does the salesperson see the review. A peer and another store's manager see nothing.
-- Outcome set by hand stays after Score again, and Analytics follows it.
+- Outcome set by hand stays after Score again, and Reports follows it.
 - Playing a moment, a transcript line and the whole chat; each listen adds a `recording_audio_played` audit row. The
   salesperson has no player. Download only with its permission.
 - Salesperson and Customer are named in gold and green, in the transcript, the strip and Who spoke. Unnamed voices say Voice 1, Voice 2; "Who is the salesperson?" names
@@ -542,9 +541,9 @@ without a second page scroll bar.
   salesperson do not. "Yeh bahut mehenga hai, hum baad mein sochenge" alerts the people named in Settings, also after 21:00, and opens the chat; Step in clears it for the others. After the end, Open chat. With
   Live off nothing is listened to. Finished transcript "The live text": the chat is ready at once, and its cost has no Speech to text.
 - Correct transcript makes a new version; Score again keeps the earlier review.
-- Action items: Assign makes one task, a second tap does not make another; Done and back.
+- Follow-ups: Assign makes one task, a second tap does not make another; Done and back.
 - Delete chat: gone from every list at once; the audio is erased by the worker within minutes.
-- Analytics: each page with Today, one store and one associate; a figure opens its chats; back keeps the choices.
+- Reports and Team: each page with Today, one store and one associate; a figure opens its chats; back keeps the choices.
 - Phone width: every tab without sideways scroll, in light and dark.
 
 ### Notifications
@@ -826,7 +825,7 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 
 - [ ] On a phone, 20 times: **Pause**, then **Continue**, also at once and with flight mode on. It goes on every time; the finished chat has no gap.
 - [ ] Play sound in a call app and press **Continue**: the message names the sound, not the internet. End it, **Continue** works.
-- [ ] Device tracking > the clock button of that phone: Pause, Continue, Microphone on, with times.
+- [ ] Devices > the clock button of that phone: Pause, Continue, Microphone on, with times.
 - [ ] A chat with one client shows no Customer 2. With two clients and Soniox: Customer 1 and 2 stay the same from the live page to the finished chat.
 - [ ] A client says a name: **Yes** puts it on every line of that person; **No** takes the question away for good.
 - [ ] A salesperson sees names only in own chats; a manager only in own stores. Developer Mode > **Customer names and who decides** off: no names, no Decides.
@@ -835,9 +834,19 @@ Automated proof: `supabase/functions/ask-kiara/eval.local.ts` (per-role eval on 
 
 - [ ] Say "यह बहुत महंगा है" and then "कल आते हैं" in one chat. The manager's phone shows one notice for that chat, which is renewed, not two.
 - [ ] Settings > Live: **Words to phone** has a figure after five alerts; before that **Too few**.
-- [ ] Two chats with alerts: Overview and Live show two groups; the one with **Sale at risk** is open. **By salesperson** puts the chats of one person together. The tab **Live** shows 2.
+- [ ] Two chats with alerts: Live shows two groups; the one with **Sale at risk** is open. **By salesperson** puts the chats of one person together. The tab **Live** shows 2.
 - [ ] **Step in** on one phone: the other phones lose the notice, the page says who is going. **Not useful** takes away that one alert only.
 - [ ] Locked phone: no name and no words unless Settings > Live > **Client’s name and words also on a locked phone**.
 - [ ] The salesperson of the chat and a manager of another store get nothing.
 - [ ] Phone without internet for two minutes, then back: what is still open arrives; nothing older than 15 minutes.
 - [ ] Sign in, upload and open a file, sign out (the build leaves out more unused parts of the Supabase library).
+
+### Store Intelligence: each tab its own job, and what a person sees (0688)
+
+- [ ] Nothing is on two tabs: alerts only on Live, today only on Overview, people only on Team, stores over time only on Reports > Stores.
+- [ ] Old addresses: `/sales-recording/coaching`, `/insights?view=coaching`, `?view=rankings` open Team; `?view=leadership` opens Reports > Stores.
+- [ ] Users > a salesperson > Edit > Section access > Store Intelligence > **Alerts and chats of stores**, one store: within seconds that person has Live, Team and Reports for that store only, and its alerts. Put it back to **Own performance**: gone at once, also by an old link.
+- [ ] A Director of two stores sees both on Overview, Chats, Team and Reports, and no third one.
+- [ ] Live > **My alerts** > **Silent for 1 hour**: this phone is quiet, a colleague's is not.
+- [ ] Live > **Past alerts**: who went and after how long; "Too few" under five.
+- [ ] A salesperson sees no colleague's name, score or chat.

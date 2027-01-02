@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { formatAudioOffset, istTime, mergeLive, speakerName, type LiveChat, type LiveFeed, type LiveNow } from "@jewelos/core";
+import { formatAudioOffset, istTime, mergeLive, speakerName, type LiveChat, type LiveFeed, type LiveNow, type SiMe } from "@jewelos/core";
 import type { WorkspaceError } from "@jewelos/data";
 import { fetchLiveChat } from "@jewelos/data/recordingLive";
 import { ChevronLeft } from "@/components/icons";
@@ -9,6 +9,7 @@ import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { Dot, Spoken, TextChoice, Words, type TextView } from "./ChatSide";
 import { AlertGroups } from "./AlertGroups";
+import { MyAlerts, PastAlertsPanel } from "./MyAlerts";
 import { PeopleBar } from "./PeopleBar";
 import { siPath } from "./routes";
 import { EmptyState, ErrorState, Panel, SkeletonRows } from "./ui";
@@ -17,18 +18,20 @@ import type { LoadState } from "./useLoad";
 const STATE = { live: ["Live", "rose"], paused: ["Paused", "amber"], ended: ["Ended", "slate"] } as const;
 const State = ({ of }: { of: LiveChat["state"] }) => <Chip tone={STATE[of][1]}>{of === "live" ? <span aria-hidden className="size-2 animate-pulse rounded-full bg-danger motion-reduce:animate-none" /> : null}{STATE[of][0]}</Chip>;
 
-/** Who needs somebody now, then every chat that is going on in the stores of this person. */
-export function LiveView({ live: { data, error, reload }, navigate }: { live: LoadState<LiveNow | null>; navigate: (path: string) => void }) {
+/** Who needs somebody now, every other chat that is going on in the stores of this person, and the alerts of the last days. */
+export function LiveView({ live: { data, error, reload }, me, navigate }: { live: LoadState<LiveNow | null>; me: LoadState<SiMe | null>; navigate: (path: string) => void }) {
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return <SkeletonRows label="Loading" rows={2} />;
+  const calm = data.chats.filter((chat) => !chat.group?.list.length);
   return <div className="space-y-4">
-    <PageTitle>Live</PageTitle>
+    <div className="flex flex-wrap items-center justify-between gap-3"><PageTitle>Live</PageTitle>{me.data?.live ? <MyAlerts me={me.data} onSaved={me.reload} /> : null}</div>
     {data.live_on ? null : <Notice>Live text is switched off in Settings.</Notice>}
     {data.chats.length ? <><AlertGroups chats={data.chats} onChanged={reload} onOpen={(id) => navigate(siPath.live(id))} />
-      <Panel><ul className="divide-y divide-task-border">{data.chats.map((chat) => <li key={chat.id}><button className="flex min-h-16 w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-task-muted" onClick={() => navigate(siPath.live(chat.id))} type="button">
+      {calm.length ? <Panel title="Going on"><ul className="divide-y divide-task-border">{calm.map((chat) => <li key={chat.id}><button className="flex min-h-16 w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-task-muted" onClick={() => navigate(siPath.live(chat.id))} type="button">
         <span className="min-w-0 flex-1"><span className="block truncate font-bold text-task-text">{chat.employee_name}</span><span className="block truncate text-[13px] text-task-text-muted">{chat.branch_name}, since {istTime(chat.started_at)}</span>{chat.last_line ? <span className="mt-1 line-clamp-2 text-sm text-task-text">{chat.last_line.text}</span> : null}</span>
         <State of={chat.state} />
-      </button></li>)}</ul></Panel></> : <EmptyState title="No chat is going on" />}
+      </button></li>)}</ul></Panel> : null}</> : <EmptyState title="No chat is going on" />}
+    <PastAlertsPanel navigate={navigate} />
   </div>;
 }
 

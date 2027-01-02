@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseSiAnalytics, type SiAnalytics } from "@jewelos/core/salesScore/analytics";
 import { fetchSiAnalytics, fetchSiOptions, fetchSiSessions } from "@jewelos/data/recordingAnalytics";
 import { AnalyticsView } from "./AnalyticsView";
-import { INSIGHT_VIEWS } from "./routes";
+import { isTeamView, REPORT_VIEWS, TEAM_VIEWS, type InsightView } from "./routes";
 import { createLatestGate, useRevisionQuery } from "./useRevisionQuery";
 
 vi.mock("@jewelos/data", () => {
@@ -29,7 +29,7 @@ function summary(over: Record<string, unknown> = {}): SiAnalytics {
   });
 }
 const navigate = vi.fn(); const RANGE = "period=custom&from=2026-10-01&to=2026-10-05";
-const show = (view: (typeof INSIGHT_VIEWS)[number], search = RANGE) => <AnalyticsView navigate={navigate} search={search} view={view} views={INSIGHT_VIEWS} />;
+const show = (view: InsightView, search = RANGE) => <AnalyticsView navigate={navigate} search={search} title={isTeamView(view) ? "Team" : "Reports"} view={view} views={isTeamView(view) ? TEAM_VIEWS : REPORT_VIEWS} />;
 beforeEach(() => {
   vi.mocked(fetchSiAnalytics).mockResolvedValue(summary());
   vi.mocked(fetchSiOptions).mockResolvedValue({ branches: [{ id: B1, name: "Main" }, { id: B2, name: "Second" }], employees: [{ id: E1, name: "Asha", branch_id: B1 }] });
@@ -73,7 +73,10 @@ describe("Analytics", () => {
   it("shows the rate, the change only against a comparable period, the biggest leak, and what is still being processed", async () => {
     render(show("sales")); expect(await screen.findByRole("button", { name: "40%" })).toBeTruthy(); expect(screen.getByText("+100%")).toBeTruthy(); // Two finished chats before are too few to compare a rate with.
     expect(screen.getByText("9 chats")).toBeTruthy(); expect(screen.getByText("1 still being processed.")).toBeTruthy();
-    const second = within(screen.getByRole("table", { name: "Stores" })).getByRole("row", { name: /Second/ }); expect(second.textContent).toContain("40pts · ₹2L"); expect(second.textContent).toContain("Act now");
+  });
+  it("compares the stores in one place, and the people in another", async () => {
+    const { unmount } = render(show("leadership")); await screen.findByText("Estimated sales a week"); const second = within(screen.getByRole("table", { name: "Stores" })).getByRole("row", { name: /Second/ }); expect(second.textContent).toContain("40pts · ₹2L"); expect(second.textContent).toContain("Act now"); unmount();
+    render(show("rankings")); await screen.findByRole("table", { name: "Ranking" }); expect(screen.queryByRole("table", { name: "Stores" })).toBeNull();
   });
   it("shows no money until an average sale is set", async () => {
     vi.mocked(fetchSiAnalytics).mockResolvedValue(summary({ meta: { from: "2026-10-01", to: "2026-10-05", freshness: { analysis_enabled: true } } }));
@@ -83,20 +86,24 @@ describe("Analytics", () => {
     render(show("sales")); fireEvent.click(await screen.findByRole("button", { name: "40%" }));
     const dialog = await screen.findByRole("dialog", { name: "Conversion" }); await within(dialog).findByText("8 chats");
     expect(fetchSiSessions).toHaveBeenCalledWith({ from: "2026-10-01", to: "2026-10-05" }, "outcome:converted", undefined, expect.any(AbortSignal));
-    fireEvent.keyDown(document, { key: "Escape" }); fireEvent.click(screen.getByRole("button", { name: "Second" }));
+    fireEvent.keyDown(document, { key: "Escape" }); cleanup(); render(show("leadership")); fireEvent.click(await screen.findByRole("button", { name: "Second" }));
     expect(navigate).toHaveBeenLastCalledWith(expect.stringContaining(`branch=${B2}`));
   });
   it("puts period, store and page changes in the address", async () => {
     render(show("sales", "")); fireEvent.change(screen.getByLabelText("Period"), { target: { value: "week" } }); expect(navigate).toHaveBeenLastCalledWith("/sales-recording/insights?view=sales&period=week");
     fireEvent.change(await screen.findByLabelText("Store"), { target: { value: B1 } }); expect(navigate).toHaveBeenLastCalledWith(`/sales-recording/insights?view=sales&branch=${B1}`);
-    fireEvent.click(screen.getByRole("button", { name: "Rankings" })); expect(navigate).toHaveBeenLastCalledWith("/sales-recording/insights?view=rankings");
+    fireEvent.click(screen.getByRole("button", { name: "Clients" })); expect(navigate).toHaveBeenLastCalledWith("/sales-recording/insights?view=customers");
+    cleanup(); render(show("coaching", "")); fireEvent.click(screen.getByRole("button", { name: "Ranking" })); expect(navigate).toHaveBeenLastCalledWith("/sales-recording/team?view=rankings");
   });
   it("ranks only those with enough chats", async () => {
     render(show("rankings")); const table = within(await screen.findByRole("table", { name: "Ranking" }));
     expect(table.getByRole("rowheader", { name: /Asha/ })).toBeTruthy(); expect(table.queryByText("Ravi")).toBeNull(); expect(screen.getByText("1 not ranked yet: too few chats.")).toBeTruthy();
   });
-  it("hides the Coaching page where its part is switched off", () => {
-    render(<AnalyticsView navigate={navigate} search="" view="sales" views={INSIGHT_VIEWS.filter((view) => view !== "coaching")} />);
-    expect(screen.queryByRole("button", { name: "Coaching" })).toBeNull();
+  it("leaves the store comparison out for a person with one store", async () => {
+    vi.mocked(fetchSiOptions).mockResolvedValue({ branches: [{ id: B1, name: "Main" }], employees: [] } as never);
+    render(show("sales")); await waitFor(() => expect(screen.queryByRole("button", { name: "Stores" })).toBeNull()); expect(screen.getByRole("button", { name: "Clients" })).toBeTruthy();
+  });
+  it("keeps the days of the period and the estimated sales of one store", async () => {
+    render(show("sales")); expect(await screen.findByText("Day by day")).toBeTruthy(); fireEvent.click(screen.getByRole("button", { name: "Est. sales" })); expect(screen.getByRole("img", { name: /Estimated sales a week/ })).toBeTruthy();
   });
 });

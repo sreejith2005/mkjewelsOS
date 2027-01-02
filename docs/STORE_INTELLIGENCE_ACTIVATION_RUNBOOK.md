@@ -57,8 +57,8 @@ git pull --ff-only origin main
 
 For a later migration: `supabase.cmd migration list --linked`, `supabase.cmd db push --linked --dry-run`, read it, then without `--dry-run`.
 
-**You should see:** in JewelOS, Store Intelligence with the tabs Home, Customer chats, Device tracking, Action items,
-Analytics and Settings, all empty.
+**You should see:** in JewelOS, Store Intelligence with the tabs Overview, Live, Chats, Follow-ups, Team, Reports,
+Devices and Settings, all empty.
 
 Recording and analysis are already on in production (69 people listed). Nothing can be recorded before step 6, because the
 upload server does not exist yet. To keep people from trying, turn **Recording on** off until step 7.
@@ -119,7 +119,7 @@ and the alarm. The earlier test servers are not used (step 15).
    - **Zone:** `ap-south-1a`.
    - **E-mail for alarms:** yours.
    - **Server size:** `t3.small`.
-   - **Erase audio after:** 7 days, or up to 90. JewelOS erases text and reviews at the same age, so Analytics over four weeks
+   - **Erase audio after:** 7 days, or up to 90. JewelOS erases text and reviews at the same age, so Reports over four weeks
      needs 30. Use the same number in step 7.
    - Leave the rest.
 3. **Next**, tick "I acknowledge that AWS CloudFormation might create IAM resources", **Submit**.
@@ -199,7 +199,7 @@ In JewelOS as Super Admin:
    approved SOP the reviews still work but make no SOP findings. A Super Admin may approve their own draft; anyone else
    needs a second person.
 4. The same place: the analysis must say **on**; press **Turn analysis on** if it does not.
-5. **Average sale**: a typical bill in ₹, if you want estimated sales in Analytics.
+5. **Average sale**: a typical bill in ₹, if you want estimated sales in Reports.
 
 ## 8. First recording and what to check on each tab
 
@@ -212,7 +212,7 @@ the customer. Talk normally in Hindi, English or both, and say things the review
 
 1. **Home > Start conversation**, tick the consent box, start. Lock the phone for a minute in the middle. **Finish and save**.
    It must say **Saved**.
-2. **Home** or **Customer chats** shows it as being prepared, then ready. Note how long it takes: you need the number for step 9.
+2. **Overview** or **Chats** shows it as being prepared, then ready. Note how long it takes: you need the number for step 9.
 3. Open it and check:
 
 | Where | What should be there |
@@ -225,8 +225,8 @@ the customer. Talk normally in Hindi, English or both, and say things the review
 | Next actions | Something like "Call before Sunday". Press **Assign**: a task appears in Tasks |
 | Outcome | Change it to **Converted**, then back. Yours stays |
 | Waiting for your review | **Approve**. Only now can the salesperson read the review in their own login |
-| Action items, Device tracking | The next action; your phone with its recorded time |
-| Analytics, Today | One chat. Most figures say "Too few" until there are five |
+| Follow-ups, Devices | The next action; your phone with its recorded time |
+| Reports, Today | One chat. Most figures say "Too few" until there are five |
 | Bin at the top | Delete a test chat: it leaves every list, and its audio is erased within minutes |
 
 4. If the names are the wrong way round, press **Wrong names?** and choose the salesperson's voice. If lines say "Voice 1" and "Voice 2", answer
@@ -260,10 +260,9 @@ one of a kind in ten minutes and eight in an hour.
    For Soniox: make an account, ask for **India** under **Security & compliance > Region access**, wait for the approval, make a project in India, and a
    key in it. Type the key only on the server. A key of another country is refused unless you answer `yes`, because the audio would leave India.
    Until India is approved, take `sarvam`; then `both`.
-2. **JewelOS, as Super Admin: Store Intelligence > Settings > Live > Change.** **Live text while a chat goes on**, **Live alerts**, which alerts, and who is told:
-   **The manager and the Directors of the store** (the store's manager in **Users > Branches & departments**, people with the role Manager in that store, and the Directors who were
-   given the store or its franchise), and under **Also tell** anybody else who may review recordings. The page then names the people for each store; **Nobody** in red means that
-   no one would hear of it. For a first test, untick the store's people and choose only yourself. Nobody is ever told about their own chat.
+2. **JewelOS, as Super Admin: Store Intelligence > Settings > Live > Change.** **Live text while a chat goes on**, **Live alerts**, and which alerts. **Who is told** is not a list here: the store's manager in **Users > Branches & departments**, people with the role Manager in that store, the Directors who were
+   given the store or its franchise, and whoever has **Alerts and chats of stores** for it in **Users > Edit > Section access > Store Intelligence** (0688). The page names them for each store; **Nobody** in red means that
+   no one would hear of it. An Admin or Super Admin asks for alerts in **Live > My alerts**; there everybody can also be silent for a while. Nobody is ever told about their own chat.
 3. **Send me a test alert** on the same page. With app 1.0.33 it should reach your phone in a few seconds while a chat you would be told about goes on, otherwise within a minute. If not: the JewelOS app needs notifications allowed and **Keep JewelOS running**;
    an iPhone or a computer needs browser alerts allowed.
 4. **The Android app** from 1.0.33 keeps a line to Supabase open while a chat you would be told about goes on, and is told at once; 1.0.32 asks every 10 seconds. It also shows one notice for each client, and on an unlocked phone a card over other apps when **Display over other apps** is allowed. Publish it with `scripts/release-mobile.ps1`.
@@ -271,7 +270,7 @@ one of a kind in ten minutes and eight in an hour.
 6. **Finished transcript** decides the cost (step 13). **Listen again after the chat** keeps the transcript as it is today. **Use the live text** saves that second listening; when a part was
    missed, was garbled, or Sindhi was spoken with Soniox, the chat is listened to again by itself. Before choosing it, record five chats with **Listen again**, and compare **Live** with the finished transcript.
 
-Who may see it: **Follow chats live and get live alerts** and **Review branch recordings** in Permission management (Super Admin, Admin and Manager have both), for their own stores. The salesperson has no
+Who may see it: **Follow chats live and get live alerts** and **Review branch recordings** in Permission management (Super Admin, Admin and Manager have both), for their own stores, and the people chosen in Users (0688). Other salespeople have no
 live screen. Live text and alerts are erased with the chat.
 
 Tell the staff that managers can follow chats live, and make sure that the notice to customers covers it, and Soniox if you use it.
@@ -279,15 +278,15 @@ Tell the staff that managers can follow chats live, and make sure that the notic
 ## 9. Show it
 
 The day before: do step 8, then record six to eight role plays of two to four minutes with different people and endings (sold, comes back,
-too expensive, only looking). With five or more chats the Analytics figures fill. Review and approve two, assign one next action.
+too expensive, only looking). With five or more chats the figures in Reports fill. Review and approve two, assign one next action.
 
 On the day:
 
 1. Laptop on the big screen with JewelOS open as Super Admin; phone charged, on mobile data as well as Wi-Fi.
-2. **Device tracking** on the screen while a colleague starts a conversation on the phone. Two minutes of role play in Hindi and English. **Finish and save**.
+2. **Devices** on the screen while a colleague starts a conversation on the phone. Two minutes of role play in Hindi and English. **Finish and save**.
 3. While it is prepared, open yesterday's best chat: the summary, **Transcript** in **English** and **Original**, a note with its quote, and press
    the quote to hear that moment.
-4. **Next actions > Assign**, and show the task in Tasks. Then **Action items** and **Analytics**.
+4. **Next actions > Assign**, and show the task in Tasks. Then **Follow-ups** and **Reports**.
 5. Back to the new chat: it is ready.
 
 If the internet or the server fails, show yesterday's chats: they are in Supabase and need no server, except for playing sound. For a room without
@@ -301,7 +300,7 @@ any internet use the sample data of step 2.
    JewelOS to **Never sleeping apps**.
 4. Keep 1 GB free. Store Wi-Fi or mobile data; an hour of audio is about 115 MB. Without internet about 35 minutes wait on the
    phone; after that recording stops and has to be resumed.
-5. A two-minute test with the screen locked. Name the phone in **Device tracking**, for example "Counter 2 phone".
+5. A two-minute test with the screen locked. Name the phone in **Devices**, for example "Counter 2 phone".
 
 Start with one store and two or three people for a week. Then add people in **Settings > Recording > Change**.
 
