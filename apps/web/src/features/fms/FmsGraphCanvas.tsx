@@ -107,7 +107,7 @@ type CanvasProps = Readonly<{
   onMove: (positions: Readonly<Record<string, FmsGraphPosition>>) => void;
   /** Opens the route's full editor: the source step's settings, focused on that route. */
   onEditRoute?: ((from: string, ruleId: string | undefined) => void) | undefined;
-  /** A workflow test is shown (0687): steps and connections carry its recorded state, and the canvas cannot be edited. */
+  /** A workflow test is shown (0689): steps and connections carry its recorded state, and the canvas cannot be edited. */
   execution?: FmsCanvasExecution | undefined;
   /** The person moved the canvas themselves, so following the test should stop. */
   onNavigate?: (() => void) | undefined;

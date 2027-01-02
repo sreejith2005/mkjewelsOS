@@ -757,15 +757,14 @@ Replaces the matching lines of 2026-12-22.
 - [ ] **Settings > Live**: **Words to text**, **Text to alert**, **Alert to phone**, **Words to phone**; under **Change**, **On the phone**: **Client’s name and words also on a locked phone**, **Also Decision maker left out**.
 - No new Kiara tool (words of a chat stay out of Kiara) and no new permission: **Follow chats live and get live alerts** with **Review branch recordings**, own stores, never one's own chat. Part: **Live** in Developer Mode.
 
-<<<<<<< HEAD
 ## 2 January 2027: each tab its own job, and what a person sees (0688)
 - [ ] Tabs of a manager: **Overview**, **Live**, **Chats**, **Follow-ups**, **Team**, **Reports**, **Devices**, **Settings**. Of a salesperson: **My performance**, **My chats**, **My follow-ups**. The older names (Customer chats, Action items, Analytics, Device tracking) are gone; old addresses still open.
 - [ ] **Overview**: "2 clients need you" with **Open Live**; **Follow-ups to do**, **Chats to review**, **Being prepared**, **Chats with a problem**; **Stores today**, **People today**, **No chat yet**. **Live**: **My alerts** (**Silent for 1 hour**, **Silent until 9 am**), **Going on**, **Past alerts, 7 days**.
 - [ ] **Team**: **Training**, **Ranking**. **Reports**: **Sales**, **Clients**, **Stores**; **Day by day**.
 - [ ] Users > **Edit** > **Section access** > **Store Intelligence**: **Nothing**, **Own performance**, **Alerts and chats of stores**, **Everything**, **Let the role decide**.
 - No new Kiara tool (chats stay out of Kiara) and no new permission: the choice writes **Open Store Intelligence**, **Review branch recordings**, **Follow chats live and get live alerts** and **See Store Intelligence analytics for every branch**.
-=======
-## 2 January 2027: Workflow Test Studio (0687)
+
+## 2 January 2027: Workflow Test Studio (0689)
 
 **Test workflow** replaces **Simulate** in the FMS builder. Check on screen:
 
@@ -777,4 +776,3 @@ Replaces the matching lines of 2026-12-22.
 
 Kiara gets no read tool for test results: they are a builder's working notes, kept 30 days, and quoting them as facts about
 live work would mislead. Kiara explains the screens only.
->>>>>>> 55c2fc3 (feat(fms): Workflow Test Studio)

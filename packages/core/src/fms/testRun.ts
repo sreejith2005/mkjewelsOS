@@ -3,7 +3,7 @@ import type { FmsFlowDefinition, FmsStageDefinition } from "./types.ts";
 import { hashFmsText, stableFmsJson } from "./definitionDiff.ts";
 
 /**
- * Workflow Test Studio: the contract between the isolated test engine (`fms_test`, migration 0687) and the builder.
+ * Workflow Test Studio: the contract between the isolated test engine (`fms_test`, migration 0689) and the builder.
  * Every state shown on the canvas is derived here from recorded events; nothing here decides a route or a person.
  */
 export const FMS_TEST_EVENT_TYPES = ["run_started", "trigger_evaluated", "row_checked", "stage_started", "input_required", "stage_waiting", "form_validated", "condition_evaluated",

@@ -1,6 +1,6 @@
 import type { Json } from "../database.types.ts";
 
-/** Workflow Test Studio functions (migration 0687), in both generated Database types. */
+/** Workflow Test Studio functions (migration 0689), in both generated Database types. */
 export type FmsTestFunctions = {
   create_fms_test_run: { Args: { p_flow_id: string; p_definition: Json; p_options?: Json }; Returns: Json };
   advance_fms_test_run: { Args: { p_run_id: string; p_action: Json; p_key: string; p_expected_seq: number }; Returns: Json };

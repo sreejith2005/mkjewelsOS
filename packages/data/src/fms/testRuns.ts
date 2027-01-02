@@ -4,7 +4,7 @@ import { fmsTestFingerprint, resolveFormOptions, type FmsFlowDefinition, type Fm
 import { loadFormDynamicOptions, loadTaskForms } from "../forms/api";
 import { newRequestKey } from "../runtime";
 
-/** Workflow Test Studio (0687). Every call runs in the isolated test area; none can change live work. */
+/** Workflow Test Studio (0689). Every call runs in the isolated test area; none can change live work. */
 export type FmsTestSnapshot = Readonly<{ run: FmsTestRun; events: readonly FmsTestEvent[] }>;
 export type FmsTestChoice = Readonly<{ stageKey: string; stageName: string; employeeName?: string; effectiveUserId?: string; method?: string; allowHandoff: boolean; issue?: string }>;
 /** `choices`: the next step has nobody yet. `requirements`: the input was saved, but the step needs more. `error`: the step was refused and the test kept its last good state. */

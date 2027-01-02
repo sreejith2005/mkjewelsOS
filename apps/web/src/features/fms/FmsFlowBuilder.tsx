@@ -156,7 +156,7 @@ export function FmsFlowBuilder({ flow, data, duplicate, onClose, onSaved, canMan
     if (normalized.startMode !== "automatic") return stageIssues;
     return [...validateFmsStartTrigger(normalized.startTrigger, triggerFields, normalized.stages[0]?.type).map((issue) => ({ code: issue.code, message: `Start trigger: ${issue.message}`, stageKey: undefined })), ...stageIssues];
   }, [data.formFields, data.formSections, data.forms, normalized, triggerFields]);
-  /** Workflow Test Studio (0687): the test runs on this same canvas, which then shows the tested version and cannot be edited. */
+  /** Workflow Test Studio (0689): the test runs on this same canvas, which then shows the tested version and cannot be edited. */
   const canTest = useFeature("fms_builder.test_studio") && !readOnly;
   const [testing, setTesting] = useState(false);
   const [testKey, setTestKey] = useState<string | null>(null);

@@ -228,7 +228,7 @@ try {
   await builder.getByRole("button", { name: "Close inspector", exact: true }).click();
   await builder.getByRole("tab", { name: "Map", exact: true }).click();
   await builder.screenshot({ path: path.join(output, "canvas-phone.png"), fullPage: true });
-  // Workflow Test Studio (0687): a whole test, and not one live row more.
+  // Workflow Test Studio (0689): a whole test, and not one live row more.
   const liveCounts = async () => (await db.query(`select (select count(*) from public.fms_instances where tenant_id=$1)::integer instances,(select count(*) from public.fms_starter_assignments where tenant_id=$1)::integer starters,
     (select count(*) from public.form_submissions where tenant_id=$1)::integer forms,(select count(*) from public.form_submission_files where tenant_id=$1)::integer files,(select count(*) from public.notifications where tenant_id=$1)::integer notifications,
     (select count(*) from public.task_instances where tenant_id=$1)::integer tasks,(select last_value from public.fms_reference_sequence)::text reference`, [ids.tenant])).rows[0];

@@ -250,7 +250,7 @@ create function fms_test.engine_triggers() returns text[] language sql immutable
     'a_form_submission_refuse_masked_numbers','fms_update_assignment_from_stage_form','form_submission_template_snapshot']
 $$;
 -- Side-effect and guard triggers that are knowingly left out. A new trigger must be added to one of the two lists:
--- supabase/tests/0687 fails until it is.
+-- supabase/tests/0689 fails until it is.
 create function fms_test.left_out_triggers() returns text[] language sql immutable set search_path='' as $$
   select array['operational_audit_notification_event','fms_branch_rules_write_guard','tenant_realtime_fms_branch_rules','tenant_realtime_fms_evidence',
     'fms_flows_immutable','fms_flows_start_frozen','fms_flows_write_guard','fms_record_naming_publish','fms_upload_validate_flow',
