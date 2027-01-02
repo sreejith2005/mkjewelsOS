@@ -69,7 +69,7 @@ select is(pg_temp.live('live_alert','{"kind":"price","n":3,"advice":"Go over and
 insert into f select 'al',id from recording_live_alerts;
 select is((select checked::text||round(extract(epoch from text_at-heard_at),1) from recording_live_alerts),'false2.2','not checked yet, with its times');
 select is(pg_temp.sent(),2,'phones are knocked on at once');
-create temporary table seen as select pg_temp.pull('manager')->'chats' c; 
+create temporary table seen as select pg_temp.pull('manager')->'chats' c;
 select is((select (c#>>'{0,title}')||' | '||(c#>>'{0,text}') from seen),'Sale at risk · Customer 1 | REP, Main: “I settle the budget” Go over and explain the price.','who, where, what and what to do');
 select is((select (c#>>'{0,lock_title}')||' | '||(c#>>'{0,lock_text}') from seen),'Sale at risk | REP, Main','a locked phone says neither name nor words');
 select is(jsonb_array_length(pg_temp.pull('manager')->'items'),0,'not a second time as an ordinary notice');

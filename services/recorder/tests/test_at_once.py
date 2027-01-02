@@ -166,7 +166,7 @@ def both(turns, pieces=10, silent=(), fail_at=None, fail=None):
 def test_one_line_is_one_person_in_the_words_of_sarvam():
     ear, said = both([(0, 3000, 'soniox one', '1-1', 'hi'), (3000, 7000, 'soniox two', '1-2', 'hi')], 4, silent=(3,))
     assert [(s, e, v, l) for s, e, _, v, l in said] == [(0, 3000, '1-1', 'hi-IN'), (3000, 7000, '1-2', 'hi-IN')], 'in order, though the first came last'
-    assert ear.words.clips == [3150, 4150], 'each turn is its own clip, and no sound is in two of them' 
+    assert ear.words.clips == [3150, 4150], 'each turn is its own clip, and no sound is in two of them'
     assert not ear.lost and ear.bills() == [('soniox', 'stt-rt-v6', 60.0), ('sarvam', 'saaras:v4', pytest.approx(7.3))]
 
 
